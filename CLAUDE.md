@@ -145,6 +145,8 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 
 ## 7. Probar y capturar
 
+- Scripts listos en `tools/capture/` (ver su README): página de inicio, sala y Laboratorio con muchos modos.
+
 - `npm start` (o `PORT=3000 node server.js`) y abre http://localhost:3000. Tras cambiar archivos, reinicia el
   servidor (cachea archivos estáticos).
 - Para capturas: Playwright con Chromium (`--use-angle=swiftshader`), registrar/iniciar sesión como `passa`,

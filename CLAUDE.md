@@ -17,19 +17,19 @@ Idioma: todo en español (código comentado, textos del juego, commits, respuest
   de página muestra «servidor en vN-1», es normal.
 - Datos (cuentas, cartas, mapas): Upstash. El token lo gestiona el usuario: **nunca** lo pidas ni lo escribas.
 
-Ciclo de cada cambio:
-1. Cambia el código.
-2. Sube la versión de caché (todos los imports llevan `?v=N`):
-   `grep -rl "v=N" *.js *.html | grep -v "^three\." | xargs sed -i 's/v=N/v=N+1/g'`
-3. Commit y push **solo si `npm test` pasa**:
-   ```
-   npm test >/tmp/t.log 2>&1 && git add -A && git -c user.name="luchontandil" \
-     -c user.email="luchontandil@users.noreply.github.com" commit -q -m "<UNA línea corta>" \
-     -m "<atribución>" && git push -q origin main
-   ```
-   Mensajes de commit: **una sola línea, corta y en español** (los largos le llegan al usuario por Render).
-   No encadenes el commit tras un `grep` (siempre «acierta»): encadénalo tras `npm test`.
-4. Responde al usuario en pocas líneas: qué cambió y en qué versión quedó.
+**Varios chats/agentes trabajan a la vez sobre `main`.** Por eso:
+- **Al empezar** (y antes de tocar un archivo que lleve rato sin mirar): `git pull --rebase origin main`.
+- Cambios **pequeños y subidos enseguida**: nada de dejar trabajo sin subir durante mucho tiempo.
+- **Para subir, usa siempre el script** (hace pull+rebase, sube la versión de caché a «la más alta + 1», pasa los
+  tests, commit y push, y si otro agente subió algo entre medias, reintenta solo):
+  ```
+  DEPLOY_ATTRIBUTION="<líneas de atribución>" scripts/deploy.sh "<UNA línea corta en español>"
+  ```
+  Si avisa de conflicto, resuélvelo (`git status`), y vuelve a lanzarlo. Si fallan los tests, no sube nada: arréglalos.
+- Mensajes de commit: **una sola línea, corta y en español** (los largos le llegan al usuario por Render).
+- Todos los imports llevan `?v=N` (caché del navegador); el script lo gestiona. A mano sería
+  `grep -rl "v=N" *.js *.html | grep -v "^three\." | xargs sed -i 's/v=N/v=N+1/g'`.
+- Después de subir, responde al usuario en pocas líneas: qué cambió y en qué versión quedó.
 
 Excepción: en trabajo visual grande (modelos, gráficos, estética) el usuario a veces dice «aún no subas»: enseña
 capturas y espera su visto bueno.

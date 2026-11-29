@@ -124,8 +124,9 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 
 - **Personajes**: low-poly estilo PS1 estilizado, 4–5 cabezas, hechos con piezas en `models3d.js`. Caras de 16×16
   píxeles dibujadas por código. Nada de chibi «de belén».
-- **Valkyria**: mujer, armadura gris, mezcla valquiria/Amazona de Diablo 2, yelmo alado, pelo rubio, ojos celestes,
-  lanza (golpea siempre con la **punta**).
+- **Valkyria**: mujer, según la ilustración de referencia del usuario: acero gastado con ribetes de bronce sobre cota
+  de malla, yelmo con alas de plumas y frente en V, dos trenzas rubias, ojos celestes, tiras de tela marrón en la
+  cintura, **sin escudo**, lanza alada (golpea siempre con la **punta**). Solo la **capa** toma el color del jugador.
 - **Escenario (HD, por defecto)**: tileset + relieve (bumpMap), ambiente oscuro y frío, antorchas cálidas con
   sombras, velas, luz suave sobre los héroes, muros de ladrillo al fondo, decorado (huesos, cascotes, charcos),
   piedra triplanar en obstáculos, viñeta. `?classic` en la URL vuelve a colores planos.

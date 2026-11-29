@@ -978,7 +978,8 @@ function faceTexture(skin,hair,{scar=false,female=false,eyes='#3d6fa8'}={}){
   return t;
 }
 const ps1Kits={
-  guardia:{cloth:'#4f86c9',clothDark:'#33598c',steel:'#c8cdd5',steelDark:'#8c939e',brass:'#d8b04a',leather:'#4a3a30',skin:'#e6b493',hair:'#e2bf63'},
+  // Valkyria según la ilustración de referencia: acero gastado, bronce, malla y capa marrón (o del color del jugador).
+  guardia:{cloth:'#4b3428',clothDark:'#33231a',steel:'#787c83',steelDark:'#4d5056',brass:'#a8823e',leather:'#5c3b25',skin:'#e3c3a2',hair:'#c4a45e',mail:'#5f646b',mailDark:'#3d4147'},
   tirador:{cloth:'#3f6e3a',clothDark:'#2a4a28',steel:'#9a8a6a',steelDark:'#5a4a36',brass:'#b88a3a',leather:'#6a4428',skin:'#c9906a',hair:'#3a2a1a'},
   mistico:{cloth:'#6a4a94',clothDark:'#46305e',steel:'#e8dcc0',steelDark:'#b8a888',brass:'#d9b25a',leather:'#5a3a2a',skin:'#d9a07c',hair:'#3a2a1a'},
   mago:{cloth:'#34509a',clothDark:'#22345e',steel:'#c0c8d8',steelDark:'#6a7488',brass:'#c9a04f',leather:'#4a3428',skin:'#d9a07c',hair:'#3a2a1a',glow:'#7fe0ff'},
@@ -1005,7 +1006,7 @@ function ps1Base(k,{robe=false,armored=false,lean=0,slim=false}={}){
     // Torso de mujer: cintura estrecha y pecho.
     // Peto que sigue la figura: cintura estrecha que se abre hacia el pecho, y el pecho como un
     // abombado suave de la misma placa (más ancho que alto), sin piezas que sobresalgan.
-    lp(body,P.roundTaper,armored?k.steel:k.cloth,[0,.76,0],[0,0,0],[.22,.14,.165]);
+    lp(body,P.roundTaper,armored?(k.mail||k.steel):k.cloth,[0,.76,0],[0,0,0],[.22,.14,.165]);   // vientre (malla)
     lp(body,P.roundTaper,armored?k.steel:k.cloth,[0,.86,0],[Math.PI,0,0],[.27,.1,.19]);
     lp(body,P.smooth,armored?k.steel:k.cloth,[0,.92,.012],[0,0,0],[.29,.2,.215]);
     lp(body,P.roundTaper,armored?k.steel:k.cloth,[0,1.0,0],[0,0,0],[.25,.06,.18]);
@@ -1013,7 +1014,7 @@ function ps1Base(k,{robe=false,armored=false,lean=0,slim=false}={}){
       lp(body,P.box,k.steelDark,[0,1.0,.085],[0,0,0],[.16,.02,.02]);              // escote del peto
       for(const x of [-1,1])lp(body,P.box,k.steelDark,[x*.085,.985,.08],[0,0,x*.6],[.08,.02,.02]);
     }
-    lp(body,P.prism6,k.cloth,[0,1.05,0],[0,0,0],[.1,.09,.1]);
+    lp(body,P.prism6,armored?(k.mail||k.cloth):k.cloth,[0,1.05,0],[0,0,0],[.11,.09,.11]);   // gorguera de malla
   }else{
     lp(body,P.taper8,armored?k.steel:k.cloth,[0,.86,0],[Math.PI,Math.PI/8,0],[.38,.34,.26]);
     lp(body,P.prism6,armored?k.steelDark:k.clothDark,[0,1.05,0],[0,0,0],[.12,.08,.12]);
@@ -1025,11 +1026,24 @@ function ps1Base(k,{robe=false,armored=false,lean=0,slim=false}={}){
   const legs=[-1,1].map(s=>{
     const leg=new T.Group();leg.position.set(s*(slim?.068:.09),.6,0);figure.add(leg);
     const p=[];
-    if(!robe)lp(p,P.taper6,slim?k.cloth:k.clothDark,[0,-.13,0],[Math.PI,0,0],[.13*w,.26,.13*w]);
+    if(!robe)lp(p,P.taper6,slim?(armored&&k.mail||k.cloth):k.clothDark,[0,-.13,0],[Math.PI,0,0],[.13*w,.26,.13*w]);
     lp(p,P.taper6,armored?k.steel:k.leather,[0,-.4,0],[Math.PI,0,0],[.12*w,.26,.12*w]);
-    if(slim&&armored)lp(p,P.prism6,k.brass,[0,-.3,0],[0,0,0],[.115,.02,.115]);
-    if(armored)lp(p,P.oct,k.steel,[0,-.27,.04],[0,0,0],[.11,.1,.09]);
-    lp(p,P.box,k.leather,[0,-.565,.035],[0,0,0],[.13,.07,.21]);
+    if(slim&&armored){
+      lp(p,P.box,k.steel,[0,-.15,.05],[-.05,0,0],[.1,.18,.04]);                     // quijote (placa del muslo)
+      lp(p,P.box,k.brass,[0,-.06,.07],[-.05,0,0],[.1,.014,.02]);
+      for(const y of [-.08,-.2])lp(p,P.prism6,k.mailDark||k.steelDark,[0,y,0],[0,0,0],[.112,.012,.112]);
+      lp(p,P.prism6,k.brass,[0,-.33,0],[0,0,0],[.115,.02,.115]);                    // ribete de la greba
+      lp(p,P.ball,k.steel,[0,-.27,.035],[0,0,0],[.12,.11,.1]);                      // rodillera
+      lp(p,P.box,k.steel,[0,-.27,.07],[0,0,Math.PI/4],[.07,.07,.03]);               // ala de la rodillera
+      lp(p,P.prism6,k.brass,[0,-.27,.085],[Math.PI/2,0,0],[.045,.015,.045]);       // roseta
+      lp(p,P.box,k.steelDark,[0,-.42,.058],[0,0,0],[.014,.15,.014]);                // arista de la greba
+    }else if(armored)lp(p,P.oct,k.steel,[0,-.27,.04],[0,0,0],[.11,.1,.09]);
+    if(slim&&armored){
+      // Escarpe de acero en láminas, con la puntera algo más estrecha.
+      lp(p,P.box,k.steelDark,[0,-.565,.02],[0,0,0],[.12,.07,.17]);
+      lp(p,P.box,k.steel,[0,-.56,.115],[.35,0,0],[.1,.05,.07]);
+      lp(p,P.box,k.leather,[0,-.47,-.01],[0,0,0],[.125,.025,.125]);               // correa del tobillo
+    }else lp(p,P.box,k.leather,[0,-.565,.035],[0,0,0],[.13,.07,.21]);
     leg.add(fuse(p,'leg'));
     return leg;
   });
@@ -1047,83 +1061,137 @@ function ps1Arm(arm,s,k,{armored=false,sleeve=null,bracer=null,slim=false}={}){
   if(armored){
     lp(p,P.dome,k.steel,[s*.02,0,0],[0,0,s*-.35],[.2*w,.15*w,.2*w]);lp(p,P.box,k.brass,[s*.06*w,-.02,0],[0,0,s*-.35],[.13*w,.025,.2*w]);
     // Hombrera de láminas que bajan por el brazo.
-    if(slim)for(let i=0;i<3;i++)lp(p,P.box,i%2?k.steelDark:k.steel,[s*(.045-i*.004),-.07-i*.045,0],[0,0,s*-.25],[.05,.05,.15-i*.015]);
+    if(slim){
+      // Hombrera redonda grande y tres láminas que bajan por el brazo, cada una con su ribete de bronce.
+      lp(p,P.dome,k.steel,[s*.03,.01,0],[0,0,s*-.4],[.21,.16,.21]);
+      for(let i=0;i<3;i++){
+        const y=-.06-i*.045,x=s*(.055-i*.006);
+        // Aro fino de bronce en el borde de cada lámina.
+        lp(p,P.roundTaper,k.brass,[x,y+.003,0],[0,0,s*-.3],[(.17-i*.015)*1.03,.012,(.17-i*.015)*1.03]);
+        lp(p,P.dome,i%2?k.steelDark:k.steel,[x,y,0],[0,0,s*-.3],[.17-i*.015,.1,.17-i*.015]);
+      }
+      lp(p,P.prism6,k.brass,[s*.105,.0,0],[0,0,Math.PI/2],[.075,.022,.075]);          // roseta de bronce
+      lp(p,P.oct,k.steelDark,[s*.118,.0,0],[0,0,0],[.03,.03,.03]);
+    }
   }
   else lp(p,P.ball,sleeve||k.cloth,[0,-.02,0],[0,0,0],[.15,.13,.15]);
-  lp(p,P.taper6,sleeve||(slim?k.skin:k.clothDark),[0,-.13,0],[Math.PI,0,0],[.1*w,.22,.1*w]);
+  lp(p,P.taper6,sleeve||(slim?(armored&&k.mail||k.skin):k.clothDark),[0,-.13,0],[Math.PI,0,0],[.1*w,.22,.1*w]);
   lp(p,P.taper6,armored?k.steel:(bracer||k.leather),[0,-.32,0],[Math.PI,0,0],[.11*w,.2,.11*w]);
   if(slim&&armored){
+    for(const y of [-.08,-.16])lp(p,P.prism6,k.mailDark||k.steelDark,[0,y,0],[0,0,0],[.088,.012,.088]);   // anillas de la malla
     for(const y of [-.23,-.41])lp(p,P.prism6,k.brass,[0,y,0],[0,0,0],[.1,.02,.1]);
-    lp(p,P.cone6,k.steel,[0,-.235,-.05],[-Math.PI/2,0,0],[.06,.07,.05]);            // codera en punta
-  }
-  lp(p,P.box,slim?k.skin:k.leather,[0,-.45,.01],[0,0,0],[.08*w,.08,.08*w]);
+    lp(p,P.ball,k.steel,[0,-.235,-.015],[0,0,0],[.11,.09,.11]);                       // codal
+    lp(p,P.cone6,k.steel,[0,-.235,-.065],[-Math.PI/2,0,0],[.06,.07,.05]);            // punta del codal
+    lp(p,P.prism6,k.brass,[s*.05,-.235,0],[0,0,Math.PI/2],[.05,.015,.05]);           // roseta del codal
+    lp(p,P.box,k.steelDark,[0,-.32,.05],[0,0,0],[.012,.14,.012]);                    // arista del brazal
+    // Guantelete: puño acampanado, dorso de láminas y dedos.
+    lp(p,P.taper6,k.steel,[0,-.405,0],[0,0,0],[.12,.05,.12]);
+    lp(p,P.box,k.steelDark,[0,-.445,.012],[0,0,0],[.075,.06,.08]);
+    lp(p,P.box,k.steel,[0,-.44,.045],[0,0,0],[.07,.035,.02]);
+    lp(p,P.box,k.steelDark,[0,-.49,.03],[.3,0,0],[.07,.04,.05]);
+  }else
+  lp(p,P.box,slim?(armored?k.steelDark:k.skin):k.leather,[0,-.45,.01],[0,0,0],[.08*w,.08,.08*w]);   // mano / guantelete
   arm.add(fuse(p,'arm'));
 }
 const ps1Builders={
-  // Lancero: valquiria. Malla del color del jugador bajo una armadura plateada con ribetes dorados,
-  // yelmo cerrado con alas pequeñas, trenza oscura, capa larga y lanza larga con guarda.
+  // Valkyria (lancera), según la ilustración de referencia: armadura de acero gastado con ribetes de bronce
+  // sobre cota de malla, yelmo con alas de plumas, dos trenzas rubias, capa rota (color del jugador),
+  // y lanza alada en la derecha. Solo la capa toma el color del jugador.
   guardia(b,k){
     const {body,arms}=b;
-    // Faldellín de tiras de cuero con puntas doradas (amazona) y dos escarcelas de acero delante (valquiria).
-    for(let i=0;i<12;i++){
-      const a=i*Math.PI/6;
-      lp(body,P.box,i%2?k.leather:'#6b4a34',[Math.sin(a)*.135,.5,Math.cos(a)*.1],[-.2*Math.cos(a),a,0],[.058,.2,.015]);
-      lp(body,P.box,k.brass,[Math.sin(a)*.136,.405,Math.cos(a)*.101],[-.2*Math.cos(a),a,0],[.058,.02,.017]);
+    const mail=k.mail||k.steelDark,mailDark=k.mailDark||k.steelDark;
+    // ── Cintura: cinturón de cuero con hebilla y correa colgando.
+    lp(body,P.roundTaper,k.leather,[0,.65,0],[0,0,0],[.25,.04,.185]);
+    lp(body,P.box,k.brass,[0,.65,.095],[0,0,0],[.06,.05,.02]);
+    lp(body,P.box,k.leather,[.035,.56,.1],[0,0,.06],[.035,.16,.015]);
+    lp(body,P.box,k.brass,[.04,.48,.102],[0,0,0],[.04,.018,.017]);
+    // ── Faldón de malla acampanado con anillas más oscuras.
+    lp(body,P.taper8,mail,[0,.53,0],[0,Math.PI/8,0],[.32,.22,.25]);
+    for(const y of [.6,.52,.44])lp(body,P.taper8,mailDark,[0,y,0],[0,Math.PI/8,0],[.3+(.6-y)*.4,.012,.235+(.6-y)*.3]);
+    // ── Tiras de tela rota bajo la malla, delante y detrás, de largos distintos.
+    const strips=[[-.075,.17],[-.025,.24],[.03,.2],[.08,.15]];
+    for(const z of [1,-1])for(const [x,len] of strips){
+      lp(body,P.box,x>0?'#4b3428':'#33231a',[x,.43-len/2,z*.105],[z*-.08,0,0],[.05,len,.012]);
+      lp(body,P.cone6,x>0?'#4b3428':'#33231a',[x,.43-len-.02,z*.105],[Math.PI,0,0],[.04,.05,.012]);
     }
-    // Escarcelas: placas grandes en punta sobre las caderas, como en la armadura de referencia.
-    for(const a of [-.55,.55]){
-      lp(body,P.box,k.steel,[Math.sin(a)*.15,.55,Math.cos(a)*.115],[-.22,a,0],[.11,.16,.02]);
-      lp(body,P.box,k.steel,[Math.sin(a)*.15,.47,Math.cos(a)*.13],[-.22,a,Math.PI/4],[.078,.078,.02]);
-      lp(body,P.box,k.steelDark,[Math.sin(a)*.152,.6,Math.cos(a)*.117],[-.22,a,0],[.11,.015,.022]);
+    // ── Escarcelas: placas de acero sobre las caderas, con ribete de bronce.
+    for(const a of [-.6,.6]){
+      lp(body,P.box,k.steel,[Math.sin(a)*.16,.55,Math.cos(a)*.12],[-.2,a,0],[.1,.15,.02]);
+      lp(body,P.box,k.steelDark,[Math.sin(a)*.165,.46,Math.cos(a)*.135],[-.2,a,0],[.09,.06,.02]);
+      lp(body,P.box,k.brass,[Math.sin(a)*.162,.625,Math.cos(a)*.122],[-.2,a,0],[.1,.014,.022]);
     }
-    lp(body,P.roundTaper,k.brass,[0,.65,0],[0,0,0],[.25,.035,.18]);              // cinturón
-    lp(body,P.oct,k.brass,[0,.65,.09],[0,0,0],[.05,.05,.025]);
-    // Peto: placa del vientre con ribete y gema en el cuello.
-    // Bajo del peto: dos láminas y la punta en V sobre el vientre.
-    lp(body,P.roundTaper,k.steelDark,[0,.79,0],[0,0,0],[.245,.03,.185]);
-    lp(body,P.roundTaper,k.steelDark,[0,.735,0],[0,0,0],[.23,.025,.172]);
-    lp(body,P.box,k.steel,[0,.7,.075],[0,0,Math.PI/4],[.08,.08,.03]);
-    lp(body,P.box,k.brass,[0,.664,.078],[0,0,Math.PI/4],[.018,.018,.032]);
-    lp(body,P.oct,'#4fa3ff',[0,1.0,.07],[0,0,0],[.04,.04,.03]);
-    lp(body,P.box,k.brass,[0,1.0,.06],[0,0,0],[.12,.02,.02]);
-    // Capa larga desde los hombros, que se abre hacia los tobillos.
-    lp(body,P.box,k.cloth,[0,.58,-.14],[.1,0,0],[.3,.9,.025]);
-    for(const x of [-1,1])lp(body,P.box,k.clothDark,[x*.17,.45,-.1],[.1,x*.5,0],[.1,.66,.02]);
-    for(const x of [-.14,.14])lp(body,P.oct,k.brass,[x,1.0,.03],[0,0,0],[.045,.045,.045]);
-    // Cabeza: rostro con textura dentro de un yelmo cerrado.
-    // Cabeza: rostro con textura dentro de un yelmo cerrado.
+    // ── Peto: lámina baja, ribete de bronce en V y arista central.
+    lp(body,P.roundTaper,k.steelDark,[0,.83,0],[0,0,0],[.25,.03,.19]);
+    for(const x of [-1,1])lp(body,P.box,k.brass,[x*.06,.855,.1],[0,0,x*-1.05],[.015,.14,.02]);
+    lp(body,P.box,k.brass,[0,1.0,.09],[0,0,0],[.15,.018,.02]);
+    lp(body,P.box,k.steelDark,[0,.93,.112],[0,0,0],[.012,.1,.012]);
+    for(const y of [.71,.76])lp(body,P.roundTaper,mailDark,[0,y,0],[0,0,0],[.205+(y-.7)*.6,.012,.155+(y-.7)*.4]); // anillas del vientre
+    for(const x of [-1,1]){
+      lp(body,P.box,k.brass,[x*.125,.95,.05],[0,x*.5,x*.35],[.014,.12,.02]);          // ribete de las sisas
+      for(const y of [.88,.96])lp(body,P.oct,k.brass,[x*.07,y,.115],[0,0,0],[.016,.016,.012]); // remaches
+    }
+    lp(body,P.box,k.steel,[0,.82,.11],[0,0,Math.PI/4],[.07,.07,.02]);                  // punta del peto
+    for(const x of [-.07,.07])lp(body,P.oct,k.brass,[x,.65,.1],[0,0,0],[.016,.016,.012]); // remaches del cinturón
+    // ── Capa: cuello enrollado sobre los hombros y paños que caen rotos hasta las pantorrillas.
+    lp(body,P.box,k.clothDark,[0,1.0,-.1],[.15,0,0],[.38,.07,.08]);
+    const panels=[[-.21,.62,-.35],[-.15,.78,-.2],[-.08,.7,-.08],[-.02,.84,0],[.05,.74,.07],[.12,.86,.18],[.19,.72,.32],[.23,.8,.5]];
+    panels.forEach(([x,len,ry],i)=>{
+      const top=.99,ax=.12;                                  // cae hacia atrás
+      const zc=-.13-Math.sin(ax)*len/2-Math.abs(x)*.05,yc=top-Math.cos(ax)*len/2;
+      const c=i%2?k.cloth:k.clothDark;
+      lp(body,P.box,c,[x,yc,zc],[ax,ry,0],[.075,len,.018]);
+      // Bajo deshilachado: dos jirones en punta de largo distinto.
+      const yb=top-Math.cos(ax)*len,zb=-.13-Math.sin(ax)*len-Math.abs(x)*.05;
+      lp(body,P.cone6,c,[x-.018,yb-.03,zb],[Math.PI+ax,ry,0],[.04,.07+(i%3)*.03,.016]);
+      lp(body,P.cone6,c,[x+.02,yb-.02,zb],[Math.PI+ax,ry,0],[.035,.05+((i+1)%3)*.03,.016]);
+    });
+    // ── Cabeza dentro del yelmo.
     lp(body,P.head,k.skin,[0,1.19,0],[0,Math.PI/8,0],[.21,.24,.2]);
-    lp(body,P.dome,k.steel,[0,1.25,-.005],[0,Math.PI/8,0],[.27,.24,.27]);          // cúpula
-    lp(body,P.taper8,k.steel,[0,1.2,-.035],[0,Math.PI/8,0],[.27,.2,.22]);         // nuca
-    for(const x of [-1,1])lp(body,P.box,k.steel,[x*.112,1.15,.04],[0,0,x*.08],[.035,.17,.13]); // carrilleras
-    lp(body,P.box,k.steel,[0,1.29,.11],[.15,0,0],[.22,.06,.04]);                   // frente
-    lp(body,P.oct,k.brass,[0,1.31,.13],[0,0,0],[.045,.06,.03]);                    // gema de la frente
-    lp(body,P.box,k.steelDark,[0,1.38,-.03],[0,0,0],[.025,.04,.14]);               // cresta
-    for(const x of [-1,1]){                                                       // alas pequeñas
-      for(let f=0;f<3;f++){
-        const len=.17-f*.03,tilt=.3+f*.3;
-        lp(body,P.box,f%2?'#cfd5dd':'#eef1f5',[x*(.15+Math.sin(tilt)*len*.45),1.3+Math.cos(tilt)*len*.45,-.03-f*.02],[-.3,0,x*-tilt],[.022,len,.06]);
+    for(const x of [-1,1])lp(body,P.box,k.hair,[x*.1,1.15,.03],[0,0,x*.1],[.03,.12,.1]);   // mechones bajo el yelmo
+    lp(body,P.dome,k.steel,[0,1.26,-.005],[0,Math.PI/8,0],[.27,.24,.27]);                  // cúpula
+    lp(body,P.taper8,k.steelDark,[0,1.19,-.04],[0,Math.PI/8,0],[.27,.18,.21]);            // nuca
+    lp(body,P.prism6,k.brass,[0,1.27,-.005],[0,Math.PI/6,0],[.28,.035,.28]);              // aro de bronce
+    lp(body,P.box,k.brass,[0,1.375,-.02],[0,0,0],[.028,.03,.22]);                          // cresta
+    lp(body,P.box,k.brass,[0,1.34,.095],[.8,0,0],[.028,.03,.07]);
+    // Frente en V de bronce que baja hasta el nasal, como en la ilustración.
+    for(const x of [-1,1])lp(body,P.box,k.brass,[x*.045,1.29,.118],[0,0,x*1.15],[.016,.1,.02]);
+    for(const x of [-1,1]){                                                               // carrilleras
+      lp(body,P.box,k.steel,[x*.105,1.16,.05],[0,x*-.15,x*.06],[.035,.16,.12]);
+      lp(body,P.box,k.brass,[x*.093,1.16,.108],[0,x*-.15,x*.06],[.014,.15,.014]);
+    }
+    lp(body,P.box,k.steel,[0,1.215,.113],[0,0,0],[.026,.1,.016]);                         // nasal
+    lp(body,P.box,k.brass,[0,1.215,.118],[0,0,0],[.01,.09,.014]);
+    // Alas de plumas: nacen en las sienes y se abren hacia arriba y atrás.
+    for(const x of [-1,1]){
+      lp(body,P.oct,k.brass,[x*.14,1.29,-.02],[0,0,0],[.04,.05,.05]);
+      for(let f=0;f<5;f++){
+        const a=.15+f*.3,len=.24-f*.03;
+        const bx=x*(.15+f*.004),by=1.3,bz=-.02-f*.01;
+        lp(body,P.box,f%2?'#9aa0a8':'#c4c8ce',[bx+x*len*.18,by+Math.cos(a)*len/2,bz-Math.sin(a)*len/2],[-a,0,x*-.3],[.018,len,.06]);
+        lp(body,P.cone6,f%2?'#9aa0a8':'#c4c8ce',[bx+x*len*.36,by+Math.cos(a)*len,bz-Math.sin(a)*len],[-a,0,x*-.3],[.05,.06,.018]);
       }
     }
-    // Trenza rubia que cae sobre el hombro izquierdo, por delante.
-    for(let i=0;i<7;i++)lp(body,P.oct,k.hair,[.1+i*.006,1.06-i*.07,.08+i*.005],[0,0,.18],[.065-i*.004,.085,.058]);
-    lp(body,P.oct,k.brass,[.142,.58,.115],[0,0,0],[.035,.03,.035]);
-    lp(body,P.cone6,k.hair,[.145,.53,.115],[Math.PI,0,0],[.04,.06,.04]);
+    // ── Dos trenzas rubias por delante de los hombros, con atadura de cuero.
+    for(const x of [-1,1]){
+      // Mechones alternos en dos tonos y girados, para que se lea el trenzado (no cuentas de oro).
+      for(let i=0;i<7;i++)lp(body,P.box,i%2?'#9c8148':k.hair,[x*(.095+i*.004),1.07-i*.05,.085+i*.004],[0,0,x*.12+(i%2?.22:-.22)],[.04-i*.002,.06,.04]);
+      lp(body,P.prism6,k.leather,[x*.12,.73,.11],[0,0,0],[.035,.025,.035]);
+      lp(body,P.cone6,k.hair,[x*.122,.69,.11],[Math.PI,0,0],[.04,.06,.035]);
+    }
     arms.forEach((arm,i)=>ps1Arm(arm,i?1:-1,k,{armored:true,slim:true}));
-    // Lanza larga, de pie a su lado (mano derecha): hoja larga, guarda dorada con gema.
+    // ── Lanza alada en la mano derecha: asta larga, cubo de bronce, orejetas y hoja de laurel.
     const wp=[];
-    lp(wp,P.prism6,'#5e4230',[0,.2,0],[0,0,0],[.03,1.4,.03]);
-    for(const y of [-.02,.12,.62])lp(wp,P.prism6,k.leather,[0,y,0],[0,0,0],[.038,.05,.038]);
-    lp(wp,P.prism6,k.steel,[0,-.52,0],[0,0,0],[.04,.04,.04]);
-    lp(wp,P.box,k.brass,[0,.93,0],[0,0,0],[.18,.03,.04]);
-    lp(wp,P.oct,'#4fa3ff',[0,.93,.02],[0,0,0],[.045,.045,.03]);
-    lp(wp,P.box,k.steel,[0,1.13,0],[0,0,0],[.055,.36,.018]);
-    lp(wp,P.box,k.steelDark,[0,1.13,.006],[0,0,0],[.012,.34,.018]);
-    lp(wp,P.cone6,k.steel,[0,1.35,0],[0,0,0],[.055,.09,.018]);
+    lp(wp,P.prism6,'#5e4230',[0,.25,0],[0,0,0],[.028,1.5,.028]);
+    lp(wp,P.prism6,k.steelDark,[0,-.52,0],[0,0,0],[.036,.04,.036]);                   // regatón
+    lp(wp,P.prism6,k.leather,[0,0,0],[0,0,0],[.036,.12,.036]);                        // empuñadura
+    lp(wp,P.prism6,k.brass,[0,1.01,0],[0,0,0],[.04,.08,.04]);                         // cubo
+    for(const x of [-1,1])lp(wp,P.cone6,k.steel,[x*.05,1.07,0],[0,0,x*-1.9],[.03,.08,.014]); // orejetas
+    lp(wp,P.oct,k.steel,[0,1.26,0],[0,0,0],[.085,.42,.022]);                          // hoja
+    lp(wp,P.box,k.steelDark,[0,1.24,.004],[0,0,0],[.01,.3,.022]);                     // nervio
     const holder=arms[0].getObjectByName('held');holder.add(fuse(wp,'spear'));holder.rotation.x=.08;
     const face=new T.Mesh(new T.PlaneGeometry(.16,.16),new T.MeshLambertMaterial({map:faceTexture(k.skin,k.hair,{female:true,eyes:'#6f9bb8'})}));
     face.position.set(0,1.18,.101);
-    return {height:1.5,extras:[face]};
+    return {height:1.5,extras:[face],weather:true};
   },
   tirador(b,k){
     const {body,arms}=b;
@@ -1217,6 +1285,20 @@ const ps1Builders={
     return {height:1.36,lean:0};   // erguido (antes iba inclinado hacia delante)
   }
 };
+/**
+ * Desgaste: oscurece o aclara un poco cada triángulo (según un hash de su posición) para que el metal y la
+ * tela se vean gastados y facetados, al estilo PS1, sin texturas.
+ */
+function weather(geometry,amount=.09){
+  const pos=geometry.attributes.position.array,col=geometry.attributes.color.array;
+  for(let t=0;t<pos.length;t+=9){
+    const cx=pos[t]+pos[t+3]+pos[t+6],cy=pos[t+1]+pos[t+4]+pos[t+7],cz=pos[t+2]+pos[t+5]+pos[t+8];
+    const h=Math.sin(cx*127.1+cy*311.7+cz*74.7)*43758.5453;
+    const f=1+(h-Math.floor(h)-.5)*2*amount;
+    for(let i=t;i<t+9;i++)col[i]=Math.min(1,col[i]*f);
+  }
+  geometry.attributes.color.needsUpdate=true;
+}
 function ps1Hero(kind,tint){
   const k={...ps1Kits[kind]};
   if(tint){k.cloth=tint.hex;k.clothDark=tint.dark;}
@@ -1225,6 +1307,7 @@ function ps1Hero(kind,tint){
   const info=ps1Builders[kind](b,k);
   const {root,figure,legs,arms}=b;
   const torso=fuse(b.body,'body');figure.add(torso);
+  if(info.weather)figure.traverse(o=>{if(o.isMesh&&o.geometry.attributes.color)weather(o.geometry);});
   for(const extra of info.extras||[])torso.add(extra);
   const lean=info.lean||0;
   const animate=(t,{gait,swing,walking,phase})=>{

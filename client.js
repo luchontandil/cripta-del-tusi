@@ -1,10 +1,10 @@
 import {distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=208';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=208';
-import {setupSfx} from './music.js?v=208';
-import {icon} from './icons.js?v=208';
-import {openMapEditor} from './mapeditor.js?v=208';
+  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=209';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=209';
+import {setupSfx} from './music.js?v=209';
+import {icon} from './icons.js?v=209';
+import {openMapEditor} from './mapeditor.js?v=209';
 
 const el=id=>document.getElementById(id);
 const tintOf=u=>u&&!u.enemy?playerColors.find(c=>c.id===u.color)||null:null;
@@ -154,7 +154,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=208').then(({createIso})=>{
+import('./isometric.js?v=209').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -672,7 +672,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=208',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=209',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1372,7 +1372,7 @@ function draggable(tile,payload){
   face.classList.add('draggable-item');
   face.addEventListener('pointerdown',event=>{
     if(event.button!==0)return;
-    drag={payload,x:event.clientX,y:event.clientY,id:event.pointerId,label:face.dataset.name||face.title};
+    drag={payload,x:event.clientX,y:event.clientY,id:event.pointerId,label:face.dataset.name||face.title,face};
   });
 }
 function dropZone(tile,accept,drop){
@@ -1391,9 +1391,13 @@ document.addEventListener('pointermove',event=>{
   if(!drag||event.pointerId!==drag.id)return;
   if(!drag.ghost&&Math.hypot(event.clientX-drag.x,event.clientY-drag.y)<5)return;
   if(!drag.ghost){
+    // Lo que se arrastra es el propio objeto (su dibujo), sujeto por el guantelete del cursor de agarrar.
     drag.ghost=document.createElement('span');
-    drag.ghost.className='item-ghost';
-    drag.ghost.textContent=drag.label;
+    drag.ghost.className='item-ghost held';
+    const art=drag.face.querySelector('canvas,img,svg');
+    if(art?.tagName==='CANVAS'){const copy=document.createElement('canvas');copy.width=art.width;copy.height=art.height;copy.getContext('2d').drawImage(art,0,0);drag.ghost.append(copy);}
+    else if(art)drag.ghost.append(art.cloneNode(true));
+    else{drag.ghost.classList.remove('held');drag.ghost.textContent=drag.label;}
     modalHost().append(drag.ghost);
     el('inventory').classList.add('dragging');document.body.classList.add('dragging');
     hideUnit();

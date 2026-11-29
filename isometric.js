@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=208';
-import {playerColors} from './engine.js?v=208';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=209';
+import {playerColors} from './engine.js?v=209';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -298,6 +298,8 @@ export function createIso(mount,onCell){
   const grooveFloor=new T.MeshStandardMaterial({color:'#1d3a27',roughness:1,transparent:true,opacity:.7,depthWrite:false,side:T.DoubleSide});
   let previousFrame=0;
   let magnification=1.13;
+  // Zoom suave: la rueda cambia el objetivo y cada fotograma se acerca a él, manteniendo quieto el punto señalado.
+  let zoomTarget=magnification,zoomFocus=null;
   // Desplazamiento de la cámara (para hacer zoom hacia donde apunta el ratón).
   const pan={x:0,z:0};
   const routeGroup=new T.Group();
@@ -1080,14 +1082,16 @@ export function createIso(mount,onCell){
     const pos=aimAt(e);
     if(pos!==null)onCell('click',pos,e);
   });
+  let dragging=null;
   renderer.domElement.addEventListener('wheel',e=>{
     if(!active||e.ctrlKey||e.deltaY===0)return;
     e.preventDefault();
+    // Mientras se arrastra con la rueda pulsada no hay zoom (Firefox manda giros de rueda al arrastrar).
+    if(dragging||(e.buttons&4))return;
     const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?viewHeight:1);
     zoom(clamp(-pixels*.0012,-.16,.16),e);
   },{passive:false});
   // Arrastrar con la rueda del ratón (botón central) mueve la cámara: el punto agarrado sigue al puntero.
-  let dragging=null;
   renderer.domElement.addEventListener('pointerdown',e=>{
     if(e.button!==1||!active||!state)return;
     e.preventDefault();                       // sin el desplazamiento automático del navegador
@@ -1111,7 +1115,7 @@ export function createIso(mount,onCell){
   };
   renderer.domElement.addEventListener('pointerup',stopDrag);
   renderer.domElement.addEventListener('pointercancel',stopDrag);
-  renderer.domElement.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault();});
+  renderer.domElement.addEventListener('mousedown',e=>{if(e.button===1){e.preventDefault();e.stopPropagation();}},{capture:true});
   renderer.domElement.addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
   renderer.domElement.addEventListener('webglcontextlost',e=>{
     e.preventDefault();
@@ -1741,6 +1745,7 @@ export function createIso(mount,onCell){
     const delta=previousFrame?Math.min(45,Math.max(0,now-previousFrame)):0;
     previousFrame=now;
     clock.value=now/1000;
+    if(zoomTarget!==magnification)stepZoom(reduced?1:delta/1000);
     if(!reduced)for(const [i,mark] of snareGroup.children.entries()){mark.rotation.y=now*.0006+i;const k=1+.06*Math.sin(now*.004+i);mark.scale.set(k,1,k);}
     for(const [index,light] of torchLights.entries()){
       light.intensity=reduced?14:12.5+Math.sin(now*.011+index*2.1)*1.6+Math.sin(now*.027+index)*1.1;
@@ -1930,16 +1935,22 @@ export function createIso(mount,onCell){
     ray.setFromCamera(mouse,camera);
     return ray.ray.intersectPlane(plane,world)?{x:world.x,z:world.z}:null;
   }
-  /** Zoom hacia el punto que señala el ratón: ese punto se queda quieto bajo el puntero. */
+  /** Zoom hacia el punto que señala el ratón (suave: ver stepZoom). El punto se queda quieto bajo el puntero. */
   function zoom(delta,event=null){
     if(!state)return;
-    const before=groundAt(event);
     // Paso proporcional (cada rueda acerca un % del zoom actual). El tope de acercamiento crece con el tamaño
     // del mapa: en un mapa grande se puede llegar a ver unas 5 casillas de ancho.
     const most=Math.max(2.6,Math.max(state.width,state.height)/5);
-    magnification=clamp(magnification*(1+delta*1.4),.6,most);
+    zoomTarget=clamp(zoomTarget*(1+delta*1.4),.6,most);
+    zoomFocus=event?{clientX:event.clientX,clientY:event.clientY}:null;
+  }
+  /** Un paso del zoom suave hacia zoomTarget (en cada fotograma). */
+  function stepZoom(dt){
+    if(Math.abs(zoomTarget-magnification)<.0005){magnification=zoomTarget;return;}
+    const before=groundAt(zoomFocus);
+    magnification+=(zoomTarget-magnification)*(1-Math.exp(-dt*14));
     fit();
-    const after=groundAt(event);
+    const after=groundAt(zoomFocus);
     if(before&&after){pan.x+=before.x-after.x;pan.z+=before.z-after.z;fit();}
   }
   return {warm,show,sync,anchor,highlight,move,impact,zoom,setPlates(on){plates=!!on;},setStatusRenderer(fn){statusRenderer=fn;for(const m of models.values())m.fxSig='';},resetHover(){hover=null;},get active(){return active;},

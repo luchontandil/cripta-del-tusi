@@ -1732,3 +1732,7 @@ input[type=text],input[type=password],input:not([type]),textarea{cursor:text}
 button:disabled{cursor:var(--cursor)}
 .panning,.panning canvas{cursor:var(--cursor-grab)!important}
 #iso-world canvas.hot{cursor:var(--cursor-hot)}
+/* Objeto arrastrado: su dibujo, un poco inclinado y con sombra, colocado bajo los dedos del guantelete de agarrar
+   (el cursor se pinta siempre por encima, así parece que la mano lo sujeta). */
+.item-ghost.held{padding:0;background:none;border:0;box-shadow:none;width:40px;height:40px;transform:translate(-85%,-5%) rotate(-14deg);filter:drop-shadow(0 8px 6px #000c) brightness(1.08)}
+.item-ghost.held>*{width:100%!important;height:100%!important;display:block;image-rendering:pixelated}

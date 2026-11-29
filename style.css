@@ -1725,7 +1725,7 @@ body.in-lobby .arena{max-width:1320px;width:100%;margin:0 auto}
 
 /* Cursor propio: guantelete que señala (tiles/cursor.png, ilustración del usuario); sobre lo que se puede pulsar,
    el mismo más brillante y con halo cálido (tiles/cursor_hot.png). El punto activo es la punta del dedo. */
-:root{--cursor:url('tiles/cursor.png?v=1') 2 1,auto;--cursor-hot:url('tiles/cursor_hot.png?v=1') 5 4,pointer}
+:root{--cursor:url('tiles/cursor.png?v=2') 2 1,auto;--cursor-hot:url('tiles/cursor_hot.png?v=2') 5 4,pointer}
 html,body{cursor:var(--cursor)}
 a,button,select,summary,label,[role=button],[role=radio],[tabindex]:not([tabindex="-1"]),.class-card,.lobby-class,.cell,.skill,.tip-row,input[type=checkbox],input[type=range]{cursor:var(--cursor-hot)}
 input[type=text],input[type=password],input:not([type]),textarea{cursor:text}

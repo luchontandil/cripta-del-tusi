@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=207';
-import {playerColors} from './engine.js?v=207';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=208';
+import {playerColors} from './engine.js?v=208';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -886,7 +886,9 @@ export function createIso(mount,onCell){
     const rect=mount.getBoundingClientRect();
     return {left:rect.left+p.x-14,top:rect.top+p.y,bottom:rect.top+p.y+18};
   }
+  let lastCells=null;
   function highlight(cells){
+    lastCells=cells;
     if(!active)return;
     const route=[],area=[],guard=[];
     let areaCenter=null,areaElement='fire';const areaHidden=new Set();
@@ -1067,6 +1069,9 @@ export function createIso(mount,onCell){
     if(hover!==null)onCell('leave',hover,event);
     hover=pos;
     if(pos!==null)onCell('enter',pos,event);
+    // Cursor encendido sobre las casillas en las que se puede pulsar (moverse o lanzar la habilidad elegida).
+    const cell=pos!==null&&lastCells?lastCells[pos]:null;
+    renderer.domElement.classList.toggle('hot',!!cell&&(cell.classList.contains('walk')||cell.classList.contains('aim')||cell.classList.contains('area-preview')));
   }
   renderer.domElement.addEventListener('pointermove',e=>{if(active&&state)changeHover(aimAt(e),e);});
   renderer.domElement.addEventListener('pointerleave',e=>changeHover(null,e));

@@ -1,10 +1,10 @@
 import {distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=207';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=207';
-import {setupSfx} from './music.js?v=207';
-import {icon} from './icons.js?v=207';
-import {openMapEditor} from './mapeditor.js?v=207';
+  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=208';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=208';
+import {setupSfx} from './music.js?v=208';
+import {icon} from './icons.js?v=208';
+import {openMapEditor} from './mapeditor.js?v=208';
 
 const el=id=>document.getElementById(id);
 const tintOf=u=>u&&!u.enemy?playerColors.find(c=>c.id===u.color)||null:null;
@@ -154,7 +154,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=207').then(({createIso})=>{
+import('./isometric.js?v=208').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -672,7 +672,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=207',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=208',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1395,7 +1395,7 @@ document.addEventListener('pointermove',event=>{
     drag.ghost.className='item-ghost';
     drag.ghost.textContent=drag.label;
     modalHost().append(drag.ghost);
-    el('inventory').classList.add('dragging');
+    el('inventory').classList.add('dragging');document.body.classList.add('dragging');
     hideUnit();
     // Ilumina las casillas donde se puede soltar el objeto (su ranura de equipo, la mochila...).
     for(const tile of document.querySelectorAll('.inventory-slot, .bag-zone, [data-drop]'))
@@ -1416,7 +1416,7 @@ function finishDrag(event){
   dropTarget?.classList.remove('drop-target');
   dropTarget=null;
   active.ghost?.remove();
-  el('inventory').classList.remove('dragging');
+  el('inventory').classList.remove('dragging');document.body.classList.remove('dragging');
   for(const tile of document.querySelectorAll('.drop-valid'))tile.classList.remove('drop-valid');
   if(active.ghost)suppressInventoryClick=performance.now()+310;
   if(active.ghost)suppressDeckClick=performance.now()+310;

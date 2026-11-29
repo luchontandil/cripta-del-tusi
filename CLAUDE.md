@@ -85,7 +85,7 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
 - **Resistencias** por elemento, con tope del 50 % (`RESIST_CAP`, enemigos y, cuando existan, héroes); las
   debilidades (negativas) no tienen tope.
 - **Equipo por clase y material** (`classWeapons`, `materials`, `gearBase` en engine.js): cada clase solo se equipa
-  su arma (Valkyria lanza, Arquero arco, Mago cetro, Paladín maza, Ninja dagas; `item.weaponClass`, `canWield`). En
+  su arma (Valkyria lanza, Arquero arco, Mago báculo, Paladín maza, Ninja dagas; `item.weaponClass`, `canWield`). En
   solitario solo caen armas de la clase del jugador; en grupo, las de la tienda son de las clases presentes. **Un arma que
   llega a otro héroe (botín, compra, «dar», eventos) se convierte en la de su clase** (`adoptWeapon`: mismo material,
   rareza, afijos y gemas), así todas sirven a todos.

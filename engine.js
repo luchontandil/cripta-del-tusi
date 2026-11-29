@@ -213,7 +213,7 @@ export const statNames = {...Object.fromEntries(Object.entries(elements).map(([k
 export const percentStats=new Set([...Object.keys(elements),'critical','leech']);
 export const rarities = ['Normal','Poco común','Raro','Legendario'];
 /** Arma de cada clase: cada héroe solo puede equiparse la suya. */
-export const classWeapons = {guardia:'Lanza',tirador:'Arco',mago:'Cetro',mistico:'Maza',sombra:'Dagas'};
+export const classWeapons = {guardia:'Lanza',tirador:'Arco',mago:'Báculo',mistico:'Maza',sombra:'Dagas'};
 /** Tipo de objeto de cada hueco (las armas, según la clase). */
 const gearTypes = {helmet:'Yelmo',armor:'Coraza',gloves:'Guantes',belt:'Cinturón',boots:'Botas',ring:'Anillo',amulet:'Amuleto'};
 /** Material según la rareza (Normal, Poco común, Raro, Legendario). */
@@ -237,7 +237,7 @@ const partyClasses=s=>{
 export const canWield=(p,item)=>item?.slot!=='weapon'||!item.weaponClass||item.weaponClass===p.classId;
 /**
  * Un arma que llega a un héroe de otra clase (botín, compra, regalo) se convierte en la suya:
- * mismo material, rareza, afijos y gemas; solo cambia el tipo (cetro de hierro → arco de hierro).
+ * mismo material, rareza, afijos y gemas; solo cambia el tipo (báculo de hierro → arco de hierro).
  */
 export function adoptWeapon(p,item){
   if(item?.kind!=='gear'||item.slot!=='weapon'||!Object.hasOwn(classWeapons,p.classId)||item.weaponClass===p.classId)return item;
@@ -268,13 +268,18 @@ function migrateGear(item){
 }
 /** Pasa todo el equipo de una partida al sistema nuevo (una vez) y desequipa las armas de otra clase. */
 function migrateState(s){
-  if(s.gearVersion===2)return;
-  s.gearVersion=2;
+  if(s.gearVersion===3)return;
+  s.gearVersion=3;
   const all=[...(s.stock||[]),...Object.values(s.offers||{}).flat()];
   for(const p of s.players||[]){
     all.push(...(p.bag||[]),...Object.values(p.equipment||{}));
   }
   all.forEach(migrateGear);
+  // El arma del Mago pasó de «Cetro» a «Báculo».
+  for(const item of all)if(item?.slot==='weapon'&&item.base?.startsWith('Cetro de ')){
+    const old=item.base;item.base='Báculo'+old.slice(5);
+    if(item.name?.startsWith(old))item.name=item.base+item.name.slice(old.length);
+  }
   // Cada arma pasa a ser de la clase de quien la lleva.
   for(const p of s.players||[])for(const item of [...(p.bag||[]),...Object.values(p.equipment||{})])adoptWeapon(p,item);
 }

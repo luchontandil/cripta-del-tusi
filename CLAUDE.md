@@ -8,7 +8,7 @@ Idioma: todo en español (código comentado, textos del juego, commits, respuest
 
 ---
 
-## 1. Despliegue (automático, sin preguntar)
+## 1. Despliegue (solo con permiso del usuario)
 
 - Repo `luchontandil/cripta-del-tusi`, rama `main`.
 - **GitHub Pages** publica la web con cada push (~1 min): https://luchontandil.github.io/cripta-del-tusi/
@@ -19,7 +19,10 @@ Idioma: todo en español (código comentado, textos del juego, commits, respuest
 
 **Varios chats/agentes trabajan a la vez sobre `main`.** Por eso:
 - **Al empezar** (y antes de tocar un archivo que lleve rato sin mirar): `git pull --rebase origin main`.
-- Cambios **pequeños y subidos enseguida**: nada de dejar trabajo sin subir durante mucho tiempo.
+- Cambios **pequeños**, y pide permiso para subirlos en cuanto estén listos: nada de acumular trabajo sin subir.
+- **Nunca subas nada sin que el usuario lo autorice en ese momento**, tampoco arreglos pequeños ni urgentes:
+  termina el cambio, compruébalo (tests y, si es visual, capturas), dile qué has hecho y **pregúntale si lo subes**.
+  Solo cuando diga que sí, lánzalo. Un «sí» vale para ese cambio, no para los siguientes.
 - **Para subir, usa siempre el script** (hace pull+rebase, sube la versión de caché a «la más alta + 1», pasa los
   tests, commit y push, y si otro agente subió algo entre medias, reintenta solo):
   ```
@@ -31,8 +34,7 @@ Idioma: todo en español (código comentado, textos del juego, commits, respuest
   `grep -rl "v=N" *.js *.html | grep -v "^three\." | xargs sed -i 's/v=N/v=N+1/g'`.
 - Después de subir, responde al usuario en pocas líneas: qué cambió y en qué versión quedó.
 
-Excepción: en trabajo visual grande (modelos, gráficos, estética) el usuario a veces dice «aún no subas»: enseña
-capturas y espera su visto bueno.
+En cambios visuales (modelos, iconos, interfaz, estética) enseña capturas antes de preguntar si lo subes.
 
 ## 2. Preferencias del usuario (usuario «passa»)
 
@@ -190,7 +192,7 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
   `models3d.js`) y caras de 16×16.
 - Si alguno no aparece en tu lista de skills, clona su repo en `~/ext` (fuera del proyecto) y sigue su SKILL.md:
   https://github.com/cloudai-x/threejs-skills · https://github.com/img2threejs/img2threejs
-- Cambios visuales grandes: capturas antes de subir (§1).
+- Cambios visuales: capturas y permiso del usuario antes de subir (§1).
 
 ## 8. Comentarios en el código
 

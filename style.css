@@ -1759,7 +1759,8 @@ button:disabled{cursor:var(--cursor)}
 .equipment-grid .inventory-slot.filled .equipment-icon:not(.socket-icon){width:58px;height:58px}
 .paper-doll>.doll-weapon.filled .equipment-icon:not(.socket-icon),.paper-doll>.doll-armor.filled .equipment-icon:not(.socket-icon){width:68px;height:68px}
 /* Los iconos del equipo nunca más anchos que su casilla (en columnas estrechas el arma y el peto se salían). */
-.paper-doll .inventory-slot .equipment-icon:not(.socket-icon){max-width:calc(100% - 6px);height:auto;aspect-ratio:1}
+.paper-doll .inventory-slot .equipment-icon:not(.socket-icon),
+.paper-doll>.doll-weapon.filled .equipment-icon:not(.socket-icon),.paper-doll>.doll-armor.filled .equipment-icon:not(.socket-icon){max-width:calc(100% - 6px);height:auto;aspect-ratio:1}
 /* Mochila: casillas de tamaño fijo (cuadradas); el icono se ajusta a la casilla en vez de estirarla. */
 .bag-grid .inventory-slot>summary,.bag-grid .inventory-slot>span{overflow:hidden;min-height:0}
 .bag-grid .inventory-slot .equipment-icon:not(.socket-icon){width:86%;height:auto;aspect-ratio:1}

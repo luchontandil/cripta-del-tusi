@@ -20,9 +20,14 @@ Idioma: todo en español (código comentado, textos del juego, commits, respuest
 **Varios chats/agentes trabajan a la vez sobre `main`.** Por eso:
 - **Al empezar** (y antes de tocar un archivo que lleve rato sin mirar): `git pull --rebase origin main`.
 - Cambios **pequeños**, y pide permiso para subirlos en cuanto estén listos: nada de acumular trabajo sin subir.
-- **Nunca subas nada sin que el usuario lo autorice en ese momento**, tampoco arreglos pequeños ni urgentes:
-  termina el cambio, compruébalo (tests y, si es visual, capturas), dile qué has hecho y **pregúntale si lo subes**.
-  Solo cuando diga que sí, lánzalo. Un «sí» vale para ese cambio, no para los siguientes.
+- **Nunca subas nada sin que el usuario lo autorice en ese momento**, tampoco arreglos pequeños ni urgentes.
+  Orden obligatorio, siempre:
+  1. **Pull**: `git pull --rebase --autostash origin main` para traer lo que hayan subido otros agentes.
+  2. **Mergear**: resuelve los conflictos si los hay y comprueba que tu cambio sigue funcionando encima de lo último
+     (`npm test` y, si es visual, capturas).
+  3. **Preguntar**: dile al usuario qué has hecho y pregúntale si lo subes. No hagas commit ni push todavía.
+  4. **Commit + push** solo cuando diga que sí, con el script de abajo. Un «sí» vale para ese cambio, no para los
+     siguientes.
 - **Para subir, usa siempre el script** (hace pull+rebase, sube la versión de caché a «la más alta + 1», pasa los
   tests, commit y push, y si otro agente subió algo entre medias, reintenta solo):
   ```

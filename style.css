@@ -1756,9 +1756,9 @@ button:disabled{cursor:var(--cursor)}
 /* Ranura de equipo ocupada: el icono ya dice qué es, sin el rótulo de la ranura (las vacías lo conservan). */
 .equipment-grid .inventory-slot.filled>summary>small{display:none}
 /* Sin rótulo hay sitio: iconos más grandes en el equipo puesto (más aún en arma y peto, que son más altos). */
-.equipment-grid .inventory-slot.filled .equipment-icon{width:58px;height:58px}
-.paper-doll>.doll-weapon.filled .equipment-icon,.paper-doll>.doll-armor.filled .equipment-icon{width:68px;height:68px}
+.equipment-grid .inventory-slot.filled .equipment-icon:not(.socket-icon){width:58px;height:58px}
+.paper-doll>.doll-weapon.filled .equipment-icon:not(.socket-icon),.paper-doll>.doll-armor.filled .equipment-icon:not(.socket-icon){width:68px;height:68px}
 /* Mochila: casillas de tamaño fijo (cuadradas); el icono se ajusta a la casilla en vez de estirarla. */
 .bag-grid .inventory-slot>summary,.bag-grid .inventory-slot>span{overflow:hidden;min-height:0}
-.bag-grid .inventory-slot .equipment-icon{width:86%;height:auto;aspect-ratio:1}
+.bag-grid .inventory-slot .equipment-icon:not(.socket-icon){width:86%;height:auto;aspect-ratio:1}
 .stat-line b{white-space:nowrap}

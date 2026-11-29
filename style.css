@@ -1762,3 +1762,13 @@ button:disabled{cursor:var(--cursor)}
 .bag-grid .inventory-slot>summary,.bag-grid .inventory-slot>span{overflow:hidden;min-height:0}
 .bag-grid .inventory-slot .equipment-icon:not(.socket-icon){width:86%;height:auto;aspect-ratio:1}
 .stat-line b{white-space:nowrap}
+/* Perfil de clase (página de inicio): icono a la izquierda; a su derecha el nombre sobre la barra, y entre los dos
+   miden exactamente lo mismo que el icono. */
+.profile-row{grid-template-columns:30px 1fr!important;align-items:stretch;--ph:30px}
+.profile-label{display:grid;place-items:center;width:30px;height:var(--ph);border-radius:6px;background:#15111f;border:1px solid var(--line)}
+.profile-label .icon{width:18px;height:18px}
+.profile-stack{display:flex;flex-direction:column;justify-content:space-between;height:var(--ph);min-width:0}
+.profile-name{font-size:.72rem;line-height:1;color:var(--paper);letter-spacing:.02em}
+.profile-stack .profile-pips{flex:none}
+.profile-sword .icon{color:#ff9a7a}.profile-ward .icon{color:#b9c8dc}.profile-range .icon{color:#f3b5d0}
+.profile-slow .icon{color:#9fc3ff}.profile-heal .icon{color:#9bf2a5}

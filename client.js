@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=218';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=218';
-import {setupSfx} from './music.js?v=218';
-import {icon} from './icons.js?v=218';
-import {openMapEditor} from './mapeditor.js?v=218';
+  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=219';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=219';
+import {setupSfx} from './music.js?v=219';
+import {icon} from './icons.js?v=219';
+import {openMapEditor} from './mapeditor.js?v=219';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -37,6 +37,8 @@ const classProfile={
   mago:{Daño:5,Defensa:1,Alcance:4,Control:3,Apoyo:1},
   sombra:{Daño:5,Defensa:2,Alcance:1,Control:3,Apoyo:1}
 };
+/** Icono de cada barra del perfil de clase (página de inicio). */
+const profileIcons={Daño:'sword',Defensa:'ward',Alcance:'range',Control:'slow',Apoyo:'heal'};
 const roles={guardia:'Guerrera',tirador:'Distancia',mistico:'Apoyo',mago:'Hechicero',sombra:'Asesino'};
 // Editor de SFX desactivado por ahora; poner true para volver a mostrarlo al admin.
 const SFX_EDITOR=false;
@@ -155,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=218').then(({createIso})=>{
+import('./isometric.js?v=219').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -658,9 +660,15 @@ function heroSheetNodes(kind){
     future.length?h('div',null,h('span','skillset-title','Por desbloquear'),locked):null);
   const deck=btn('',()=>openDeck(kind));deck.className='ghost small-button deck-open';deck.append(icon('level'),'Preparar cartas');
   // Perfil de la clase en 5 barras (1–5): qué tal se le da cada cosa, para comparar de un vistazo.
-  const profile=h('div','class-profile',...Object.entries(classProfile[kind]||{}).map(([label,value])=>
-    h('div','profile-row',h('span','profile-label',label),
-      h('span','profile-pips',...[1,2,3,4,5].map(n=>h('i',n<=value?'on':null))))));
+  // Cada fila: icono a la izquierda y, a su derecha, el nombre encima de la barra (los dos juntos miden lo que el icono).
+  const profile=h('div','class-profile',...Object.entries(classProfile[kind]||{}).map(([label,value])=>{
+    const iconName=profileIcons[label]||'info';
+    const row=h('div','profile-row',h('span','profile-label profile-'+iconName,icon(iconName)),
+      h('span','profile-stack',h('span','profile-name',label),
+        h('span','profile-pips',...[1,2,3,4,5].map(n=>h('i',n<=value?'on':null)))));
+    row.setAttribute('aria-label',label+': '+value+' de 5');
+    return row;
+  }));
   return [
     h('div','preview-body',
       h('div','preview-head',h('strong',null,cls.name),h('span','role-tag',roles[kind])),
@@ -673,7 +681,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=218',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=219',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }

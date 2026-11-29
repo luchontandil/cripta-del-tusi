@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=217';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=217';
-import {setupSfx} from './music.js?v=217';
-import {icon} from './icons.js?v=217';
-import {openMapEditor} from './mapeditor.js?v=217';
+  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=218';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=218';
+import {setupSfx} from './music.js?v=218';
+import {icon} from './icons.js?v=218';
+import {openMapEditor} from './mapeditor.js?v=218';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -155,7 +155,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=217').then(({createIso})=>{
+import('./isometric.js?v=218').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -673,7 +673,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=217',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=218',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -746,7 +746,16 @@ function unitLabel(u){
   return u.name+' · '+u.hp+'/'+u.max+' PV'+(effects.length?' · '+effects.join(' · '):'');
 }
 /** Ventana modal abierta (va por encima de todo), o el documento. */
-const modalHost=()=>[...document.querySelectorAll('dialog[open]')].find(d=>d.matches(':modal'))||document.body;
+// Orden en que se abren las ventanas modales: la última abierta es la que queda encima (la tienda se abre desde el
+// mazo, y entonces hay dos abiertas a la vez).
+const modalStack=[];
+{const showModal=HTMLDialogElement.prototype.showModal;
+ HTMLDialogElement.prototype.showModal=function(){showModal.call(this);const i=modalStack.indexOf(this);if(i>=0)modalStack.splice(i,1);modalStack.push(this);};}
+/** Ventana modal de arriba del todo (donde tienen que ir la ficha flotante y lo que se arrastra), o el documento. */
+const modalHost=()=>{
+  for(let i=modalStack.length-1;i>=0;i--){const d=modalStack[i];if(d.open&&d.matches(':modal'))return d;}
+  return [...document.querySelectorAll('dialog[open]')].reverse().find(d=>d.matches(':modal'))||document.body;
+};
 /** La ficha flotante: se guarda la referencia porque a veces vive dentro de una ventana que se redibuja. */
 const tipBox=el('unit-tooltip');
 function hideUnit(){

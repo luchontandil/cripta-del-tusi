@@ -47,13 +47,14 @@ capturas y espera su visto bueno.
 
 | Archivo | Qué contiene |
 |---|---|
-| `engine.js` | Lógica autoritativa, compartida por servidor y modo solitario: clases y habilidades, combate, IA, jefes, mapas, botín, actos. Exporta `_test={move,beginTurn}` y `hit` para los tests. |
+| `engine.js` | Lógica autoritativa, compartida por servidor y modo solitario: clases y habilidades, combate, IA, jefes, mapas, botín, actos. Exporta `_test={move,beginTurn,summon}` y `hit` para los tests. |
 | `client.js` | Interfaz: barra de habilidades, cartas/tooltips (`skillEffectText`, `skillRows`), lore (`skillLore`), estados (`statusBadge`), reproducción de eventos (`impact`, cola con espera de flechas). |
 | `isometric.js` | Render Three.js: tablero, tileset, luces, decorado HD, overlays (movimiento, alcance, glifos, trampas), efectos por habilidad (`skillFx`), poses (`spearPose`, `bowPose`), etiquetas e iconos de estado. |
 | `models3d.js` | Modelos low-poly hechos con piezas (`miniature`, `ps1Obstacle`), caras de 16×16 dibujadas por código, textura triplanar de obstáculos. |
 | `art.js` | Iconos de habilidades dibujados en canvas (`skillArt`, por nombre) y retratos. |
 | `mapeditor.js` | Editor de mapas + Laboratorio (solo admins). |
 | `server.js` / `accounts.js` / `store.js` | Servidor HTTP/salas, cuentas y cartas, guardado en Upstash. |
+| `three.module.js` / `three.core.js` | three.js **r187** incluido en el repo (sin npm): se importa con ruta relativa. |
 | `game.test.js` | Tests (`node:test`). Helpers: `battle(classId)`, `timeout(s)` para avanzar turnos de la IA. |
 | `tiles/*.png` | Tileset por bioma y `props.png` (ver §6). |
 | `tiles/card_<clase>.jpg` | Ilustraciones de la selección de personaje (las hace el usuario con IA; 3:4; todas con el mismo recorte (36,40)-(828,1096) sobre el original de 864×1152 y escaladas a 480×640, sin cortar pies ni armas). |
@@ -80,8 +81,9 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
 - **Golpes de arma con elemento** (escuela física + `element`, p. ej. Detonadora, Estocada): tipo `physical:<elemento>`
   → restan armadura **y** aplican la resistencia/debilidad de su elemento. Las mágicas, solo su elemento.
 - **Escudo** (`effects.shield` del Escudo sagrado, `effects.barrier` de En guardia!): vida extra que absorbe el daño antes
-  que los PV; se ve como tramo gris azulado al final de la barra de vida. El daño elemental solo lo
-  frenan las resistencias, con tope del 50 % (`RESIST_CAP`, enemigos y, cuando existan, héroes).
+  que los PV; se ve como tramo gris azulado al final de la barra de vida.
+- **Resistencias** por elemento, con tope del 50 % (`RESIST_CAP`, enemigos y, cuando existan, héroes); las
+  debilidades (negativas) no tienen tope.
 - Tusi: cada combate da al menos 25. Sin gemas como recompensa en los pisos 1–2.
 - Daño en área: −20 % por casilla de distancia al centro (mínimo 60 %).
 - Empuje que choca: `2 × casillas que faltan + nivel/2`, sin elemento.
@@ -146,8 +148,6 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 
 ## 7. Probar y capturar
 
-- Scripts listos en `tools/capture/` (ver su README): página de inicio, sala y Laboratorio con muchos modos.
-
 - `npm start` (o `PORT=3000 node server.js`) y abre http://localhost:3000. Tras cambiar archivos, reinicia el
   servidor (cachea archivos estáticos).
 - Para capturas: Playwright con Chromium (`--use-angle=swiftshader`), registrar/iniciar sesión como `passa`,
@@ -155,6 +155,7 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
   al final `window.__fx=e=>iso.impact(e);window.__mv=e=>iso.move(e);window.__st=()=>state;window.__render=()=>render();`
   para lanzar efectos y mover unidades a mano; ralentizar `performance.now`/`requestAnimationFrame` para ver
   animaciones a cámara lenta.
+- Scripts listos en `tools/capture/` (ver su README): página de inicio, sala y Laboratorio con muchos modos.
 
 ### Skills para el trabajo 3D
 - **threejs-skills**: antes de escribir o revisar código de three.js, carga el skill «threejs-skills» y lee solo el

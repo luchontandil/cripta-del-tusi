@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {server} from './server.js';
-import {poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions} from './engine.js';
+import {poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
 
 const rng=()=>.3;
 function battle(...classes) {
@@ -1901,4 +1901,14 @@ test('lo comprado para una ranura vacía se equipa solo',()=>{
   if(gear.slot==='ring')p.equipment.ring2=gear;
   act(s,p.id,{type:'buy',item:other.id});
   assert.equal(p.bag.length,1);
+});
+
+test('colores de equipo: solo con más de un jugador; en solitario, aspecto por defecto',()=>{
+  const solo=battle('mago');
+  assert.equal(teamTint(solo,solo.units.find(u=>!u.enemy)),null);
+  const duo=battle('mago','guardia');
+  const [h1,h2]=duo.units.filter(u=>!u.enemy);
+  assert.ok(teamTint(duo,h1)&&teamTint(duo,h2));
+  assert.notEqual(teamTint(duo,h1).id,teamTint(duo,h2).id);
+  assert.equal(teamTint(duo,duo.units.find(u=>u.enemy)),null);
 });

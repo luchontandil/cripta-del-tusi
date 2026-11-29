@@ -574,6 +574,11 @@ export const playerColors=[
   {id:'green',name:'Verde',hex:'#46a758',dark:'#1d5a2a',light:'#a3e0ae'},
   {id:'yellow',name:'Amarillo',hex:'#f5c542',dark:'#7a5a10',light:'#ffe49a'}
 ];
+/**
+ * Color de equipo de un héroe, o null. Solo hay colores de equipo con más de un jugador en la partida:
+ * jugando en solitario los héroes usan su aspecto por defecto.
+ */
+export const teamTint=(s,u)=>u&&!u.enemy&&(s?.players?.length||0)>1?playerColors.find(c=>c.id===u.color)||null:null;
 // ───────────── Cartas (sustituyen a las maestrías) ─────────────
 /**
  * Cada clase tiene cartas activas (sus habilidades) y pasivas. Antes de la partida se equipa un mazo:

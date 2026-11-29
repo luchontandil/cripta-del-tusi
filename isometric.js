@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=209';
-import {playerColors} from './engine.js?v=209';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=210';
+import {teamTint} from './engine.js?v=210';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -786,7 +786,7 @@ export function createIso(mount,onCell){
   function makeLabel(u){
     const label=document.createElement('div');
     label.className='iso-label'+(u.enemy?' enemy-label':'')+(u.boss?' boss-label':'')+(u.minion?' minion-label':'');
-    const tint=!u.enemy&&playerColors.find(c=>c.id===u.color);
+    const tint=teamTint(state,u);
     if(tint)label.style.setProperty('--player',tint.hex);
     const name=document.createElement('span');
     name.textContent=u.name;
@@ -839,7 +839,7 @@ export function createIso(mount,onCell){
       }
       const coords=logical(next,u.pos);
       if(!models.has(u.id)){
-        const tint=u.enemy?null:playerColors.find(c=>c.id===u.color)||null;
+        const tint=teamTint(next,u);                     // sin color de equipo en solitario
         const model=miniature(look(u),tint);
         ownMaterials(model);
         // Invocaciones: figura espectral (translúcida y con brillo violeta) para distinguirlas de los monstruos normales.

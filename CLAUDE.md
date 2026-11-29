@@ -129,6 +129,12 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 - **Valkyria**: mujer, según la ilustración de referencia del usuario: acero gastado con ribetes de bronce sobre cota
   de malla, yelmo con alas de plumas y frente en V, dos trenzas rubias, ojos celestes, tiras de tela marrón en la
   cintura, **sin escudo**, lanza alada (golpea siempre con la **punta**). Solo la **capa** toma el color del jugador.
+- **Mago**: según su ilustración (`tiles/card_mago.jpg`): viejo de cara de 16×16 curvada sobre cabeza redonda, melena
+  y barba blancas largas, sombrero de pico con la punta caída, abrigo largo azul pizarra abierto y roto sobre túnica
+  oscura, cinturón con bolsas, bastón retorcido con cristal claro en la derecha, **sin llama** en la mano. El color del
+  jugador va en el **sombrero**; el abrigo es siempre azul pizarra.
+- **Colores de equipo solo en multijugador** (`teamTint` en engine.js): jugando en solitario los héroes llevan su
+  aspecto por defecto.
 - **Escenario (HD, por defecto)**: tileset + relieve (bumpMap), ambiente oscuro y frío, antorchas cálidas con
   sombras, velas, luz suave sobre los héroes, muros de ladrillo al fondo, decorado (huesos, cascotes, charcos),
   piedra triplanar en obstáculos, viñeta. `?classic` en la URL vuelve a colores planos.

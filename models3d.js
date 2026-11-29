@@ -935,12 +935,15 @@ const P={
   oct:new T.OctahedronGeometry(.5,0),
   // Piezas más suaves para la figura de la valquiria (peto y cabeza).
   roundTaper:new T.CylinderGeometry(.4,.5,1,14),
-  smooth:new T.SphereGeometry(.5,14,10)
+  smooth:new T.SphereGeometry(.5,14,10),
+  // Cabeza redonda y melena abierta por delante (Mago): la cara curvada se apoya en ella.
+  roundHead:new T.CylinderGeometry(.5,.5,1,14),
+  hairShell:new T.CylinderGeometry(.5,.5,1,14,1,true,.95,Math.PI*2-1.9)
 };
 /** Cara pixelada de 16×16 (estilo textura de PS1). */
 const faceTextures=new Map();
-function faceTexture(skin,hair,{scar=false,female=false,eyes='#3d6fa8'}={}){
-  const key=skin+hair+scar+female+eyes;
+function faceTexture(skin,hair,{scar=false,female=false,eyes='#3d6fa8',old=false}={}){
+  const key=skin+hair+scar+female+eyes+(old?'old':'');
   if(faceTextures.has(key))return faceTextures.get(key);
   const c=document.createElement('canvas');c.width=c.height=16;
   const g=c.getContext('2d');
@@ -948,7 +951,20 @@ function faceTexture(skin,hair,{scar=false,female=false,eyes='#3d6fa8'}={}){
   px(0,0,16,16,skin);
   const shade=new T.Color(skin).multiplyScalar(.82).getStyle();
   px(0,12,16,4,shade);px(0,0,2,16,shade);px(14,0,2,16,shade);
-  if(female){
+  if(old){
+    // Viejo (Mago): cejas blancas pobladas, ojos hundidos y oscuros, nariz larga, arrugas, bigote y barba.
+    const col=new T.Color(skin),sh=col.clone().multiplyScalar(.8).getStyle(),deep=col.clone().multiplyScalar(.62).getStyle();
+    const hd=new T.Color(hair).multiplyScalar(.78).getStyle();
+    px(0,0,16,16,skin);
+    px(0,0,16,2,hair);px(0,2,2,10,hair);px(14,2,2,10,hair);px(2,2,2,1,hd);px(12,2,2,1,hd);   // pelo
+    px(3,3,10,1,sh);                                                         // arruga de la frente
+    px(2,4,5,2,hair);px(9,4,5,2,hair);px(3,5,3,1,hd);px(10,5,3,1,hd);        // cejas pobladas
+    for(const x0 of [3,10]){px(x0-1,6,5,2,deep);px(x0,7,2,1,'#1c1410');px(x0+1,7,1,1,'#7a8a96');px(x0-1,8,5,1,sh);}
+    px(7,6,2,5,sh);px(7,10,2,1,deep);px(6,10,1,1,sh);px(9,10,1,1,sh);        // nariz larga
+    px(2,9,2,2,sh);px(12,9,2,2,sh);px(4,10,1,2,sh);px(11,10,1,2,sh);           // mejillas hundidas
+    px(3,11,10,2,hair);px(5,11,6,1,hd);px(6,13,4,1,'#5a3a34');                 // bigote y boca
+    px(1,12,14,4,hair);px(4,14,2,2,hd);px(10,14,2,2,hd);px(7,15,2,1,hd);      // barba
+  }else if(female){
     // Cara de mujer: cejas finas, pestañas, ojos claros, mejillas y labios.
     px(0,12,16,4,skin);px(0,0,1,16,shade);px(15,0,1,16,shade);
     px(2,4,3,1,hair);px(11,4,3,1,hair);                          // cejas
@@ -982,7 +998,8 @@ const ps1Kits={
   guardia:{cloth:'#4b3428',clothDark:'#33231a',steel:'#787c83',steelDark:'#4d5056',brass:'#a8823e',leather:'#5c3b25',skin:'#e3c3a2',hair:'#c4a45e',mail:'#5f646b',mailDark:'#3d4147'},
   tirador:{cloth:'#3f6e3a',clothDark:'#2a4a28',steel:'#9a8a6a',steelDark:'#5a4a36',brass:'#b88a3a',leather:'#6a4428',skin:'#c9906a',hair:'#3a2a1a'},
   mistico:{cloth:'#6a4a94',clothDark:'#46305e',steel:'#e8dcc0',steelDark:'#b8a888',brass:'#d9b25a',leather:'#5a3a2a',skin:'#d9a07c',hair:'#3a2a1a'},
-  mago:{cloth:'#34509a',clothDark:'#22345e',steel:'#c0c8d8',steelDark:'#6a7488',brass:'#c9a04f',leather:'#4a3428',skin:'#d9a07c',hair:'#3a2a1a',glow:'#7fe0ff'},
+  // Mago según su ilustración: abrigo azul pizarra (el color del jugador va en el sombrero), cuero marrón, piel pálida, cristal claro.
+  mago:{cloth:'#3d4b6c',clothDark:'#2a3450',steel:'#c0c8d8',steelDark:'#6a7488',brass:'#b08a4a',leather:'#5a3a24',skin:'#d8b49c',hair:'#e4e0d8',glow:'#dff2ff',pants:'#2e2a27'},
   sombra:{cloth:'#3e2c52',clothDark:'#241a33',steel:'#c8d0d8',steelDark:'#5a6270',brass:'#ff7a5a',leather:'#2a2030',skin:'#c9906a',hair:'#1c1626'}
 };
 const SHADOW='#100e14';
@@ -1026,7 +1043,7 @@ function ps1Base(k,{robe=false,armored=false,lean=0,slim=false}={}){
   const legs=[-1,1].map(s=>{
     const leg=new T.Group();leg.position.set(s*(slim?.068:.09),.6,0);figure.add(leg);
     const p=[];
-    if(!robe)lp(p,P.taper6,slim?(armored&&k.mail||k.cloth):k.clothDark,[0,-.13,0],[Math.PI,0,0],[.13*w,.26,.13*w]);
+    if(!robe)lp(p,P.taper6,slim?(armored&&k.mail||k.cloth):(k.pants||k.clothDark),[0,-.13,0],[Math.PI,0,0],[.13*w,.26,.13*w]);
     lp(p,P.taper6,armored?k.steel:k.leather,[0,-.4,0],[Math.PI,0,0],[.12*w,.26,.12*w]);
     if(slim&&armored){
       lp(p,P.box,k.steel,[0,-.15,.05],[-.05,0,0],[.1,.18,.04]);                     // quijote (placa del muslo)
@@ -1236,26 +1253,104 @@ const ps1Builders={
     arms[1].getObjectByName('held').add(fuse(sp,'staff'));
     return {height:1.4};
   },
+  // Mago, según la ilustración de la selección de personaje (el sombrero toma el color del jugador): viejo de barba y melena blancas, sombrero de pico
+  // muy alto con la punta caída, abrigo largo azul pizarra abierto y roto sobre una
+  // túnica oscura, cinturón con bolsas, bastón de madera retorcida con un cristal claro en la mano derecha;
+  // la izquierda, libre.
   mago(b,k){
     const {body,arms}=b;
-    lp(body,P.box,k.brass,[0,.8,.125],[0,0,0],[.05,.36,.02]);
-    lp(body,P.head,SHADOW,[0,1.19,0],[0,Math.PI/8,0],[.26,.26,.26]);               // cara en sombra
-    lp(body,P.box,k.steel,[0,1.07,.12],[.3,0,0],[.16,.12,.06]);                    // barba gris
-    for(const x of [-.05,.05])lp(body,P.box,k.glow,[x,1.2,.13],[0,0,0],[.03,.015,.01]); // ojos que brillan
-    lp(body,P.prism6,k.clothDark,[0,1.31,0],[0,0,0],[.62,.03,.62]);               // ala
-    lp(body,P.cone6,k.cloth,[0,1.5,-.02],[-.1,0,0],[.3,.4,.3]);                     // copa
-    lp(body,P.cone6,k.cloth,[.05,1.72,-.09],[-.2,0,-.7],[.12,.18,.12]);           // punta doblada
-    lp(body,P.prism6,k.brass,[0,1.34,0],[0,0,0],[.31,.03,.31]);
-    arms.forEach((arm,i)=>ps1Arm(arm,i?1:-1,k,{sleeve:k.cloth,bracer:k.cloth}));
+    const hat=k.hat||'#323d55',hatDark=k.hatDark||'#232b40',tunic='#3f3a34',beard='#e4e0d8',beardDark='#b9b3a8';
+    // ── Túnica oscura que asoma por la abertura del abrigo.
+    lp(body,P.box,tunic,[0,.72,.1],[0,0,0],[.16,.62,.04]);
+    lp(body,P.box,'#2f2b27',[0,.42,.09],[0,0,0],[.14,.08,.04]);
+    // ── Faldones del abrigo: tiras alrededor de la cadera con el hueco delante, abiertas hacia abajo y rotas.
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      if(i===0)continue;                                       // hueco delantero
+      const front=i===1||i===11;
+      const len=[0,.56,.5,.58,.52,.6,.55,.6,.5,.57,.53,.56][i];
+      const r=.16,flare=.18;
+      const c=i%2?k.cloth:k.clothDark;
+      const cx=Math.sin(a)*(r+.03),cz=Math.cos(a)*(r*.85+.02);
+      lp(body,P.box,c,[cx,.64-len/2,cz],[-flare*Math.cos(a),a,flare*Math.sin(a)*.6],[.1,len,.018]);
+      const yb=.64-len,bx=Math.sin(a)*(r+.03+flare*len*.5),bz=Math.cos(a)*(r*.85+.02+flare*len*.5);
+      lp(body,P.cone6,c,[bx-.02*Math.cos(a),yb-.03,bz+.02*Math.sin(a)],[Math.PI,a,0],[.045,.07+(i%3)*.03,.016]);
+      lp(body,P.cone6,c,[bx+.02*Math.cos(a),yb-.02,bz-.02*Math.sin(a)],[Math.PI,a,0],[.04,.05+((i+1)%3)*.03,.016]);
+      if(front)lp(body,P.box,k.clothDark,[Math.sin(a)*.17,.6,Math.cos(a)*.16+.01],[0,a,0],[.025,.5,.02]); // borde de la solapa
+    }
+    // Solapas del pecho abiertas sobre la túnica.
+    for(const x of [-1,1])lp(body,P.box,k.clothDark,[x*.075,.88,.12],[0,0,x*.18],[.05,.32,.02]);
+    // ── Cinturón con hebilla, dos bolsas y correa cruzada.
+    lp(body,P.taper8,k.leather,[0,.64,0],[0,Math.PI/8,0],[.34,.05,.27]);
+    lp(body,P.box,k.brass,[0,.64,.135],[0,0,0],[.05,.045,.015]);
+    lp(body,P.box,k.leather,[.02,.56,.14],[0,0,0],[.03,.12,.012]);
+    for(const x of [-1,1]){
+      lp(body,P.box,'#6a4528',[x*.15,.58,.08],[0,x*.5,0],[.08,.09,.05]);
+      lp(body,P.box,'#7a5232',[x*.15,.62,.085],[.2,x*.5,0],[.085,.03,.055]);
+    }
+    lp(body,P.box,k.leather,[.0,.84,.125],[0,0,.75],[.035,.5,.015]);
+    // ── Cabeza: cara de viejo, melena blanca y barba larga hasta el vientre.
+    lp(body,P.roundHead,k.skin,[0,1.18,0],[0,0,0],[.2,.24,.2]);
+    lp(body,P.smooth,k.skin,[0,1.3,0],[0,0,0],[.2,.06,.2]);                          // coronilla redondeada
+    // Melena: casquete abierto por delante que cubre sienes, orejas y nuca.
+    lp(body,P.hairShell,beard,[0,1.21,0],[0,0,0],[.23,.2,.23]);
+    lp(body,P.hairShell,beardDark,[0,1.08,-.005],[0,0,0],[.225,.08,.225]);
+    lp(body,P.box,beardDark,[0,1.12,-.1],[.12,0,0],[.2,.2,.05]);                    // melena por detrás, cae por la espalda
+    lp(body,P.box,beard,[0,1.0,-.13],[.18,0,0],[.17,.14,.04]);
+    lp(body,P.cone6,beardDark,[0,.9,-.15],[Math.PI+.2,0,0],[.12,.1,.035]);
+    for(const x of [-1,1]){
+      lp(body,P.box,beardDark,[x*.11,1.13,-.03],[0,0,x*.08],[.03,.17,.13]);          // pelo a los lados, fino
+      lp(body,P.box,beard,[x*.12,1.0,-.05],[0,0,x*.15],[.035,.16,.1]);              // mechones sobre los hombros
+    }
+    // Barba larga y afilada: tramos hexagonales que se estrechan, con mechones alternos de dos tonos.
+    const bs=[[1.06,.19,.1],[.98,.17,.09],[.9,.14,.08],[.82,.11,.07],[.75,.08,.06]];
+    bs.forEach(([y,w,d],i)=>lp(body,P.taper6,i%2?beardDark:beard,[(i%2?.008:-.008),y,.1+i*.008],[Math.PI+.08,Math.PI/6,0],[w,.1,d]));
+    lp(body,P.cone6,beardDark,[0,.67,.135],[Math.PI+.1,0,0],[.06,.09,.05]);
+    // ── Sombrero: ala ancha algo caída, cinta de cuero con hebilla, copa alta en tres tramos con la punta doblada.
+    lp(body,P.roundTaper,hatDark,[0,1.3,0],[-.06,0,.04],[.62,.025,.58]);
+    lp(body,P.roundTaper,hat,[0,1.315,0],[-.06,0,.04],[.56,.02,.52]);
+    lp(body,P.taper8,hat,[0,1.43,-.01],[-.05,Math.PI/8,0],[.23,.22,.23]);
+    lp(body,P.taper8,k.leather,[0,1.36,-.005],[-.05,Math.PI/8,0],[.245,.05,.245]);
+    lp(body,P.box,k.brass,[.06,1.36,.11],[0,.3,0],[.04,.04,.015]);
+    lp(body,P.taper8,hat,[.01,1.6,-.04],[-.18,Math.PI/8,-.06],[.15,.18,.15]);
+    lp(body,P.cone6,hat,[.06,1.75,-.09],[-.5,0,-.55],[.12,.2,.12]);
+    lp(body,P.cone6,hatDark,[.15,1.8,-.16],[-1.3,0,-1.4],[.06,.14,.06]);            // punta caída
+    lp(body,P.box,new T.Color(hat).multiplyScalar(1.3).getStyle(),[-.07,1.47,.11],[0,-.3,.2],[.05,.05,.01]); // remiendos, de un tono del sombrero
+    lp(body,P.box,new T.Color(hat).multiplyScalar(.78).getStyle(),[.08,1.58,.06],[0,.4,-.1],[.04,.04,.01]);
+    // ── Brazos con mangas anchas que se abren y acaban rotas.
+    arms.forEach((arm,i)=>{
+      const s=i?1:-1;
+      ps1Arm(arm,s,k,{sleeve:k.cloth,bracer:k.cloth});
+      const p=[];
+      lp(p,P.taper6,k.cloth,[0,-.33,0],[0,0,0],[.17,.16,.17]);                     // boca ancha de la manga
+      for(let j=0;j<5;j++){const a=j*1.26;lp(p,P.cone6,j%2?k.cloth:k.clothDark,[Math.sin(a)*.075,-.43,Math.cos(a)*.075],[Math.PI,a,0],[.05,.07+(j%2)*.04,.02]);}
+      lp(p,P.box,k.skin,[0,-.45,.01],[0,0,0],[.075,.08,.075]);                      // mano
+      arm.add(fuse(p,'sleeve'));
+    });
+    // ── Bastón de madera retorcida en la derecha, con garras que sujetan un cristal claro.
     const sp=[];
-    lp(sp,P.prism6,'#4a3022',[0,.3,0],[0,0,0],[.045,.95,.045]);
-    for(const a of [0,2.1,4.2])lp(sp,P.box,'#4a3022',[Math.sin(a)*.05,.82,Math.cos(a)*.05],[Math.cos(a)*.4,0,-Math.sin(a)*.4],[.025,.16,.025]);
+    const wood=['#5a3c26','#4a3020','#634329'];
+    let x=0,z=0;
+    for(let i=0;i<9;i++){
+      const y=-.45+i*.16,nx=Math.sin(i*1.7)*.018,nz=Math.cos(i*2.3)*.015;
+      lp(sp,P.prism6,wood[i%3],[(x+nx)/2,y+.08,(z+nz)/2],[(nz-z)*4,0,-(nx-x)*4],[.045-i*.001,.17,.045-i*.001]);
+      if(i%3===1)lp(sp,P.oct,wood[(i+1)%3],[nx+.02,y+.1,nz],[0,0,0],[.04,.05,.04]);    // nudos
+      x=nx;z=nz;
+    }
+    for(const a of [0,2.1,4.2]){
+      lp(sp,P.box,'#5a3c26',[Math.sin(a)*.05,1.05,Math.cos(a)*.05],[Math.cos(a)*.45,0,-Math.sin(a)*.45],[.025,.18,.025]);
+      lp(sp,P.cone6,'#4a3020',[Math.sin(a)*.065,1.17,Math.cos(a)*.065],[-Math.cos(a)*.5,0,Math.sin(a)*.5],[.022,.08,.022]);
+    }
     const staff=fuse(sp,'staff');
     const crystal=new T.Mesh(P.oct,new T.MeshStandardMaterial({color:k.glow,emissive:k.glow,emissiveIntensity:.9,flatShading:true,roughness:.3}));
-    crystal.position.set(0,.92,0);crystal.scale.set(.13,.22,.13);crystal.name='crystal';
+    crystal.position.set(0,1.14,0);crystal.scale.set(.1,.2,.1);crystal.name='crystal';
     staff.add(crystal);
-    arms[1].getObjectByName('held').add(staff);
-    return {height:1.78,crystal};
+    staff.position.y=.05;
+    arms[0].getObjectByName('held').add(staff);
+    // Cara curvada: un trozo de cilindro que envuelve el frente de la cabeza redonda (no una placa plana).
+    const face=new T.Mesh(new T.CylinderGeometry(.102,.102,.17,12,1,true,-.85,1.7),new T.MeshLambertMaterial({map:faceTexture(k.skin,beard,{old:true})}));
+    face.position.set(0,1.18,0);
+    return {height:1.82,crystal,extras:[face],weather:true};
   },
   sombra(b,k){
     const {body,arms}=b;
@@ -1301,8 +1396,9 @@ function weather(geometry,amount=.09){
 }
 function ps1Hero(kind,tint){
   const k={...ps1Kits[kind]};
-  if(tint){k.cloth=tint.hex;k.clothDark=tint.dark;}
-  const robe=kind==='mistico'||kind==='mago';
+  // Color del jugador: en el Mago va en el sombrero (su abrigo es siempre azul pizarra); en los demás, en la ropa.
+  if(tint){if(kind==='mago'){k.hat=tint.hex;k.hatDark=tint.dark;}else{k.cloth=tint.hex;k.clothDark=tint.dark;}}
+  const robe=kind==='mistico';          // el Mago lleva abrigo abierto (lo hace su builder)
   const b=ps1Base(k,{robe,armored:kind==='guardia',slim:kind==='guardia'});
   const info=ps1Builders[kind](b,k);
   const {root,figure,legs,arms}=b;

@@ -134,6 +134,17 @@ async def main():
       await pg.evaluate("()=>{const s=__st();const v=s.units.find(u=>u.classId==='guardia');s.guardZones=[{owner:v.id,size:2}];__render();}")
       await pg.wait_for_timeout(900)
       await pg.screenshot(path='/home/claude/shots/guard.png')
+    elif m=='pan':
+      await pg.wait_for_timeout(1500)
+      await pg.screenshot(path='/home/claude/shots/pan0.png')
+      box=await pg.locator('#iso-world canvas').first.bounding_box()
+      cx,cy=box['x']+box['width']/2,box['y']+box['height']/2
+      await pg.mouse.move(cx,cy);await pg.mouse.down(button='middle')
+      for k in range(10):await pg.mouse.move(cx+k*15,cy+k*6)
+      print('cursor',await pg.evaluate("()=>getComputedStyle(document.querySelector('#iso-world')).cursor.slice(0,40)"))
+      await pg.mouse.up(button='middle');await pg.wait_for_timeout(600)
+      await pg.screenshot(path='/home/claude/shots/pan1.png')
+      print('body cursor',await pg.evaluate("()=>getComputedStyle(document.body).cursor.slice(0,30)"))
     elif m=='pause':
       await pg.screenshot(path='/home/claude/shots/p0.png')
       await pg.click('#field-pause');await pg.wait_for_timeout(1200)

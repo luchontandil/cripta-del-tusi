@@ -1,5 +1,5 @@
 // Sonido del juego: efectos, ambiente por acto y música de fondo.
-import {icon} from './icons.js?v=222';
+import {icon} from './icons.js?v=223';
 export function setupSfx(button){
   let context,master;
   let muted=false;

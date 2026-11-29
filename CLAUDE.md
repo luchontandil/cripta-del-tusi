@@ -136,9 +136,9 @@ Referencias: ~1,6–2,6 de daño por PA a un objetivo; área/control ~1,2–1,6.
 | `tirador` | Arquero | 15 habilidades nuevas, iconos, animaciones y poses de arco. Ajustado contra la Valkyria. |
 | `mago` | Mago | Solo 3 habilidades; pendiente de su hoja nueva. |
 | `mistico` | Paladín (antes Clérigo) | Kit antiguo (8). Pendiente; su ilustración es de paladín. |
-| `sombra` | Ninja | Kit antiguo (8). Pendiente. |
+| `sombra` | Ninja | 15 habilidades nuevas (combo, sangrado, invisibilidad), iconos y efectos. Equilibrado sobre el papel; falta probarlo. |
 
-Backlog conocido: habilidades nuevas de Mago/Paladín/Ninja; nuevo poder para el **Oráculo de Ceniza** (sin glifos
+Backlog conocido: habilidades nuevas de Mago/Paladín; nuevo poder para el **Oráculo de Ceniza** (sin glifos
 se quedó solo con su ataque); repasar recargas de todas las habilidades; tilesets de jungla, raíces y huesos;
 Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 

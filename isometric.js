@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=222';
-import {teamTint} from './engine.js?v=222';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=223';
+import {teamTint} from './engine.js?v=223';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -316,6 +316,30 @@ export function createIso(mount,onCell){
   const snareGroup=new T.Group();
   stage.add(snareGroup);
   let snareSignature='';
+  // Bombas de humo del Ninja: nubes grises sobre sus casillas.
+  const smokeGroup=new T.Group();
+  stage.add(smokeGroup);
+  const smokePlane=new T.PlaneGeometry(1,1);
+  let smokeTex=null;
+  /** Textura de nube (manchas blancas difusas con borde que se desvanece), hecha una sola vez por código. */
+  function smokeTexture(){
+    if(smokeTex)return smokeTex;
+    const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+    let seed=7;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+    for(let k=0;k<40;k++){
+      const x=6+rnd()*116,y=6+rnd()*116,r=18+rnd()*28;
+      const grad=g.createRadialGradient(x,y,0,x,y,r);
+      grad.addColorStop(0,'rgba(255,255,255,.6)');grad.addColorStop(1,'rgba(255,255,255,0)');
+      g.fillStyle=grad;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+    }
+    // Borde suave: se desvanece hacia fuera para que las casillas vecinas se fundan.
+    g.globalCompositeOperation='destination-in';
+    const fade=g.createRadialGradient(64,64,46,64,64,90);fade.addColorStop(0,'rgba(0,0,0,1)');fade.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=fade;g.fillRect(0,0,128,128);
+    smokeTex=new T.CanvasTexture(c);smokeTex.colorSpace=T.SRGBColorSpace;
+    return smokeTex;
+  }
+  let smokeSignature='';
 
   function fit(){
     if(!state||!active)return;
@@ -627,6 +651,7 @@ export function createIso(mount,onCell){
     clearArea();stage.add(areaGroup);
     guardGroup.clear();guardSignature='';stage.add(guardGroup);
     snareGroup.clear();stage.add(snareGroup);snareSignature='';
+    smokeGroup.clear();stage.add(smokeGroup);smokeSignature='';
     overlays.length=0;
     torches.length=0;
     torchLights.length=0;
@@ -827,6 +852,25 @@ export function createIso(mount,onCell){
         snareGroup.add(mark);
       }
     }
+    const smokeSig=JSON.stringify(state.smokes||[]);
+    if(smokeSig!==smokeSignature){
+      smokeSignature=smokeSig;
+      smokeGroup.clear();
+      // Cada casilla con humo: una nube plana flotante (como un glifo), semitransparente, que tapa la casilla entera.
+      for(const zone of state.smokes||[])for(const [i,cell] of zone.cells.entries()){
+        const p=logical(state,cell);
+        for(let layer=0;layer<2;layer++){
+          const mat=new T.MeshBasicMaterial({map:smokeTexture(),color:layer?'#c9ceda':'#8f95a6',transparent:true,opacity:layer?.28:.36,depthWrite:false,side:T.DoubleSide});
+          const sheet=new T.Mesh(smokePlane,mat);
+          sheet.rotation.x=-Math.PI/2;sheet.rotation.z=random(cell,layer+3)*Math.PI*2;
+          sheet.position.set(p.x,.32+layer*.16,p.z);
+          sheet.scale.setScalar(1.3+layer*.1);
+          sheet.renderOrder=3+layer;
+          sheet.userData={base:sheet.position.y,phase:random(cell*5+i,layer)*6.28,spin:(layer?-1:1)*.00012};
+          smokeGroup.add(sheet);
+        }
+      }
+    }
     for(const u of next.units){
       const moving=shouldAnimate(u.id)||steps.has(u.id);
       if(u.hp<=0&&!moving){
@@ -859,6 +903,18 @@ export function createIso(mount,onCell){
       }
       const model=models.get(u.id);
       model.unit=u;
+      // Invisible (Capa, Huida magistral o dentro del humo): semitransparente para sus aliados.
+      const hidden=!u.enemy&&(!!u.effects?.invisible||!!next.smokes?.some(z=>z.cells.includes(u.pos)));
+      if(hidden!==!!model.hidden){
+        model.hidden=hidden;
+        for(const m of model.materials||[]){
+          if(m.userData.baseOpacity===undefined){m.userData.baseOpacity=m.opacity;m.userData.baseTransparent=m.transparent;}
+          m.transparent=hidden||m.userData.baseTransparent;
+          m.opacity=hidden?Math.min(m.userData.baseOpacity,.35):m.userData.baseOpacity;
+          m.needsUpdate=true;
+        }
+        model.label.classList.toggle('invisible',hidden);
+      }
       model.label.classList.toggle('active',next.phase==='combat'&&next.units[next.turn]?.id===u.id);
       model.ring.visible=next.phase==='combat'&&next.units[next.turn]?.id===u.id;
       // Si vida + escudo superan el máximo, la barra se reparte entre ambos.
@@ -1409,6 +1465,105 @@ export function createIso(mount,onCell){
   const fire=['#ff6a2b','#ffb347','#ffe9a8'],volt=['#fff36b','#9fd8ff','#ffffff'],frost=['#a8f0ff','#4fb6e0','#ffffff'];
   /** Coreografías de cada habilidad: ctx = {from, target, area (vectores), time, travel}. */
   const skillFx={
+    // ── Ninja ── (sangre carmesí, hojas verdes, humo gris y rayo amarillo; nada reutilizado del Mago)
+    'Viscerar':({from,target,time})=>{
+      const side=new T.Vector3(target.z-from.z,0,from.x-target.x).normalize().multiplyScalar(.28);
+      streak(from.clone().add(side),target.clone().sub(side),'#ffd9d9',{start:time+70,dur:200,width:.08,y:.62});
+      streak(from.clone().sub(side),target.clone().add(side),'#ff3b4e',{start:time+150,dur:220,width:.1,y:.55});
+      sparks(target,['#8a0f1f','#c8203a','#ff6b7f'],{start:time+200,n:14,size:.09,y:.55,high:.5});
+      setTimeout(()=>quake(.05,200),200);
+    },
+    'Capa de invisibilidad':({from,time})=>{
+      dome(from,'#4b3d6e',{start:time+40,size:1,dur:620,opacity:.45});
+      cloud(from,['#6a6f80','#9a9fb0','#3b3f4d'],{start:time+120,n:12,size:.8,dur:900});
+      sparks(from,['#c9bdf2','#7b6cb0'],{start:time+160,n:8,high:1,size:.07});
+    },
+    'Paso Kinkou':({from,target,time})=>{
+      cloud(from,['#5b5f6e','#8d93a3'],{start:time,n:8,size:.6,dur:600});
+      streak(from,target,'#b9a6ff',{start:time+40,dur:240,width:.06,y:.5});
+      shock(target,'#b9a6ff',{start:time+200,size:.7,dur:320});
+      sparks(target,['#e2d8ff','#9a7dff'],{start:time+200,n:8,size:.07});
+    },
+    'Concentración':({from,time})=>{
+      shock(from,'#ffd76a',{start:time+60,size:.9,dur:420});shock(from,'#ffd76a',{start:time+260,size:.6,dur:360});
+      for(let i=0;i<5;i++){const a=i/5*Math.PI*2;const m=glowPiece('gem','#ffe7a0',from.x+Math.cos(a)*.45,.2,from.z+Math.sin(a)*.45,.1,.1,.1);
+        add(m,time+120+i*70,520,u=>{m.position.y=.2+u*.9;m.position.x=from.x+Math.cos(a+u*2)*.45*(1-u);m.position.z=from.z+Math.sin(a+u*2)*.45*(1-u);m.scale.setScalar(.12*(1-u*.6));});}
+    },
+    'Dagazo':({from,target,time})=>{
+      streak(from,target,'#c4ff8a',{start:time+70,dur:230,width:.09,y:.6});
+      sparks(target,['#9be05a','#5a9a2a','#c8203a'],{start:time+170,n:12,size:.08,y:.55});
+      cloud(target,toxic,{start:time+230,n:5,size:.4,dur:520});
+    },
+    'Shuriken':({from,target,time})=>{
+      // Estrella de acero que gira en vuelo; el daño espera a que llegue.
+      const A=from.clone(),B=target.clone();A.y=B.y=.65;
+      const dur=Math.max(160,A.distanceTo(B)*55);
+      const star=new T.Group();star.visible=false;transient.add(star);
+      for(let i=0;i<4;i++){const blade=piece(star,'cone','#dfe6f2',0,0,0,.07,.22,.03);blade.rotation.z=i*Math.PI/2;blade.position.set(Math.sin(i*Math.PI/2)*.1,Math.cos(i*Math.PI/2)*.1,0);}
+      piece(star,'disc','#6c7486',0,0,0,.08,.03,.08).rotation.x=Math.PI/2;
+      effects.push({mesh:star,start:time+120,duration:dur,update:t=>{star.position.lerpVectors(A,B,t);star.rotation.set(Math.PI/2,0,t*30);}});
+      sparks(target,['#ffffff','#c8203a','#ff6b7f'],{start:time+120+dur,n:10,size:.08,y:.6});
+      return hold(time,time+120+dur);
+    },
+    'Danza de las hojas':({from,area,time})=>{
+      sweep(from,0,Math.PI*2,1.1,'#9be05a',{start:time+40,dur:380,n:18});
+      sweep(from,Math.PI,Math.PI*3,2,'#5fae3a',{start:time+160,dur:420,n:24});
+      area.forEach(p=>{const t0=time+200+p.distanceTo(from)*60;sparks(p,['#c8203a','#9be05a','#e8ffd0'],{start:t0,n:5,size:.07,y:.5});});
+      setTimeout(()=>quake(.04,220),220);
+    },
+    'Kunai voltaico':({from,target,time,event})=>{
+      // Rebote: del enemigo anterior al siguiente, como un rayo.
+      if(event.trigger){bolt(from,target,'#fff36b',{start:time,dur:240,segments:5});sparks(target,volt,{start:time+60,n:6,size:.07});return 0;}
+      javelin(from,target,'#fff36b',{start:time+100,dur:Math.max(140,from.distanceTo(target)*45)});
+      const land=time+100+Math.max(140,from.distanceTo(target)*45);
+      bolt(new T.Vector3(target.x,1.6,target.z),target,'#ffffff',{start:land,dur:200});
+      sparks(target,volt,{start:land,n:10,size:.08});
+      return hold(time,land);
+    },
+    'Raikiri':({from,target,time})=>{
+      streak(from,target,'#bfe6ff',{start:time+40,dur:180,width:.16,y:.6});
+      bolt(from,target,'#fff6a8',{start:time+60,dur:300,segments:8,jitter:.35});
+      skybolt(target,'#fff36b',{start:time+160});
+      sparks(target,volt,{start:time+170,n:16,size:.09,high:.9});
+      setTimeout(()=>quake(.08,260),170);
+    },
+    'Impacto Trueno':({from,target,time})=>{
+      bolt(from,target,'#fff36b',{start:time,dur:320,segments:9,jitter:.28});
+      streak(from,target,'#ffffff',{start:time+20,dur:240,width:.18,y:.45});
+      shock(from,'#fff36b',{start:time,size:.7,dur:300});shock(target,'#fff36b',{start:time+180,size:1,dur:380});
+      sparks(target,volt,{start:time+180,n:12,size:.08});
+      setTimeout(()=>quake(.05,200),180);
+    },
+    'Desarme':({from,target,time})=>{
+      streak(from,target,'#d7dbe6',{start:time+60,dur:180,width:.07,y:.7});
+      sparks(target,['#ffffff','#9aa3b5','#ffd27a'],{start:time+140,n:9,size:.07,y:.8,high:.4});
+      shock(target,'#9aa3b5',{start:time+160,size:.5,dur:280});
+    },
+    'Golpe mortal':({from,target,time})=>{
+      streak(from,target,'#ff2b3d',{start:time+90,dur:260,width:.2,grow:.5,y:.6});
+      sparks(target,['#8a0f1f','#ff2b3d','#ffffff'],{start:time+200,n:18,size:.1,high:.8});
+      shock(target,'#ff2b3d',{start:time+210,size:.8,dur:360});
+      setTimeout(()=>quake(.09,300),200);
+    },
+    'Golpe de gracia':({from,target,time})=>{
+      const side=new T.Vector3(target.z-from.z,0,from.x-target.x).normalize().multiplyScalar(.35);
+      const up=new T.Vector3(0,0,0);
+      streak(target.clone().add(side).add(up),target.clone().sub(side),'#e8e2ff',{start:time+80,dur:180,width:.09,y:.75});
+      streak(target.clone().sub(side),target.clone().add(side),'#2a0f3a',{start:time+170,dur:200,width:.12,y:.45});
+      sparks(target,['#c8203a','#2a0f3a','#e8e2ff'],{start:time+220,n:12,size:.08});
+    },
+    'Bomba de humo':({from,target,area,time})=>{
+      const A=from.clone(),B=target.clone();
+      const bomb=glowPiece('orb','#3b3f4d',A.x,.6,A.z,.16,.16,.16,1,true);
+      add(bomb,time+60,260,t=>{bomb.position.lerpVectors(A,B,t);bomb.position.y=.6+Math.sin(t*Math.PI)*.8;});
+      area.forEach((p,i)=>cloud(p,['#6a6f80','#9a9fb0','#4a4f5d'],{start:time+320+i*12,n:5,size:.7,dur:1100}));
+      shock(target,'#9a9fb0',{start:time+320,size:2.2,dur:520});
+    },
+    'Huida magistral':({from,target,time})=>{
+      streak(from,target,'#ff6b7f',{start:time+70,dur:220,width:.12,y:.6});
+      sparks(target,['#8a0f1f','#c8203a'],{start:time+170,n:10,size:.08});
+      cloud(from,['#5b5f6e','#8d93a3'],{start:time+300,n:6,size:.5,dur:700});
+    },
     'Estocada':({from,target,area,time})=>{
       const far=area.reduce((m,p)=>p.distanceTo(from)>m.distanceTo(from)?p:m,target);
       streak(from,far,'#ff7a2e',{start:time+90,dur:300,width:.14,y:.6});
@@ -1746,6 +1901,7 @@ export function createIso(mount,onCell){
     previousFrame=now;
     clock.value=now/1000;
     if(zoomTarget!==magnification)stepZoom(reduced?1:delta/1000);
+    if(!reduced)for(const sheet of smokeGroup.children){sheet.position.y=sheet.userData.base+Math.sin(now*.0011+sheet.userData.phase)*.04;sheet.rotation.z+=sheet.userData.spin*16;sheet.material.opacity=(sheet.renderOrder===3?.36:.28)*(.85+.15*Math.sin(now*.0016+sheet.userData.phase));}
     if(!reduced)for(const [i,mark] of snareGroup.children.entries()){mark.rotation.y=now*.0006+i;const k=1+.06*Math.sin(now*.004+i);mark.scale.set(k,1,k);}
     for(const [index,light] of torchLights.entries()){
       light.intensity=reduced?14:12.5+Math.sin(now*.011+index*2.1)*1.6+Math.sin(now*.027+index)*1.1;

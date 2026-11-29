@@ -59,14 +59,22 @@ export const classes = {
     ['Escarcha',3,1,2,5,'slow','❄',1,{element:'ice',area:'wave',size:4,width:3,value:1,slowChance:50,casts:1,perRank:1,max:{slowChance:25}}]
   ]},
   sombra: {name:'Ninja', hp:35, initiative:15, skills:[
-    ['Shuriken',2,5,5,8,'damage','✧',1,{element:'physical',max:{crit:15}}],
-    ['Cuchilla envenenada',2,4,3,5,'venom','✧',0,{element:'chaos',value:2,max:{value:2}}],
-    ['Paso de sombra',2,3,0,0,'dash','↢',1,{teleport:true,max:{range:1}}],
-    ['Puñalada trasera',3,1,12,16,'damage','⚔',0,{element:'chaos',max:{crit:20}}],
-    ['Bomba de humo',2,4,2,4,'slow','❄',0,{element:'chaos',area:'cross',value:1,max:{value:1}}],
-    ['Kunai con cadena',2,5,4,6,'pull','↢',2,{element:'physical',pull:3,max:{range:1}}],
-    ['Sustitución',2,5,0,0,'swap','↢',1,{max:{cost:-1}}],
-    ['Corte glacial',2,2,5,8,'slow','❄',0,{element:'ice',value:2,max:{modifiable:true}}]
+    // Hoja del usuario (29-11-2026, docs/skills-ninja.md). Puntos de combo (máx. 5), sangrado e invisibilidad.
+    ['Viscerar',3,1,4,6,'damage','✧',1,{element:'physical',combo:{per:3,spend:true},bleed:true,casts:2,modifiable:false,max:{crit:15}}],
+    ['Capa de invisibilidad',2,0,0,0,'cloak','◐',0,{turns:3,value:2,casts:1,cooldown:4,los:false,modifiable:false}],
+    ['Paso Kinkou',2,6,0,0,'dash','↢',1,{teleport:true,kinkou:true,gainCombo:3,cooldown:1,modifiable:true}],
+    ['Concentración',1,0,0,0,'focus','◎',0,{gainCombo:2,casts:1,modifiable:false}],
+    ['Dagazo',3,1,2,4,'damage','⚔',1,{element:'physical',combo:{per:1},poison:2,bleed:true,casts:2,modifiable:false}],
+    ['Shuriken',3,6,5,7,'damage','✧',1,{element:'physical',bleed:true,casts:2,modifiable:false,max:{crit:10}}],
+    ['Danza de las hojas',4,0,4,6,'damage','❋',0,{element:'physical',area:'circle',size:2,bleed:true,refundOnKill:3,casts:3,los:false,modifiable:false,perRank:1}],
+    ['Kunai voltaico',3,5,3,5,'damage','ϟ',1,{element:'lightning',bounce:{count:5,radius:2,pct:50},casts:2,modifiable:false}],
+    ['Raikiri',2,1,2,4,'damage','ϟ',1,{element:'lightning',combo:{per:2.4,spend:true},casts:2,modifiable:false}],
+    ['Impacto Trueno',3,4,3,4,'dash','ϟ',1,{element:'lightning',teleport:true,thunder:true,inLine:true,los:false,casts:2,freeRepeat:true,lateCooldown:2,modifiable:false}],
+    ['Desarme',2,1,0,0,'disarm','✋',1,{value:40,casts:1,cooldown:2,modifiable:false}],
+    ['Golpe mortal',3,1,6,8,'damage','⚔',1,{element:'physical',lowHpBonus:75,casts:2,modifiable:false}],
+    ['Golpe de gracia',2,1,4,6,'damage','⚔',1,{element:'physical',execute:15,executeBoss:10,casts:2,modifiable:false}],
+    ['Bomba de humo',2,2,0,0,'smoke','☁',0,{area:'circle',size:2,turns:1,casts:1,modifiable:false}],
+    ['Huida magistral',3,1,5,7,'damage','⚔',1,{element:'physical',bleed:true,onKill:{invisible:1,mp:2},casts:1,modifiable:false}]
   ]}
 };
 /** Con cuántas habilidades empieza cada clase (el resto se aprende al subir de nivel). */
@@ -103,6 +111,9 @@ export function skillFor(unit,index,preview=false){
   // Cargas (Lanza cargada): +N de daño base por carga activa.
   const stacks=opts.stack?unit.stacks?.[base[0]]?.length||0:0;
   if(stacks){skill[3]+=stacks*opts.stack.value;skill[4]+=stacks*opts.stack.value;}
+  // Ninja: +N de daño base por cada punto de combo que tenga (Viscerar, Dagazo, Raikiri).
+  const combo=opts.combo?comboOf(unit):0;
+  if(combo){const add=Math.round(combo*opts.combo.per);skill[3]+=add;skill[4]+=add;}
   if(rank>=3){
     const bonus=opts.max||{};
     if(bonus.range)skill[2]+=bonus.range;
@@ -187,13 +198,36 @@ const armorType=(unit,skill)=>{
 };
 export const modifiableRange=skill=>skillOptions(skill).modifiable??(skill[2]>1&&!['dash','swap'].includes(skill[5]));
 /** Tipos de habilidad que se lanzan sobre aliados. */
-export const supportKinds=['heal','cleanse','shield','haste','sprint','fury','eclipse','reach','domain'];
+export const supportKinds=['heal','cleanse','shield','haste','sprint','fury','eclipse','reach','domain','cloak','focus'];
 /** Veneno de los héroes: daño base (2) que escala con el % de daño caótico de quien lo aplica. */
 export const poisonValue=(unit,base=2)=>Math.max(1,Math.round(base*(1+(unit.stats?.chaos||0)/100)));
+/** Sangrado (Ninja): como el veneno, pero escala con el % de daño físico. No lo frenan armadura ni resistencias. */
+export const bleedValue=(unit,base=2)=>Math.max(1,Math.round(base*(1+(unit.stats?.physical||0)/100)));
+/** Puntos de combo del Ninja (máximo 5); se guardan entre turnos y se pierden al acabar el combate. */
+export const COMBO_MAX=5;
+export const comboOf=unit=>unit?.effects?.combo?.value||0;
+function addCombo(s,unit,amount){
+  const value=Math.min(COMBO_MAX,comboOf(unit)+amount);
+  unit.effects.combo={value,turns:999};
+  emit(s,{kind:'buff',tone:'fury',unit:unit.id,pos:unit.pos,text:'Combo '+value});
+  note(s,unit.name+' acumula combo: '+value+' de '+COMBO_MAX+'.');
+}
+/**
+ * Invisibilidad: los enemigos no pueden elegirlo como objetivo (las áreas sí le alcanzan).
+ * Por la Capa / Huida magistral (estado «invisible») o por estar dentro de una Bomba de humo.
+ */
+export const hiddenUnit=(s,u)=>!u.enemy&&(!!u.effects?.invisible||!!s.smokes?.some(z=>z.cells.includes(u.pos)));
+function makeInvisible(s,unit,turns){
+  effect(unit,'invisible',1,turns);
+  emit(s,{kind:'buff',tone:'blind',unit:unit.id,pos:unit.pos,text:'Invisible'});
+  note(s,unit.name+' se vuelve invisible.');
+}
+/** Coste en PA de una habilidad ahora mismo: Impacto Trueno sale gratis la segunda vez del turno. */
+export const skillCost=(s,unit,skill)=>skillOptions(skill).freeRepeat&&(s.casts?.[unit.id+':'+skill[0]]||0)>=1?0:skill[1];
 /** Alcance extra para hechizos de alcance modificable: equipo + Ojo de águila. */
 export const reachBonus=unit=>(unit.stats?.reach||0)+(unit.effects?.reach?.value||0);
 /** ¿Se apunta a una casilla (área, teletransporte) en lugar de a una unidad? */
-export const castsOnCell=skill=>!!skillOptions(skill).area||['dash','blast','snare'].includes(skill[5]);
+export const castsOnCell=skill=>!!skillOptions(skill).area||['dash','blast','snare','smoke'].includes(skill[5]);
 /** Tipos de objeto de equipo (el talismán ya no existe). */
 export const slots = {weapon:'Arma',helmet:'Casco',armor:'Peto',gloves:'Guantes',belt:'Cinturón',boots:'Botas',ring:'Anillo',amulet:'Amuleto'};
 /** Ranuras del personaje: como el tipo de objeto, pero con dos anillos. */
@@ -1564,6 +1598,10 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
   }
   const damage=Math.min(target.hp,incoming);
   target.hp-=damage;
+  // Quien está invisible se deja ver en cuanto hace daño directo (no por sangrados ni venenos).
+  if(kind==='damage'&&actor?.effects?.invisible&&actor!==target&&s.units.includes(actor)){
+    delete actor.effects.invisible;note(s,actor.name+' ataca y se deja ver.');
+  }
   // Laboratorio: «no morir» deja a los héroes con 1 PV.
   if(s.lab?.immortal&&!target.enemy&&target.hp<=0)target.hp=1;
   if(target.hp>0)target.lastHit=damage;
@@ -1681,6 +1719,8 @@ function beginTurn(s) {
   s.enemyPlan=null;
   // En guardia!: el escudo y la zona duran hasta el próximo turno del lanzador.
   if(s.guardZones?.length)s.guardZones=s.guardZones.filter(z=>z.owner!==u.id);
+  // Bomba de humo: se disipa al empezar el siguiente turno de quien la lanzó.
+  if(s.smokes?.length)s.smokes=s.smokes.filter(z=>z.owner!==u.id);
   if(u.effects.barrier?.untilOwnTurn)delete u.effects.barrier;
   // Efectos que duran «hasta el próximo turno del lanzador» (Dardo pestilente).
   // Expansión de dominio: «skips» alarga esos efectos un turno más del lanzador.
@@ -1697,6 +1737,7 @@ function beginTurn(s) {
   s.deadline=u.enemy?s.turnStarted+350:s.lab?null:s.turnStarted+60000;
   if(u.effects.poison)hit(s,{name:'Veneno',pos:u.pos},u,u.effects.poison.value,'poison',false,'chaos');
   if(u.effects.burn&&alive(u))hit(s,{name:'Quemadura',pos:u.pos},u,u.effects.burn.value,'burn',false,'fire');
+  if(u.effects.bleed&&alive(u))hit(s,{name:'Sangrado',pos:u.pos},u,u.effects.bleed.value,'bleed',false,'neutral');
   applyGlyphs(s,u,-1);
 }
 /** Congelamiento: dura 2 turnos del lanzador (uno más con Expansión de dominio). */
@@ -1767,6 +1808,8 @@ function detonate(s,unit){
   for(const v of victims)hit(s,caster,v,d.value,'damage',false,'fire',false);
 }
 function endEffects(unit) {
+  for(const [name,cd] of Object.entries(unit.lateCooldowns||{}))(unit.cooldowns||={})[name]=cd+1;
+  delete unit.lateCooldowns;
   for(const [key,status] of Object.entries(unit.effects)) {
     if(--status.turns<=0)delete unit.effects[key];
   }
@@ -2305,7 +2348,8 @@ export function tick(s,rng=Math.random) {
   if(unit.enemy){
     // Muñeco de prueba: no se mueve ni ataca.
     if(unit.dummy){advance(s,rng);return true;}
-    const heroes=s.units.filter(u=>!u.enemy&&alive(u));
+    // Los héroes invisibles (Capa, Huida magistral, Bomba de humo) no se pueden elegir como objetivo.
+    const heroes=s.units.filter(u=>!u.enemy&&alive(u)&&!hiddenUnit(s,u));
     if(!s.enemyPlan){
       if(unit.boss){
         // Los jefes ya no usan glifos (castGlyph queda sin uso por si se recupera).
@@ -2594,7 +2638,7 @@ function spellCue(s,unit,pos,kind,area,skill){
 }
 export function hasRange(s,unit,pos,skill) {
   const [,cost,range,,,,,min=0]=skill;
-  if(!onBoard(s,pos)||s.walls.includes(pos)||cost>s.ap||(skillOptions(skill).mpCost||0)>s.mp||castsLeft(s,unit,skill)<=0)return false;
+  if(!onBoard(s,pos)||s.walls.includes(pos)||skillCost(s,unit,skill)>s.ap||(skillOptions(skill).mpCost||0)>s.mp||castsLeft(s,unit,skill)<=0)return false;
   const d=distance(s,unit.pos,pos);
   // Hechizos en línea recta: solo en la misma fila o columna que el lanzador.
   const line=skillOptions(skill).inLine;
@@ -2624,6 +2668,8 @@ function countCast(s,unit,skill,target=null){
   if(skillOptions(skill).mpCost)s.mp=Math.max(0,s.mp-skillOptions(skill).mpCost);
   // Se guarda N+1: baja 1 al terminar cada turno propio, y con 0 vuelve a estar lista (N turnos después).
   if(cooldown)(unit.cooldowns||={})[skill[0]]=cooldown+1;
+  // Impacto Trueno: la recarga empieza al acabar el turno (así puede repetirse en el mismo turno).
+  if(skillOptions(skill).lateCooldown)(unit.lateCooldowns||={})[skill[0]]=skillOptions(skill).lateCooldown;
   // Lanza cargada: suma una carga (máximo N; con el máximo, la más vieja se sustituye por la nueva).
   const stack=skillOptions(skill).stack;
   if(stack){
@@ -2651,11 +2697,27 @@ const free=(s,pos)=>onBoard(s,pos)&&!s.walls.includes(pos)&&!s.water?.includes(p
 export function castableCell(s,unit,pos,skill){
   if(!inRange(s,unit,pos,skill))return false;
   if(skill[5]==='dash'){
+    // Paso Kinkou: también sobre una unidad (aterriza pegado a ella).
+    if(skillOptions(skill).kinkou&&!free(s,pos))return kinkouLanding(s,unit,pos)!=null;
     if(!free(s,pos))return false;
+    // Impacto Trueno: en línea recta y sin muros en medio (las unidades no frenan: las atraviesa).
+    if(skillOptions(skill).thunder)return lineCells(s,unit.pos,pos).every(p=>!s.walls.includes(p));
     return skillOptions(skill).teleport||paths(s,unit,skill[2]).has(pos);
   }
   if((skill[5]==='leap'||skill[5]==='snare')&&!free(s,pos))return false;
   return castsOnCell(skill);
+}
+/** Casillas entre dos de la misma recta (sin incluirlas). */
+function lineCells(s,from,to){
+  const {dx,dy}=direction(s,from,to),out=[];
+  for(let p=step(s,from,dx,dy);p>=0&&p!==to;p=step(s,p,dx,dy))out.push(p);
+  return out;
+}
+/** Paso Kinkou sobre una unidad: la casilla libre pegada a ella más cercana al lanzador. */
+function kinkouLanding(s,unit,pos){
+  const target=s.units.find(u=>alive(u)&&u.pos===pos);
+  if(!target||target===unit)return null;
+  return adjacent(s,pos).filter(p=>free(s,p)).sort((a,b)=>distance(s,unit.pos,a)-distance(s,unit.pos,b))[0]??null;
 }
 /** Dirección (una de las 4) desde el lanzador hacia la casilla objetivo. */
 function direction(s,from,to){
@@ -2790,6 +2852,27 @@ export function areaFalloff(s,center,pos,skill){
   if(!isAreaDamage(skill)||center==null||pos==null)return 1;
   return Math.max(.6,1-.2*distance(s,center,pos));
 }
+/** Ejecución (Golpe de gracia): el objetivo muere en el acto. */
+function execute(s,unit,target){
+  const amount=target.hp;
+  target.hp=0;
+  emit(s,{kind:'damage',unit:target.id,pos:target.pos,from:unit.pos,amount,critical:true,element:'physical'});
+  note(s,unit.name+' ejecuta a '+target.name+'.');
+  releaseMinions(s,target);
+}
+/** Kunai voltaico: el rayo salta a los enemigos cercanos al objetivo, cada uno una vez. */
+function bounce(s,unit,target,skill,rng){
+  const {count=5,radius=2,pct=50}=skillOptions(skill).bounce;
+  const near=s.units.filter(u=>alive(u)&&u!==target&&!!u.enemy===!!target.enemy&&distance(s,u.pos,target.pos)<=radius)
+    .sort((a,b)=>distance(s,a.pos,target.pos)-distance(s,b.pos,target.pos)).slice(0,count);
+  let from=target.pos;
+  for(const other of near){
+    emit(s,{kind:'spell',effect:'chain',actor:unit.id,from,pos:other.pos,name:skill[0],element:'lightning',trigger:true});
+    hit(s,unit,other,scaledDamage(unit,skill,roll(skill[3],skill[4],rng),pct/100),'damage',false,armorType(unit,skill),false);
+    from=other.pos;
+  }
+  if(near.length)note(s,'El kunai rebota en '+near.length+(near.length===1?' enemigo.':' enemigos.'));
+}
 function applySkill(s,unit,target,skill,rng,scale=1,origin){
   const [name,,,min,max,kind]=skill;
   const opts=skillOptions(skill);
@@ -2814,6 +2897,13 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
       note(s,name+': todos los enemigos pierden '+(value||6)+' de alcance en su próximo turno.');
       return;
     }
+    if(kind==='cloak'){
+      // Capa de invisibilidad: invisible y +PM ahora mismo.
+      makeInvisible(s,target,opts.turns||3);
+      s.mp+=value||2;emit(s,{kind:'mp',gain:true,unit:target.id,pos:target.pos,amount:value||2});
+      return;
+    }
+    if(kind==='focus'){addCombo(s,target,opts.gainCombo||2);return;}
     if(kind==='sprint'){s.mp+=value||2;note(s,name+': +'+(value||2)+' PM este turno.');emit(s,{kind:'mp',gain:true,unit:target.id,pos:target.pos,amount:value||2});return;}
     if(kind==='fury'){effect(target,'fury',value||10,opts.turns||2);note(s,name+': +'+(value||10)+' % de daño final (más con daño de fuego) durante 2 turnos.');emit(s,{kind:'buff',tone:'fury',unit:target.id,pos:target.pos,text:'+'+Math.round((furyBonus(target)-1)*100)+' % daño'});return;}
     if(kind==='haste'){effect(target,'haste',value||2,target===unit?2:1);note(s,name+' → '+target.name+': +'+(value||2)+' PM en su próximo turno.');emit(s,{kind:'buff',tone:'mp',unit:target.id,pos:target.pos,text:'+'+(value||2)+' PM'});return;}
@@ -2852,7 +2942,9 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
     // Lanza abisal: más daño si el objetivo está pegado.
     const melee=opts.meleeBonus&&distance(s,unit.pos,target.pos)===1?1+opts.meleeBonus/100:1;
     const cold=frozenHit(target,element);
-    hit(s,unit,target,scaledDamage(unit,skill,roll(min,max,rng),scale*melee*cold),'damage',critical,armorType(unit,skill),burns);
+    // Golpe mortal: +N % si el objetivo tiene la mitad de la vida o menos.
+    const finisher=opts.lowHpBonus&&target.hp<=target.max/2?1+opts.lowHpBonus/100:1;
+    hit(s,unit,target,scaledDamage(unit,skill,roll(min,max,rng),scale*melee*cold*finisher),'damage',critical,armorType(unit,skill),burns);
     frozenAfter(s,target);
     if(burns)ignite(s,target,before-target.hp,element);
     // Robo de vida de la habilidad (Punzón): un % del daño hecho de verdad.
@@ -2860,6 +2952,27 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
       const heal=Math.min(unit.max-unit.hp,Math.round((before-target.hp)*opts.lifesteal/100));
       if(heal>0){unit.hp+=heal;emit(s,{kind:'heal',unit:unit.id,from:target.pos,pos:unit.pos,amount:heal});note(s,unit.name+' se cura '+heal+' PV.');}
     }
+  }
+  // Viscerar y Raikiri gastan todos los puntos de combo (el daño extra ya iba en la tirada).
+  if(opts.combo?.spend&&unit.effects?.combo){delete unit.effects.combo;note(s,unit.name+' gasta sus puntos de combo.');}
+  if(max>0&&!!target.enemy!==!!unit.enemy){
+    // Golpe de gracia: si le deja al 15 % de su vida o menos (jefes: 10 %), lo ejecuta.
+    if(opts.execute&&alive(target)&&target.hp<=target.max*(target.boss?opts.executeBoss??opts.execute:opts.execute)/100)execute(s,unit,target);
+    // Kunai voltaico: rebota a los enemigos a ≤N casillas del objetivo (hasta M), con un % del daño.
+    if(opts.bounce&&scale===1)bounce(s,unit,target,skill,rng);
+    if(alive(target)&&opts.bleed){effect(target,'bleed',bleedValue(unit,opts.bleedBase||2),2);note(s,target.name+' sangra.');}
+    if(alive(target)&&opts.poison&&kind==='damage'){effect(target,'poison',poisonValue(unit,opts.poison),2);note(s,target.name+' queda envenenado.');}
+    // Huida magistral: si lo mata, invisible y +PM.
+    if(opts.onKill&&!alive(target)&&alive(unit)){
+      makeInvisible(s,unit,(opts.onKill.invisible||1)+1);
+      if(opts.onKill.mp){s.mp+=opts.onKill.mp;emit(s,{kind:'mp',gain:true,unit:unit.id,pos:unit.pos,amount:opts.onKill.mp});}
+    }
+  }
+  if(kind==='disarm'&&alive(target)&&!!target.enemy!==!!unit.enemy){
+    // Desarme: −N % de daño hasta el próximo turno del lanzador.
+    target.effects.feeble={value:value||40,turns:99,untilTurnOf:unit.id};
+    emit(s,{kind:'buff',tone:'blind',unit:target.id,pos:target.pos,text:'−'+(value||40)+' % daño'});
+    note(s,target.name+' queda desarmado: −'+(value||40)+' % de daño hasta el próximo turno de '+unit.name+'.');
   }
   // Balestra: se teletransporta detrás del objetivo (si esa casilla está ocupada, se queda pegado).
   if(kind==='lunge'&&alive(unit)){
@@ -3105,7 +3218,8 @@ export function act(s,id,a,rng=Math.random) {
   }
   const skill=skillFor(unit,a.skill);
   if(a.type!=='skill'||!Number.isInteger(a.skill)||!skill)fail('Acción inválida.');
-  const [,cost,,,,kind]=skill;
+  const [,,,,,kind]=skill;
+  const cost=skillCost(s,unit,skill);
   if(cost>s.ap)fail('No te quedan suficientes puntos de acción.');
   if(castsLeft(s,unit,skill)<=0)fail('Ya usaste '+skill[0]+' todas las veces que permite este turno.');
   const target=s.units.find(u=>alive(u)&&u.pos===a.pos);
@@ -3113,10 +3227,19 @@ export function act(s,id,a,rng=Math.random) {
     if(!castableCell(s,unit,a.pos,skill))fail('No hay una ruta libre a esa casilla.');
     s.ap-=cost;countCast(s,unit,skill);
     spellCue(s,unit,a.pos,kind);
-    const teleport=!!skillOptions(skill).teleport;
-    const route=teleport?[a.pos]:paths(s,unit,skill[2]).get(a.pos);
-    move(s,unit,route,false,teleport);
-    if(!alive(unit))advance(s,rng);
+    const o=skillOptions(skill);
+    const teleport=!!o.teleport;
+    // Paso Kinkou sobre una unidad: aterriza en la casilla libre pegada a ella.
+    const landing=o.kinkou&&!free(s,a.pos)?kinkouLanding(s,unit,a.pos):a.pos;
+    const crossed=o.thunder?lineCells(s,unit.pos,a.pos):[];
+    const route=teleport?[landing]:paths(s,unit,skill[2]).get(a.pos);
+    move(s,unit,route,false,teleport,o.thunder?'bolt':null);
+    // Impacto Trueno: daño de rayo a los enemigos que había en medio.
+    if(o.thunder&&alive(unit))for(const victim of s.units.filter(u=>alive(u)&&u.enemy!==unit.enemy&&crossed.includes(u.pos)))
+      applySkill(s,unit,victim,skill,rng);
+    if(o.gainCombo&&alive(unit))addCombo(s,unit,o.gainCombo);
+    finish(s,rng);
+    if(s.phase==='combat'&&!alive(unit))advance(s,rng);
     return;
   }
   if(castsOnCell(skill)){
@@ -3144,7 +3267,18 @@ export function act(s,id,a,rng=Math.random) {
       note(s,unit.name+(o.visible?' coloca una trampa.':' coloca una trampa oculta.'));
     }
     else if(kind==='guard')guard(s,unit,skill);
-    else if(alive(unit))for(const other of hits)applySkill(s,unit,other,skill,rng,areaFalloff(s,a.pos,other.pos,skill),origin);
+    else if(kind==='smoke'){
+      // Bomba de humo: los héroes dentro son invisibles hasta el próximo turno del lanzador.
+      s.smokes=(s.smokes||[]).filter(z=>z.owner!==unit.id);
+      s.smokes.push({owner:unit.id,cells:area});
+      note(s,unit.name+' lanza una bomba de humo.');
+    }
+    else if(alive(unit)){
+      for(const other of hits)applySkill(s,unit,other,skill,rng,areaFalloff(s,a.pos,other.pos,skill),origin);
+      // Danza de las hojas: si mata a alguien, devuelve PA (una vez por lanzamiento).
+      const refund=skillOptions(skill).refundOnKill;
+      if(refund&&hits.some(u=>!alive(u))&&alive(unit)){s.ap+=refund;emit(s,{kind:'buff',tone:'mp',unit:unit.id,pos:unit.pos,text:'+'+refund+' PA'});note(s,unit.name+' recupera '+refund+' PA.');}
+    }
     // Retroceso del lanzador (Flecha Flamígera): se aleja de la casilla elegida; si choca, se hace daño.
     if(skillOptions(skill).recoil&&alive(unit))shove(s,unit,unit,skillOptions(skill).recoil,false,a.pos);
     finish(s,rng);

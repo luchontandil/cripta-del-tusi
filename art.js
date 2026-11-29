@@ -269,6 +269,16 @@ export function portrait(look,tint=null) {
 }
 /** Iconos propios de la Valkyria (un dibujo por habilidad). Lienzo 32×32 con su propio fondo. */
 /** Iconos propios por habilidad (Valkyria y Arquero). */
+/** Daga del Ninja en diagonal: mango envuelto, guarda y hoja con filo claro. */
+function dagger(p,x0,y0,x1,y1,edge='#f4f7fb'){
+  const dx=x1-x0,dy=y1-y0,l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l,nx=-uy,ny=ux;
+  const gx=x0+ux*l*.35,gy=y0+uy*l*.35;
+  p.line('#120e14',4,[x0,y0],[gx,gy]);p.line('#4a2a2a',2.2,[x0,y0],[gx,gy]);
+  p.poly('#120e14',[x1+ux,y1+uy],[gx+nx*3.4,gy+ny*3.4],[gx-nx*3.4,gy-ny*3.4]);
+  p.poly('#c9d1dd',[x1,y1],[gx+nx*2.4,gy+ny*2.4],[gx-nx*2.4,gy-ny*2.4]);
+  p.line(edge,1,[x1,y1],[gx+nx*1.2,gy+ny*1.2]);
+  p.line('#e3b84f',2.2,[gx+nx*4,gy+ny*4],[gx-nx*4,gy-ny*4]);
+}
 const skillArt=(()=>{
   const steel='#dfe5ee',steelLo='#8f98a6',gold='#e3b84f',wood='#7a5435',ink='#120e14';
   const fire=['#ffb347','#ff6a2b','#ffe9a8'],bolt=['#ffe45c','#7fc8ff','#fffbe0'],ice=['#a8f0ff','#4fb6e0','#f2feff'];
@@ -320,6 +330,61 @@ const skillArt=(()=>{
       p.poly(steelLo,[16,7],[24,10],[23,18],[16,26],[9,18],[8,10]);
       p.poly(steel,[16,7],[24,10],[23,18],[16,26]);
       p.line(gold,2,[16,8],[16,25]);p.line(gold,2,[10,14],[22,14]);},
+    // ── Ninja ── fondo según elemento: físico rojo sangre, rayo amarillo/azul, sin elemento violeta oscuro.
+    'Viscerar':c=>{const p=P(c);p.bg('#8e2a36','#1e0a0e');dagger(p,6,26,24,8);
+      p.line('#ff3b4e',2,[20,6],[27,13]);p.line('#ff3b4e',1.6,[23,4],[29,10]);p.dot('#c8203a',9,9,2.2);p.dot('#c8203a',13,6,1.4);},
+    'Capa de invisibilidad':c=>{const p=P(c);p.bg('#3e3560','#0c0a16');
+      p.poly('#1d1830',[16,4],[26,12],[25,28],[7,28],[6,12]);p.poly('#6a5aa0aa',[16,6],[23,12],[22,26],[10,26],[9,12]);
+      p.ring('#c9bdf2',1.4,16,13,4,Math.PI*1.1,Math.PI*1.9);for(const x of [10,16,22])p.line('#c9bdf266',1.2,[x,22],[x-1,29]);},
+    'Paso Kinkou':c=>{const p=P(c);p.bg('#4b3d78','#0e0a1c');
+      for(const [y,l] of [[11,8],[16,11],[21,7]])p.line('#b9a6ff88',1.6,[3,y],[3+l,y]);
+      p.dot('#2a2440',20,11,4);p.poly('#2a2440',[15,28],[18,15],[23,15],[26,28]);p.line('#e2d8ff',1.4,[16,17],[25,22]);
+      p.poly('#ffd76a',[27,4],[28.5,7],[31,7.5],[29,9.5],[29.5,12],[27,10.8],[24.5,12],[25,9.5],[23,7.5],[25.5,7]);},
+    'Concentración':c=>{const p=P(c);p.bg('#5a4a2a','#160f06');
+      p.ring('#ffd76a',1.6,16,17,10);p.ring('#ffd76a88',1.2,16,17,6);
+      for(let i=0;i<5;i++){const a=-Math.PI/2+i*Math.PI*2/5;p.dot(i<2?'#ffe7a0':'#5a4a2a',16+Math.cos(a)*10,17+Math.sin(a)*10,2.2);}
+      p.dot('#ffe7a0',16,17,2.4);},
+    'Dagazo':c=>{const p=P(c);p.bg('#4f7a2a','#10200a');dagger(p,7,25,25,7,'#d8ffb0');
+      p.dot('#9be05a',8,10,2.4);p.dot('#9be05a',12,7,1.5);p.dot('#c8203a',24,24,2);p.dot('#c8203a',27,21,1.3);},
+    'Shuriken':c=>{const p=P(c);p.bg('#8e4a52','#2a1016');
+      for(let i=0;i<4;i++){const a=i*Math.PI/2+.4,b=a+Math.PI/4;
+        p.poly(ink,[16+Math.cos(a)*13,16+Math.sin(a)*13],[16+Math.cos(b)*5,16+Math.sin(b)*5],[16+Math.cos(b-Math.PI/2)*5,16+Math.sin(b-Math.PI/2)*5]);
+        p.poly(steel,[16+Math.cos(a)*11.5,16+Math.sin(a)*11.5],[16+Math.cos(b)*4,16+Math.sin(b)*4],[16+Math.cos(b-Math.PI/2)*4,16+Math.sin(b-Math.PI/2)*4]);}
+      p.dot(ink,16,16,2.6);p.dot(steelLo,16,16,1.4);},
+    'Danza de las hojas':c=>{const p=P(c);p.bg('#3f7a3a','#0c1e0a');
+      p.ring('#9be05a',1.8,16,16,11,0,Math.PI*1.5);p.ring('#c8ff9a',1.4,16,16,7,Math.PI,Math.PI*2.6);
+      for(const [x,y,r] of [[6,9,.6],[25,8,2.2],[26,24,4],[8,25,1.2],[16,16,0]]){c.save();c.translate(x,y);c.rotate(r);p.poly('#7fd45a',[0,-3.5],[2,0],[0,3.5],[-2,0]);p.line('#2a5a1a',.8,[0,-3],[0,3]);c.restore();}},
+    'Kunai voltaico':c=>{const p=P(c);p.bg('#c9a62a','#1a2a40');
+      p.line(ink,3.6,[6,26],[19,13]);p.line('#3a3a4a',2,[6,26],[19,13]);p.ring(ink,1.6,5,27,2.4);
+      p.poly(ink,[27,5],[17,12],[20,15]);p.poly(steel,[26,6],[18,12],[20,14]);
+      p.line('#fff36b',1.8,[22,16],[26,19],[23,21],[28,26]);p.line('#ffffff',.9,[22,16],[26,19],[23,21],[28,26]);},
+    'Raikiri':c=>{const p=P(c);p.bg('#3a6ab0','#0a1428');
+      p.dot('#ffffff',13,19,6);p.dot('#bfe6ff',13,19,4);
+      for(const [a,l] of [[-2.4,11],[-1.4,13],[-.3,12],[.7,10],[2.2,11]]){const x=13+Math.cos(a)*l,y=19+Math.sin(a)*l;p.line('#fff36b',1.6,[13,19],[(13+x)/2+2,(19+y)/2-1],[x,y]);}
+      p.line(ink,3,[19,13],[28,4]);p.line(steel,1.6,[19,13],[28,4]);},
+    'Impacto Trueno':c=>{const p=P(c);p.bg('#c9a62a','#1a2a40');
+      for(const [y,l] of [[10,6],[16,9],[22,5]])p.line('#ffffff66',1.4,[2,y],[2+l,y]);
+      p.poly(ink,[17,2],[9,17],[15,17],[11,30],[24,12],[17,12],[22,2]);p.poly('#fff36b',[18,3.5],[11,16],[16.5,16],[13.5,26],[22,13],[16,13],[20.5,3.5]);},
+    'Desarme':c=>{const p=P(c);p.bg('#5a5f70','#14161c');
+      p.poly('#d9b48a',[8,26],[8,17],[11,14],[14,17],[14,12],[17,11],[19,13],[19,19],[22,17],[24,19],[19,27]);
+      c.save();c.translate(21,9);c.rotate(.8);p.line(ink,3,[-7,0],[6,0]);p.line(steel,1.5,[-7,0],[6,0]);p.line(gold,2,[-2,-3],[-2,3]);c.restore();
+      p.line('#ff5a4a',2,[23,2],[30,9]);p.line('#ff5a4a',2,[30,2],[23,9]);},
+    'Golpe mortal':c=>{const p=P(c);p.bg('#a01a28','#200408');
+      p.dot('#ffffff22',16,16,12);p.ring('#ff2b3d',1.4,16,16,12,Math.PI*1.2,Math.PI*2.2);
+      dagger(p,5,27,26,6);p.poly('#ff2b3d',[24,22],[28,18],[30,23],[26,28]);
+      p.dot('#ffe0e0',11,9,1.3);},
+    'Golpe de gracia':c=>{const p=P(c);p.bg('#3a1a4a','#0c0410');
+      p.dot('#e8e2ff',16,14,6.5);p.poly('#e8e2ff',[11.5,18],[20.5,18],[19,23],[13,23]);
+      p.dot(ink,13.5,13.5,1.9);p.dot(ink,18.5,13.5,1.9);p.poly(ink,[16,16],[15,18],[17,18]);
+      p.line('#c8203a',2.4,[4,28],[28,4]);p.line('#ffd9d9',1,[4,28],[28,4]);},
+    'Bomba de humo':c=>{const p=P(c);p.bg('#4a4f5d','#101216');
+      for(const [x,y,r] of [[10,20,7],[20,19,8],[15,13,7],[24,12,5]])p.dot('#9a9fb0',x,y,r);
+      for(const [x,y,r] of [[10,20,4.5],[20,19,5],[15,13,4]])p.dot('#c4c8d4',x,y,r);
+      p.dot(ink,7,8,4);p.dot('#2a2d36',7,8,3);p.line('#ffb347',1.4,[9,5],[12,3]);p.dot('#ffe9a8',12.5,2.8,1.2);},
+    'Huida magistral':c=>{const p=P(c);p.bg('#6a2a3e','#14060c');
+      for(const [x,y,r] of [[22,22,6],[26,16,4]])p.dot('#8d93a388',x,y,r);
+      dagger(p,6,26,20,12);p.poly('#2a2440',[24,10],[27,3],[30,10],[27,13]);
+      for(const [y,l] of [[6,5],[11,4]])p.line('#c9bdf288',1.2,[18,y],[18+l,y]);p.dot('#c8203a',8,8,2);},
     'Punzón':c=>{const p=P(c);p.bg('#8e4a52','#2a1016');
       p.line(ink,3,[5,27],[24,8]);p.line(wood,1.4,[5,27],[24,8]);
       p.poly(ink,[28,4],[21,9],[23,11]);p.poly('#f4f7fb',[27,5],[22,9],[23,10]);
@@ -566,7 +631,7 @@ function gemIcon(c,kind,quality){
  * material, que coincide con la rareza (madera/cuero/hueso → bronce/cobre → hierro/plata → acero/oro).
  * Cada icono lleva un halo del color de su rareza, que además tapa el borde claro del recorte.
  */
-const gearAtlas=new Image();gearAtlas.src='tiles/equipables.png?v=222';
+const gearAtlas=new Image();gearAtlas.src='tiles/equipables.png?v=223';
 const gearCol={'Cetro':0,'Báculo':0,'Arco':1,'Dagas':2,'Daga':2,'Maza':3,'Lanza':4,'Yelmo':5,'Coraza':6,'Guantes':7,'Cinturón':8,'Botas':9,'Anillo':10,'Amuleto':11};
 const gearSlotCol={weapon:4,helmet:5,armor:6,gloves:7,belt:8,boots:9,ring:10,amulet:11};
 const gearRow={madera:0,cuero:0,hueso:0,bronce:1,cobre:1,hierro:2,plata:2,acero:3,oro:3};

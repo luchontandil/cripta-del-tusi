@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=222';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=222';
-import {setupSfx} from './music.js?v=222';
-import {icon} from './icons.js?v=222';
-import {openMapEditor} from './mapeditor.js?v=222';
+  skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=223';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=223';
+import {setupSfx} from './music.js?v=223';
+import {icon} from './icons.js?v=223';
+import {openMapEditor} from './mapeditor.js?v=223';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -26,16 +26,16 @@ function lootReady(){
 const onPages=location.hostname.endsWith('.github.io');
 el('server').value=localStorage.getItem('amber-server')||(onPages?'https://cripta-del-tusi.onrender.com':location.origin);
 const error=message=>{el('error').textContent=message;};
-const iconName={feeble:'Contagio',tracked:'Rastreado',frozen:'Congelado',chill:'Hielo roto',domain:'Expansión de dominio',reach:'Ojo de águila',corrode:'Corroído',detonate:'Detonado',expose:'Vulnerable',slow:'Ralentizado',poison:'Veneno',burn:'Quemadura',weak:'Maldito',haste:'Prisa',shield:'Escudo',fury:'Furia',barrier:'Guardia',blind:'Eclipse'};
-const effectHelp={expose:v=>'+'+v+' de daño recibido',slow:v=>'−'+v+' PM',poison:v=>v+' PV por turno',burn:v=>v+' PV de fuego por turno',weak:v=>'−'+v+' PA',feeble:v=>'hace un '+v+' % menos de daño',tracked:()=>'el arquero no necesita verlo para dispararle',frozen:()=>'el próximo golpe de hielo hace +35 % y quita 1 PM',chill:v=>'−'+v+' PM',domain:()=>'tus Congelamientos y Contagios duran 1 turno más',reach:v=>'+'+v+' de alcance',corrode:v=>'−'+v+' % a todas las resistencias',detonate:v=>'estalla al acabar su turno ('+v+' de fuego a 2 casillas)',haste:v=>'+'+v+' PM',shield:v=>v+' de escudo: absorbe daño antes que la vida',fury:v=>'+'+v+' % de daño',barrier:v=>v+' de escudo',blind:v=>'−'+v+' de alcance'};
-const specs={guardia:'Lanza, empujes y escudo · controla el frente',tirador:'Flechas de largo alcance · ralentiza y empuja',mistico:'Cura y purifica a sus aliados',mago:'Daño en área y control con escarcha',sombra:'Traza rutas rápidas y envenena a sus rivales'};
+const iconName={combo:'Puntos de combo',bleed:'Sangrado',invisible:'Invisible',feeble:'Contagio',tracked:'Rastreado',frozen:'Congelado',chill:'Hielo roto',domain:'Expansión de dominio',reach:'Ojo de águila',corrode:'Corroído',detonate:'Detonado',expose:'Vulnerable',slow:'Ralentizado',poison:'Veneno',burn:'Quemadura',weak:'Maldito',haste:'Prisa',shield:'Escudo',fury:'Furia',barrier:'Guardia',blind:'Eclipse'};
+const effectHelp={combo:v=>v+' de 5',bleed:v=>v+' PV por turno',invisible:()=>'los enemigos no pueden elegirlo como objetivo',expose:v=>'+'+v+' de daño recibido',slow:v=>'−'+v+' PM',poison:v=>v+' PV por turno',burn:v=>v+' PV de fuego por turno',weak:v=>'−'+v+' PA',feeble:v=>'hace un '+v+' % menos de daño',tracked:()=>'el arquero no necesita verlo para dispararle',frozen:()=>'el próximo golpe de hielo hace +35 % y quita 1 PM',chill:v=>'−'+v+' PM',domain:()=>'tus Congelamientos y Contagios duran 1 turno más',reach:v=>'+'+v+' de alcance',corrode:v=>'−'+v+' % a todas las resistencias',detonate:v=>'estalla al acabar su turno ('+v+' de fuego a 2 casillas)',haste:v=>'+'+v+' PM',shield:v=>v+' de escudo: absorbe daño antes que la vida',fury:v=>'+'+v+' % de daño',barrier:v=>v+' de escudo',blind:v=>'−'+v+' de alcance'};
+const specs={guardia:'Lanza, empujes y escudo · controla el frente',tirador:'Flechas de largo alcance · ralentiza y empuja',mistico:'Cura y purifica a sus aliados',mago:'Daño en área y control con escarcha',sombra:'Dagas, combos e invisibilidad · remata a los heridos'};
 /** Perfil orientativo de cada clase (1–5) para la ficha de selección. */
 const classProfile={
   guardia:{Daño:4,Defensa:5,Alcance:2,Control:4,Apoyo:1},
   tirador:{Daño:4,Defensa:2,Alcance:5,Control:3,Apoyo:1},
   mistico:{Daño:2,Defensa:4,Alcance:2,Control:2,Apoyo:5},
   mago:{Daño:5,Defensa:1,Alcance:4,Control:3,Apoyo:1},
-  sombra:{Daño:5,Defensa:2,Alcance:1,Control:3,Apoyo:1}
+  sombra:{Daño:5,Defensa:3,Alcance:2,Control:2,Apoyo:2}
 };
 /** Icono de cada barra del perfil de clase (página de inicio). */
 const profileIcons={Daño:'sword',Defensa:'ward',Alcance:'range',Control:'slow',Apoyo:'heal'};
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=222').then(({createIso})=>{
+import('./isometric.js?v=223').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -681,7 +681,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=222',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=223',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -827,10 +827,13 @@ function hpBar(u){
   return bar;
 }
 /** Icono y explicación de cada estado (encima del nombre de las criaturas). */
-const statusIcons={frozen:'ice',chill:'slow',feeble:'weak',tracked:'range',corrode:'expose',detonate:'fire',reach:'reach',domain:'clock',
+const statusIcons={combo:'combo',bleed:'bleed',invisible:'invisible',frozen:'ice',chill:'slow',feeble:'weak',tracked:'range',corrode:'expose',detonate:'fire',reach:'reach',domain:'clock',
   fury:'fire',barrier:'ward',blind:'range',shield:'ward',haste:'movement'};
-const statusBuffs=new Set(['reach','domain','fury','barrier','shield','haste']);
+const statusBuffs=new Set(['combo','invisible','reach','domain','fury','barrier','shield','haste']);
 const statusLong={
+  combo:'Puntos de combo del Ninja (máximo 5): Viscerar, Dagazo y Raikiri pegan más cuantos más tenga. Se pierden al acabar el combate.',
+  bleed:'Sangra: pierde vida al empezar cada uno de sus turnos (no lo frena la armadura).',
+  invisible:'Los enemigos no pueden elegirlo como objetivo (las áreas sí le alcanzan). Se deja ver al hacer daño.',
   poison:'Pierde vida al empezar cada uno de sus turnos.',burn:'Arde: pierde vida de fuego al empezar cada uno de sus turnos.',
   slow:'Tendrá menos PM en su próximo turno.',chill:'Se le rompió el hielo: tendrá menos PM en su próximo turno.',
   weak:'Tendrá menos PA en su próximo turno.',expose:'Recibe más daño de todos los ataques.',
@@ -853,7 +856,7 @@ function statusDuration(status){
 }
 function statusBadge(key,status,unit){
   const badge=h('span','status-badge '+(statusBuffs.has(key)?'buff':'debuff')+' status-'+key,icon(statusIcons[key]||key));
-  const value=status.value>1&&!['frozen','tracked','domain','detonate'].includes(key)?h('b',null,String(status.value)):null;
+  const value=(status.value>1||key==='combo')&&!['invisible','frozen','tracked','domain','detonate'].includes(key)?h('b',null,String(status.value)):null;
   if(value)badge.append(value);
   badge.tabIndex=0;
   hoverTip(badge,()=>[
@@ -1058,14 +1061,21 @@ const skillLore={
   'Flecha Explosiva':'Dispara una flecha que explota en la zona de impacto; los muros protegen de la explosión.',
   'Flecha Rastreadora':'Dispara una flecha de fuego que marca al objetivo: podrás dispararle aunque no lo veas.',
   // Ninja
-  'Shuriken':'Una estrella de acero que vuela rápida y silenciosa hacia el blanco.',
-  'Cuchilla envenenada':'Un corte pequeño, pero el veneno sigue trabajando turno tras turno.',
-  'Paso de sombra':'Te funden las sombras y apareces donde mires, sin pisar nada por el camino.',
-  'Puñalada trasera':'Una hoja que encuentra el punto débil: casi siempre es un golpe crítico.',
-  'Bomba de humo':'Una nube espesa que daña y deja a los enemigos desorientados y lentos.',
-  'Kunai con cadena':'Clavas el kunai y tiras de la cadena: el enemigo viene hacia ti.',
-  'Sustitución':'Un parpadeo y has cambiado tu lugar con el de otro, amigo o enemigo.',
-  'Corte glacial':'Un tajo con hoja helada que entumece al enemigo para su próximo turno.'
+  'Viscerar':'Puñalada cuerpo a cuerpo que gasta tus puntos de combo para hacer más daño y deja sangrando al objetivo.',
+  'Capa de invisibilidad':'Te cubres con un velo que te vuelve invisible y te da movimiento extra.',
+  'Paso Kinkou':'Te teletransportas a una casilla o junto a una criatura y ganas puntos de combo.',
+  'Concentración':'Te concentras y ganas puntos de combo.',
+  'Dagazo':'Cuchillada que envenena y hace sangrar; pega más cuantos más puntos de combo tengas, sin gastarlos.',
+  'Shuriken':'Lanzas un shuriken que daña y hace sangrar al objetivo.',
+  'Danza de las hojas':'Giras cortando a todos los enemigos a tu alrededor y los haces sangrar; si matas a alguno, recuperas PA.',
+  'Kunai voltaico':'Lanzas un kunai eléctrico que daña al objetivo y salta a los enemigos cercanos.',
+  'Raikiri':'Golpe de rayo cuerpo a cuerpo que gasta tus puntos de combo para hacer más daño.',
+  'Impacto Trueno':'Te teletransportas en línea recta y dañas con rayo a quien cruces; puedes repetirlo gratis en el mismo turno.',
+  'Desarme':'Desarmas al enemigo: hace menos daño hasta tu próximo turno.',
+  'Golpe mortal':'Ataque letal que hace mucho más daño a los enemigos malheridos.',
+  'Golpe de gracia':'Ataque que remata al enemigo si lo deja con muy poca vida.',
+  'Bomba de humo':'Lanzas una bomba de humo: los aliados dentro de la nube se vuelven invisibles.',
+  'Huida magistral':'Ataque que hace sangrar; si mata al enemigo, te vuelves invisible y ganas movimiento.'
 };
 function skillEffectText(skill){
   const kind=skill[5],o=skillOptions(skill);
@@ -1094,15 +1104,30 @@ function skillEffectText(skill){
     fury:'+'+(o.value||10)+' % de daño final durante 2 turnos (contando este); se multiplica por tu % de daño de fuego',
     guard:'Escudo del 10 % de tu vida máxima + tu nivel hasta tu próximo turno. Al terminar tu turno, el primer paso de cada enemigo dentro del área le hace este daño y lo empuja 2 casillas (una vez por enemigo). Pasa el turno',
     swap:'Intercambia tu posición con la del objetivo',
+    cloak:'Invisible durante '+((o.turns||3)-1)+' turnos (los enemigos no pueden elegirte como objetivo; te dejas ver al hacer daño) y +'+(o.value||2)+' PM este turno',
+    focus:'+'+(o.gainCombo||2)+' puntos de combo (máximo 5)',
+    disarm:'−'+(o.value||40)+' % de daño del objetivo hasta tu próximo turno',
+    smoke:'Nube de humo hasta tu próximo turno: tus aliados y tú sois invisibles mientras estéis dentro (los enemigos no)',
     lunge:'Corres en línea recta hasta el objetivo, lo golpeas y apareces detrás de él (si esa casilla está ocupada, te quedas pegado). A un aliado no le hace daño. Sin nada en medio de la recta',
     charge:'Corres en línea recta hasta el objetivo, lo golpeas y lo empujas tantas casillas como recorriste + 1. Si choca: 2 de daño por casilla que falte + la mitad de tu nivel. A un aliado lo empuja sin daño. Sin nada en medio de la recta',
     leap:'Saltas a una casilla libre y golpeas a todos los enemigos a tu alrededor (−20 % por casilla de distancia)',
-    dash:o.teleport?(o.los===false?'Teletransporte (sin necesitar línea de visión)':'Teletransporte a una casilla libre que veas, sin gastar PM'):'Desplazamiento por una ruta libre sin gastar PM'
+    dash:o.kinkou?'Teletransporte a una casilla libre o junto a una criatura (aliada o enemiga), sin gastar PM. +'+(o.gainCombo||3)+' puntos de combo':o.thunder?'Teletransporte en línea recta a una casilla libre (sin muros en medio): daña con rayo a los enemigos que cruces. La 2.ª vez del turno no cuesta PA; después, '+(o.lateCooldown||2)+' turnos de recarga':o.teleport?(o.los===false?'Teletransporte (sin necesitar línea de visión)':'Teletransporte a una casilla libre que veas, sin gastar PM'):'Desplazamiento por una ruta libre sin gastar PM'
   }[kind]||'';
-  const extra=(o.stack?'+'+o.stack.value+' de daño base de esta habilidad por cada uso durante '+(o.stack.turns||2)+' turnos (acumulable '+(o.stack.max||3)+' veces, cada carga dura lo suyo)':'')+(o.meleeBonus?'+'+o.meleeBonus+' % de daño si el objetivo está adyacente':'')+(o.freeze&&skill[5]!=='snare'?'Congela a los enemigos alcanzados durante 2 de tus turnos: el siguiente golpe de hielo que reciban hace +35 % y les quita 1 PM':'')+(o.blastSight?'Solo daña a los enemigos que se ven desde la casilla del impacto (tras un muro, a salvo)':'')+(o.friendly?'Daña también a los aliados del área':'')+(o.recoil?(o.friendly?' · ':'')+'Retrocedes '+o.recoil+' casilla al disparar (si chocas, te haces daño)':'');
+  // Ninja: combo, sangrado, veneno, rebotes, ejecución…
+  const ninja=[
+    o.combo?'+'+String(o.combo.per).replace('.',',')+' de daño por punto de combo'+(o.combo.spend?'; gasta todos los puntos':' (no los gasta)'):'',
+    o.bleed?'Sangrado: 2 PV por turno durante 2 turnos (+ tu % de daño físico)':'',
+    o.poison&&skill[5]==='damage'?'Veneno: '+o.poison+' PV por turno durante 2 turnos (+ tu % de daño caótico)':'',
+    o.bounce?'Rebota a los enemigos a '+o.bounce.radius+' casillas o menos del objetivo (hasta '+o.bounce.count+') con el '+o.bounce.pct+' % del daño':'',
+    o.lowHpBonus?'+'+o.lowHpBonus+' % de daño si el objetivo tiene la mitad de su vida o menos':'',
+    o.execute?'Si le deja al '+o.execute+' % de su vida o menos, lo ejecuta (jefes: '+(o.executeBoss??o.execute)+' %)':'',
+    o.refundOnKill?'Si mata a algún enemigo, recuperas '+o.refundOnKill+' PA (una vez por lanzamiento)':'',
+    o.onKill?'Si mata al objetivo: invisible '+o.onKill.invisible+(o.onKill.invisible===1?' turno':' turnos')+' y +'+o.onKill.mp+' PM':''
+  ].filter(Boolean).join(' · ');
+  const extra=(ninja?ninja+' · ':'')+(o.stack?'+'+o.stack.value+' de daño base de esta habilidad por cada uso durante '+(o.stack.turns||2)+' turnos (acumulable '+(o.stack.max||3)+' veces, cada carga dura lo suyo)':'')+(o.meleeBonus?'+'+o.meleeBonus+' % de daño si el objetivo está adyacente':'')+(o.freeze&&skill[5]!=='snare'?'Congela a los enemigos alcanzados durante 2 de tus turnos: el siguiente golpe de hielo que reciban hace +35 % y les quita 1 PM':'')+(o.blastSight?'Solo daña a los enemigos que se ven desde la casilla del impacto (tras un muro, a salvo)':'')+(o.friendly?'Daña también a los aliados del área':'')+(o.recoil?(o.friendly?' · ':'')+'Retrocedes '+o.recoil+' casilla al disparar (si chocas, te haces daño)':'');
   const steal=o.lifesteal?' · Te curas el '+o.lifesteal+' % del daño hecho':'';
   const burn=o.element==='fire'&&o.burnChance!==0?' · '+(o.burnChance!==undefined?o.burnChance+' % de probabilidad de quemar: ':'Quemadura: ')+'arde 2 turnos y pierde ¼ del daño al empezar cada uno':'';
-  return ([text,extra].filter(Boolean).join(' · ')+area+steal+burn).replace(/^ · /,'');
+  return ([text,extra].filter(Boolean).join(' · ')+area+steal+burn).replace(/^ · /,'').replace(/ · $/,'').replace(/ ·  · /g,' · ');
 }
 /** Con qué escala el daño de una habilidad: (Magia, Hielo), (Físico), (Magia, Físico)... */
 const tagNames={physical:'Físico',magic:'Magia',fire:'Fuego',ice:'Hielo',lightning:'Rayo',chaos:'Caótico'};
@@ -1118,7 +1143,7 @@ function skillFacts(unit,skill){
   const [,cost,range,min,max,kind,,minRange=0]=skill;
   const reach=modifiableRange(skill)?reachBonus(unit):0;
   const healing=['heal','cleanse'].includes(kind);
-  const utility=['dash','shield','haste','swap'].includes(kind)||max<=0;
+  const utility=(['dash','shield','haste','swap'].includes(kind)&&!(max>0))||max<=0;
   const element=skillElement(unit,skill);
   const heal=Math.floor((unit.level||1)/2);
   const percent=healing||utility?0:damagePercent(unit,skill),flat=healing||utility?0:flatDamage(unit);
@@ -2536,7 +2561,7 @@ function render(){
   if(['won','lost'].includes(state.phase)&&host&&session.code)controls.append(actionButton('Volver a la sala','restart'));
   const walking=mine&&selected===null?paths(state,turn,state.mp):new Map();
   // Si la habilidad elegida ya no se puede usar (sin PA o sin lanzamientos), se deselecciona.
-  if(mine&&selected!==null){const chosen=skillFor(turn,selected);if(!chosen||chosen[1]>state.ap||castsLeft(state,turn,chosen)<=0)selected=null;}
+  if(mine&&selected!==null){const chosen=skillFor(turn,selected);if(!chosen||skillCost(state,turn,chosen)>state.ap||castsLeft(state,turn,chosen)<=0)selected=null;}
   const skill=mine&&selected!==null?skillFor(turn,selected):null;
   if(mine){
     let slot=0;
@@ -2544,7 +2569,9 @@ function render(){
       const current=skillFor(turn,i);
       if(!current)return;
       const hotkey=++slot;
-      const [name,cost,range,min,max,kind,symbol,minRange=0]=current;
+      const [name,,range,min,max,kind,symbol,minRange=0]=current;
+      // Coste actual (Impacto Trueno sale gratis la segunda vez del turno).
+      const cost=skillCost(state,turn,current);
       const b=btn('',()=>selectSpell(i),selected===i);
       b.className='ability';
       const rank=turn.skillRanks[i];
@@ -2596,7 +2623,7 @@ function selectSpell(index){
   const unit=state?.units[state.turn];
   if(state?.phase!=='combat'||unit?.id!==session?.id)return;
   const skill=skillFor(unit,index);
-  if(!skill||skill[1]>state.ap||castsLeft(state,unit,skill)<=0)return;
+  if(!skill||skillCost(state,unit,skill)>state.ap||castsLeft(state,unit,skill)<=0)return;
   selected=selected===index?null:index;
   render();
 }

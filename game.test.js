@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {server} from './server.js';
-import {sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
+import {comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
 
 const rng=()=>.3;
 function battle(...classes) {
@@ -692,11 +692,10 @@ test('cuentas: registro, cartas, mazos, amigos, invitaciones y Esquirlas al term
 
 test('habilidades estilo Dofus: Ninja con shuriken, cono, línea, empuje con choque, atracción, intercambio y bonus de rango máximo',()=>{
   assert.equal(classes.sombra.name,'Ninja');
-  assert.equal(classes.sombra.skills[0][0],'Shuriken');
-  assert.ok(classes.sombra.skills[0][2]>1);
+  assert.equal(classes.sombra.skills[0][0],'Viscerar');
   for(const [id,cls] of Object.entries(classes)){
     // El Mago y la Valkyria tienen kits nuevos (sin bonus fijo de rango máximo).
-    if(id==='mago'||id==='guardia'||id==='tirador')continue;
+    if(id==='mago'||id==='guardia'||id==='tirador'||id==='sombra')continue;
     assert.ok(cls.skills.length>=8,cls.name);
     const elementsUsed=new Set(cls.skills.map(sk=>sk[8]?.element).filter(Boolean));
     assert.ok(elementsUsed.size>=2,cls.name);
@@ -711,14 +710,6 @@ test('habilidades estilo Dofus: Ninja con shuriken, cono, línea, empuje con cho
   const wave=spellArea(s,4*w+7,skillFor({...m,skillRanks:[1,1,1]},2),m);
   assert.deepEqual(new Set(wave),new Set([4*w+7,3*w+7,5*w+7,4*w+6,3*w+6,5*w+6,4*w+5,3*w+5,5*w+5,4*w+4,3*w+4,5*w+4]));
   assert.equal(skillFor({classId:'mistico',skillRanks:[1,1,1,1,1,1,1,3]},7)[1],2);
-  // Sustitución del Ninja: intercambia posiciones.
-  const n=battle('sombra');
-  n.walls=[];n.water=[];n.traps=[];
-  const ninja=n.units.find(u=>!u.enemy),enemy=n.units.find(u=>u.enemy);
-  ninja.skillRanks[6]=1;n.ap=6;
-  const [a,b]=[ninja.pos,ninja.pos-3];enemy.pos=b;
-  act(n,'p0',{type:'skill',skill:6,pos:b},rng);
-  assert.deepEqual([ninja.pos,enemy.pos],[b,a]);
 });
 
 test('Valkyria: Estocada empuja la línea, Liberación aparta alrededor, choques, Punzón roba vida, recargas, Furia y escudo',()=>{
@@ -1227,7 +1218,7 @@ test('paso de sombra: se teletransporta (sin camino) y la forja sube rarezas nor
   // Una trampa en medio: andando la pisaría; teletransportado, no.
   s.traps=[{pos:3*w+4,kind:'spikes'}];
   const hp=ninja.hp;
-  const index=classes.sombra.skills.findIndex(k=>k[0]==='Paso de sombra');
+  const index=classes.sombra.skills.findIndex(k=>k[0]==='Paso Kinkou');
   const target=3*w+5;
   act(s,'p0',{type:'skill',skill:index,pos:target});
   assert.equal(ninja.pos,target);
@@ -1994,4 +1985,155 @@ test('en la tienda se puede vender una pieza equipada',()=>{
   act(s,'p0',{type:'sell',slot:'helmet'},rng);
   assert.equal(p.equipment.helmet,undefined);
   assert.equal(p.gold,gold+sellValue(helmet));
+});
+
+test('Ninja: kit nuevo, combo, sangrado, invisibilidad y las 15 habilidades',()=>{
+  const names=classes.sombra.skills.map(k=>k[0]);
+  assert.equal(names.length,15);
+  assert.deepEqual(names.slice(0,3),['Viscerar','Capa de invisibilidad','Paso Kinkou'],'las tres de inicio');
+  const idx=name=>names.indexOf(name);
+  const setup=()=>{
+    const s=battle('sombra');
+    s.walls=[];s.water=[];s.traps=[];
+    const n=s.units.find(u=>!u.enemy);
+    n.skillRanks=names.map(()=>1);
+    // Siempre al menos dos enemigos (para rebotes y áreas).
+    const first=s.units.find(u=>u.enemy);
+    if(s.units.filter(u=>u.enemy).length<2)s.units.push({...structuredClone(first),id:'extra-foe'});
+    const foes=s.units.filter(u=>u.enemy);
+    for(const f of foes){f.pos=-99;f.hp=f.max=300;f.stats.ward=0;f.resist={};f.boss=false;}
+    s.turn=s.units.indexOf(n);s.ap=20;s.mp=3;s.casts={};
+    n.pos=4*s.width+8;n.stats.physical=0;n.stats.critical=-100;
+    return {s,n,foes,w:s.width};
+  };
+  const cast=(s,n,name,pos,r=()=>.5)=>act(s,n.id,{type:'skill',skill:idx(name),pos},r);
+  // Concentración +2 y Paso Kinkou +3 de combo, con tope de 5.
+  {const {s,n}=setup();
+    cast(s,n,'Concentración',n.pos);
+    assert.equal(comboOf(n),2);
+    cast(s,n,'Paso Kinkou',n.pos-3);
+    assert.equal(n.pos,4*s.width+5,'se teletransporta a la casilla');
+    assert.equal(comboOf(n),5);
+    assert.throws(()=>cast(s,n,'Concentración',n.pos),'1 vez por turno');}
+  // Paso Kinkou sobre una unidad: aterriza pegado a ella.
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos-4;
+    cast(s,n,'Paso Kinkou',foes[0].pos);
+    assert.equal(n.pos,foes[0].pos+1);}
+  // Viscerar: +3 por punto de combo y los gasta; deja sangrado.
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos-1;
+    cast(s,n,'Viscerar',foes[0].pos);
+    const plain=300-foes[0].hp;
+    assert.equal(plain,5,'4-6 con la tirada media');
+    assert.equal(foes[0].effects.bleed.value,bleedValue(n));
+    n.effects.combo={value:5,turns:999};
+    foes[0].hp=300;
+    cast(s,n,'Viscerar',foes[0].pos);
+    assert.equal(300-foes[0].hp,5+15);
+    assert.equal(comboOf(n),0,'gasta el combo');}
+  // Sangrado: daño al empezar el turno de la víctima, sin armadura.
+  {const {s,foes}=setup();
+    const f=foes[0];f.pos=10;f.stats.ward=8;f.effects.bleed={value:3,turns:2};
+    s.turn=s.units.indexOf(f);_test.beginTurn(s);
+    assert.equal(f.hp,297);}
+  // Raikiri: 2-4 + 2,4 por punto (3 sin combo, 15 con 5) y gasta el combo.
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos+1;n.effects.combo={value:5,turns:999};
+    cast(s,n,'Raikiri',foes[0].pos);
+    assert.equal(300-foes[0].hp,15);
+    assert.equal(comboOf(n),0);}
+  // Dagazo: escala con el combo pero no lo gasta; envenena y hace sangrar.
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos+1;n.effects.combo={value:4,turns:999};
+    cast(s,n,'Dagazo',foes[0].pos);
+    assert.equal(300-foes[0].hp,3+4);
+    assert.equal(comboOf(n),4);
+    assert.ok(foes[0].effects.poison&&foes[0].effects.bleed);}
+  // Capa: invisible (los enemigos no la eligen) y +2 PM; se rompe al hacer daño directo.
+  {const {s,n,foes}=setup();
+    cast(s,n,'Capa de invisibilidad',n.pos);
+    assert.equal(s.mp,5);
+    assert.ok(hiddenUnit(s,n));
+    foes[0].pos=n.pos-1;
+    cast(s,n,'Viscerar',foes[0].pos);
+    assert.ok(!hiddenUnit(s,n),'se hace visible al atacar');}
+  // Mientras es invisible, un enemigo pegado no le ataca.
+  {const {s,n,foes}=setup();
+    cast(s,n,'Capa de invisibilidad',n.pos);
+    const f=foes[0];f.pos=n.pos+1;f.hp=300;
+    const hp=n.hp;
+    act(s,n.id,{type:'end'},rng);
+    for(let i=0;i<40&&s.units[s.turn]!==n&&s.phase==='combat';i++)timeout(s);
+    assert.equal(n.hp,hp,'nadie le pega');}
+  // Shuriken a distancia con sangrado.
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos-6;
+    cast(s,n,'Shuriken',foes[0].pos);
+    assert.equal(300-foes[0].hp,6);
+    assert.ok(foes[0].effects.bleed);}
+  // Danza de las hojas: todo a ≤2 casillas; si mata, devuelve 3 PA (una vez).
+  {const {s,n,foes,w}=setup();
+    foes[0].pos=n.pos+1;foes[0].hp=1;
+    foes[1].pos=n.pos+2*w;
+    s.ap=4;
+    cast(s,n,'Danza de las hojas',n.pos);
+    assert.equal(foes[0].hp,0);
+    assert.equal(s.ap,3,'4 − 4 + 3');
+    assert.equal(300-foes[1].hp,Math.floor(5*.6),'a 2 casillas, 60 %');}
+  // Kunai voltaico: rebota a los enemigos a ≤2 del objetivo con la mitad del daño.
+  {const {s,n,foes,w}=setup();
+    foes[0].pos=n.pos-4;foes[1].pos=foes[0].pos-w;
+    cast(s,n,'Kunai voltaico',foes[0].pos);
+    assert.equal(300-foes[0].hp,4);
+    assert.equal(300-foes[1].hp,2);}
+  // Impacto Trueno: en línea, atraviesa y daña; la 2.ª vez del turno es gratis; recarga al acabar el turno.
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos-2;
+    const k=idx('Impacto Trueno'),skill=skillFor(n,k);
+    s.ap=3;
+    cast(s,n,'Impacto Trueno',n.pos-4);
+    assert.equal(n.pos,4*s.width+4);
+    assert.ok(foes[0].hp<300,'daña al que cruza');
+    assert.equal(s.ap,0);
+    assert.equal(skillCost(s,n,skill),0);
+    cast(s,n,'Impacto Trueno',n.pos+3);
+    assert.equal(castsLeft(s,n,skill),0);
+    act(s,n.id,{type:'end'},rng);
+    assert.ok(n.cooldowns['Impacto Trueno']>0,'recarga tras el turno');}
+  // Desarme: −40 % de daño hasta el próximo turno del Ninja.
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos+1;
+    cast(s,n,'Desarme',foes[0].pos);
+    assert.equal(foes[0].effects.feeble.value,40);}
+  // Golpe mortal: +75 % a la mitad de vida o menos.
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos+1;
+    cast(s,n,'Golpe mortal',foes[0].pos);
+    assert.equal(300-foes[0].hp,7);
+    foes[0].hp=150;
+    cast(s,n,'Golpe mortal',foes[0].pos);
+    assert.equal(150-foes[0].hp,Math.floor(7*1.75));}
+  // Golpe de gracia: ejecuta al 15 % (jefes, 10 %).
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos+1;foes[0].hp=50;foes[0].max=300;
+    cast(s,n,'Golpe de gracia',foes[0].pos);
+    assert.equal(foes[0].hp,0,'50−5=45 ≤ 15 % de 300');}
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos+1;foes[0].hp=50;foes[0].max=300;foes[0].boss=true;
+    cast(s,n,'Golpe de gracia',foes[0].pos);
+    assert.equal(foes[0].hp,45,'al jefe no: 45 > 10 %');}
+  // Bomba de humo: los héroes dentro son invisibles hasta el próximo turno del Ninja; los enemigos no.
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos+1;
+    cast(s,n,'Bomba de humo',n.pos);
+    assert.ok(hiddenUnit(s,n));
+    assert.ok(!hiddenUnit(s,foes[0]));}
+  // Huida magistral: si mata, invisible y +2 PM.
+  {const {s,n,foes}=setup();
+    foes[0].pos=n.pos+1;foes[0].hp=3;
+    cast(s,n,'Huida magistral',foes[0].pos);
+    assert.equal(foes[0].hp,0);
+    assert.ok(n.effects.invisible);
+    assert.equal(s.mp,5);}
 });

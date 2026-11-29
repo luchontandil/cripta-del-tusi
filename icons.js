@@ -1,5 +1,9 @@
 // Conjunto de iconos vectoriales (24×24, trazo) para estadísticas y controles.
 const paths={
+  // Ninja: sangrado (dos gotas), puntos de combo e invisibilidad (ojo tachado).
+  bleed:'<path d="M8.5 4c2 3 3.5 5 3.5 7.2a3.5 3.5 0 0 1-7 0C5 9 6.5 7 8.5 4Z" fill="currentColor" fill-opacity=".35"/><path d="M16 9.5c1.7 2.4 3 4 3 5.7a3 3 0 0 1-6 0c0-1.7 1.3-3.3 3-5.7Z" fill="currentColor" fill-opacity=".35"/>',
+  combo:'<path d="M12 3.5l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7Z" fill="currentColor" fill-opacity=".25"/><path d="M6 20.5h12"/>',
+  invisible:'<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6Z" stroke-dasharray="2.2 2"/><circle cx="12" cy="12" r="2.4"/><path d="M4.5 19.5 19.5 4.5"/>',
   hp:'<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2Z" fill="currentColor" fill-opacity=".25"/>',
   leech:'<path d="M12 3.5c3 4.2 5.5 7.4 5.5 10.6a5.5 5.5 0 0 1-11 0C6.5 10.9 9 7.7 12 3.5Z" fill="currentColor" fill-opacity=".3"/><path d="M9.4 13.2l1.3 2.4 1.3-2.4 1.3 2.4 1.3-2.4"/>',
   ward:'<path d="M12 3.2 19 6v5.4c0 4.6-3 7.9-7 9.4-4-1.5-7-4.8-7-9.4V6Z" fill="currentColor" fill-opacity=".2"/><path d="M12 7v10"/>',

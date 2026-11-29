@@ -561,11 +561,11 @@ function gemIcon(c,kind,quality){
   }
 }
 /**
- * Icono de equipo. `type` es el hueco (o «gem:…»); `base` es el nombre base del objeto
+ * Icono de equipo. `type` es el hueco (o «gem:…»); `baseName` es el nombre base del objeto
  * (tipo + material, p. ej. «Lanza de bronce», «Anillo de plata») para poner un icono por tipo y material.
- * Hoy se dibuja solo por hueco; `base` queda disponible para el arte nuevo.
+ * Hoy se dibuja solo por hueco; `baseName` queda disponible para el arte nuevo.
  */
-export function equipmentIcon(type,base){
+export function equipmentIcon(type,baseName){
   const art=document.createElement('canvas');
   art.width=40;art.height=40;
   art.className='equipment-icon';

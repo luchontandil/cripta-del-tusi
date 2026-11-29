@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=202';
-import {playerColors} from './engine.js?v=202';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=203';
+import {playerColors} from './engine.js?v=203';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -189,7 +189,8 @@ export function createIso(mount,onCell){
   renderer.toneMapping=T.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.48;
   renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=T.PCFSoftShadowMap;
+  // Desde three.js r182 PCFSoftShadowMap ya no existe: PCFShadowMap suaviza con shadow.radius de cada luz.
+  renderer.shadowMap.type=T.PCFShadowMap;
   renderer.domElement.setAttribute('aria-hidden','true');
   let statusRenderer=null;
   const labels=document.createElement('div');

@@ -84,12 +84,24 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
   que los PV; se ve como tramo gris azulado al final de la barra de vida.
 - **Resistencias** por elemento, con tope del 50 % (`RESIST_CAP`, enemigos y, cuando existan, héroes); las
   debilidades (negativas) no tienen tope.
+- **Equipo por clase y material** (`classWeapons`, `materials`, `gearBase` en engine.js): cada clase solo se equipa
+  su arma (Valkyria lanza, Arquero arco, Mago cetro, Paladín maza, Ninja dagas; `item.weaponClass`, `canWield`). En
+  solitario solo caen armas de la clase del jugador; en grupo, las de la tienda son de las clases presentes. **Un arma que
+  llega a otro héroe (botín, compra, «dar», eventos) se convierte en la de su clase** (`adoptWeapon`: mismo material,
+  rareza, afijos y gemas), así todas sirven a todos.
+  Tipos: arma de clase, Yelmo, Coraza, Guantes, Cinturón, Botas, Anillo, Amuleto. Material por rareza (N/PC/R/L):
+  armas madera/bronce/hierro/acero, armaduras cuero/bronce/hierro/acero, joyas hueso/cobre/plata/oro → `item.base`
+  («Yelmo de bronce») y `item.material`; al mejorar la rareza en la forja cambia el material. Los raros siguen con nombre propio;
+  los legendarios, **por ahora sin nombre propio** (tipo + material + afijos, como los normales). **Todas** las armas (y los amuletos) pueden traer +PA. Los objetos antiguos se convierten
+  solos (`migrateState`, al primer `act`) y cada arma pasa a la clase de quien la lleva. Iconos: `equipmentIcon(hueco,
+  item.base)`; el arte por tipo y material lo pone otro agente.
 - Tusi: cada combate da al menos 25. Sin gemas como recompensa en los pisos 1–2.
 - Daño en área: −20 % por casilla de distancia al centro (mínimo 60 %).
 - Empuje que choca: `2 × casillas que faltan + nivel/2`, sin elemento.
 - Recarga «N turnos» = no se puede usar en los N turnos siguientes.
 - Estados: `effects[key]={value,turns}`; `turns` baja al acabar el turno de quien lo sufre. Los que duran «hasta
   el turno del lanzador» usan `untilTurnOf` (+`skips`). Congelamiento: +35 % al siguiente golpe de hielo y −1 PM.
+- **Pérdida de PM** (`drainMp`, estado `slow`): se **acumula** (−2 y luego −1 = −3), y la duración es la mayor.
 - Venenos de héroe: 2 de base × (1 + % de daño caótico).
 - Actos de 8/10/12 pisos (30 en total). Normal → mejora de habilidad; jefe intermedio («élite») y jefe → 3
   habilidades nuevas. Los jefes **ya no usan glifos** (el código de glifos sigue, sin uso).

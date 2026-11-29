@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {server} from './server.js';
-import {poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
+import {sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
 
 const rng=()=>.3;
 function battle(...classes) {
@@ -190,7 +190,7 @@ test('el generador solo ofrece PM en botas y PA en amuletos y armas elegibles',(
     for(const item of [...s.offers.p0,...s.stock]){
       if(item.stats.movement){assert.equal(item.slot,'boots');seen.add('PM');}
       if(item.stats.action){
-        assert.ok(item.slot==='amulet'||(item.slot==='weapon'&&['Cetro de ónice','Lanza de vigía'].includes(item.base)));
+        assert.ok(item.slot==='amulet'||item.slot==='weapon');
         seen.add('PA');
       }
     }
@@ -512,7 +512,7 @@ test('los objetos siguen las reglas de rareza, afijos/sufijos y tiers por nivel'
   const avgTier=items=>{const t=items.flatMap(i=>i.affixes.map(a=>a.tier));return t.reduce((a,b)=>a+b,0)/t.length;};
   const early=sample(1),late=sample(6);
   assert.ok(avgTier(late)>avgTier(early)+.8);
-  assert.ok(early.every(i=>i.affixes.every(a=>a.tier<=2)));
+  assert.ok(early.every(i=>i.affixes.every(a=>a.tier<=2||a.ascended)));
   assert.ok(late.filter(i=>i.grade>=2).length>early.filter(i=>i.grade>=2).length);
 });
 
@@ -1046,7 +1046,7 @@ test('forja: re-tirar todo, solo afijos o solo sufijos y mejorar rareza, cobrand
   const p=s.players[0];
   s.phase='forge';s.ready=[];
   let item;
-  do{item=rollItem(s,random,{gear:true,ilvl:10});}while(item.grade!==1);
+  do{item=rollItem(s,random,{gear:true,ilvl:10});}while(item.grade!==1||item.slot!=='weapon');
   p.bag.push(item);
   p.gold=1000;
   // Re-tirar solo sufijos: los afijos (prefijos) no cambian.
@@ -1911,4 +1911,84 @@ test('colores de equipo: solo con más de un jugador; en solitario, aspecto por 
   assert.ok(teamTint(duo,h1)&&teamTint(duo,h2));
   assert.notEqual(teamTint(duo,h1).id,teamTint(duo,h2).id);
   assert.equal(teamTint(duo,duo.units.find(u=>u.enemy)),null);
+});
+test('las pérdidas de PM se acumulan',()=>{
+  const s=battle('tirador');
+  const foe=s.units.find(u=>u.enemy);
+  _test.drainMp(s,foe,2,1);_test.drainMp(s,foe,1,1);
+  assert.equal(foe.effects.slow.value,3,'−2 y −1 = −3 PM');
+});
+
+/** Tira muchos objetos de equipo y devuelve las armas. */
+function rollWeapons(s,n=400){
+  let value=7;const rand=()=>{value=(Math.imul(value,1664525)+1013904223)>>>0;return value/4294967296;};
+  return Array.from({length:n},()=>rollItem(s,rand,{gear:true})).filter(item=>item.slot==='weapon');
+}
+test('en solitario solo caen armas de la clase del jugador',()=>{
+  const s=create();join(s,'p0','Uno','mistico');act(s,'p0',{type:'start'},rng);
+  const weapons=rollWeapons(s);
+  assert.ok(weapons.length>10);
+  for(const w of weapons){assert.equal(w.weaponClass,'mistico');assert.ok(w.base.startsWith('Maza de '));}
+});
+test('en grupo solo caen armas de las clases presentes',()=>{
+  const s=create();join(s,'p0','Uno','guardia');join(s,'p1','Dos','sombra');act(s,'p0',{type:'start'},rng);
+  const seen=new Set(rollWeapons(s).map(w=>w.weaponClass));
+  assert.deepEqual([...seen].sort(),['guardia','sombra']);
+});
+test('un arma ajena no se equipa; al darla se convierte en el arma de quien la recibe',()=>{
+  const s=create();join(s,'p0','Uno','mago');join(s,'p1','Dos','tirador');act(s,'p0',{type:'start'},rng);
+  const p0=s.players[0];
+  const bow=rollWeapons(s).find(w=>w.weaponClass==='tirador');
+  p0.bag.push(bow);
+  assert.throws(()=>act(s,'p0',{type:'equip',item:bow.id},rng),/otra clase/);
+  const staff=rollWeapons(s).find(w=>w.weaponClass==='mago'&&w.grade!==2);
+  p0.bag.push(staff);
+  const material=staff.material,affixes=JSON.stringify(staff.affixes);
+  act(s,'p0',{type:'give',to:'p1',item:staff.id},rng);
+  assert.equal(staff.weaponClass,'tirador');
+  assert.equal(staff.base,'Arco de '+material);
+  assert.ok(staff.name.startsWith('Arco de '));
+  assert.equal(JSON.stringify(staff.affixes),affixes);
+  act(s,'p1',{type:'equip',item:staff.id},rng);
+  assert.equal(s.players[1].equipment.weapon.id,staff.id);
+});
+test('los nombres llevan el material de su rareza',()=>{
+  assert.equal(gearBase('helmet',1),'Yelmo de bronce');
+  assert.equal(gearBase('ring',2),'Anillo de plata');
+  assert.equal(gearBase('weapon',0,'tirador'),'Arco de madera');
+  assert.equal(gearBase('weapon',3,'guardia'),'Lanza de acero');
+  assert.equal(gearBase('armor',0),'Coraza de cuero');
+  const s=create();join(s,'p0','Uno','mago');act(s,'p0',{type:'start'},rng);
+  let value=3;const rand=()=>{value=(Math.imul(value,1664525)+1013904223)>>>0;return value/4294967296;};
+  for(let i=0;i<200;i++){
+    const item=rollItem(s,rand,{gear:true});
+    const set=item.slot==='weapon'?'weapon':['ring','amulet'].includes(item.slot)?'jewel':'armor';
+    assert.equal(item.material,materials[set][item.grade]);
+    assert.ok(item.base.endsWith(' de '+item.material));
+    if(item.grade!==2)assert.ok(item.name.startsWith(item.base));
+  }
+});
+test('los objetos antiguos se convierten y el arma pasa a la clase de quien la lleva',()=>{
+  const s=create();join(s,'p0','Uno','guardia');act(s,'p0',{type:'start'},rng);
+  const p=s.players[0];
+  p.equipment.weapon={id:900,kind:'gear',slot:'weapon',base:'Arco de tejo',name:'Arco de tejo afilado',grade:0,affixes:[],stats:{},runes:[]};
+  p.bag.push({id:901,kind:'gear',slot:'ring',base:'Sello de cobre',name:'Sello de cobre del zorro',grade:1,affixes:[],stats:{},runes:[]});
+  delete s.gearVersion;
+  assert.throws(()=>act(s,'p0',{type:'unequip',slot:'helmet'},rng));   // cualquier acción dispara la conversión
+  const spear=p.equipment.weapon,ring=p.bag.find(i=>i.id===901);
+  assert.equal(spear.weaponClass,'guardia');assert.equal(spear.base,'Lanza de madera');assert.equal(spear.name,'Lanza de madera afilado');
+  assert.equal(ring.base,'Anillo de cobre');assert.equal(ring.name,'Anillo de cobre del zorro');
+});
+
+test('en la tienda se puede vender una pieza equipada',()=>{
+  const s=create();join(s,'p0','Uno','guardia');act(s,'p0',{type:'start'},rng);
+  const p=s.players[0];
+  const helmet=rollItem(s,rng,{gear:true});
+  helmet.slot='helmet';p.equipment.helmet=helmet;
+  assert.throws(()=>act(s,'p0',{type:'sell',slot:'helmet'},rng));   // fuera de la tienda, no
+  s.phase='shop';s.ready=[];
+  const gold=p.gold;
+  act(s,'p0',{type:'sell',slot:'helmet'},rng);
+  assert.equal(p.equipment.helmet,undefined);
+  assert.equal(p.gold,gold+sellValue(helmet));
 });

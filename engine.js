@@ -212,17 +212,72 @@ export const statNames = {...Object.fromEntries(Object.entries(elements).map(([k
 /** Estadísticas que se expresan en %: el daño por tipo, el crítico y el vampirismo (la armadura va en puntos). */
 export const percentStats=new Set([...Object.keys(elements),'critical','leech']);
 export const rarities = ['Normal','Poco común','Raro','Legendario'];
-const bases = {
-  weapon:['Arco de tejo','Sable de cobre','Cetro de ónice','Lanza de vigía'],
-  helmet:['Yelmo del centinela','Capucha del eco','Corona de hollín'],
-  armor:['Coraza de escamas','Manto de ceniza','Jubón reforzado'],   // el peto
-  gloves:['Guantes de bruma','Guanteletes del vigía','Mitones de púas'],
-  belt:['Cinturón del peregrino','Faja de cuero rojo','Cinto de eslabones'],
-  boots:['Botas del umbral','Grebas de bronce','Botas de arena'],
-  ring:['Anillo de obsidiana','Sello de cobre','Sortija de sal'],
-  amulet:['Amuleto de luna','Colgante de ámbar','Lágrima del alba']
+/** Arma de cada clase: cada héroe solo puede equiparse la suya. */
+export const classWeapons = {guardia:'Lanza',tirador:'Arco',mago:'Cetro',mistico:'Maza',sombra:'Dagas'};
+/** Tipo de objeto de cada hueco (las armas, según la clase). */
+const gearTypes = {helmet:'Yelmo',armor:'Coraza',gloves:'Guantes',belt:'Cinturón',boots:'Botas',ring:'Anillo',amulet:'Amuleto'};
+/** Material según la rareza (Normal, Poco común, Raro, Legendario). */
+export const materials = {
+  weapon:['madera','bronce','hierro','acero'],
+  armor:['cuero','bronce','hierro','acero'],     // yelmo, coraza, guantes, cinturón y botas
+  jewel:['hueso','cobre','plata','oro']          // anillo y amuleto
 };
-const actionWeapons=new Set(['Cetro de ónice','Lanza de vigía']);
+const materialSet=slot=>slot==='weapon'?'weapon':slot==='ring'||slot==='amulet'?'jewel':'armor';
+/** Nombre base de un objeto: tipo + material de su rareza («Yelmo de bronce», «Lanza de acero»). */
+export function gearBase(slot,grade,weaponClass){
+  const type=slot==='weapon'?classWeapons[weaponClass]:gearTypes[slot];
+  return type+' de '+materials[materialSet(slot)][grade];
+}
+/** Clases presentes en la partida: solo caen armas de ellas (en solitario, solo la del jugador). */
+const partyClasses=s=>{
+  const found=[...new Set((s.players||[]).map(p=>p.classId).filter(id=>Object.hasOwn(classWeapons,id)))];
+  return found.length?found:Object.keys(classWeapons);
+};
+/** ¿Puede este héroe equiparse el objeto? (las armas son de una clase). */
+export const canWield=(p,item)=>item?.slot!=='weapon'||!item.weaponClass||item.weaponClass===p.classId;
+/**
+ * Un arma que llega a un héroe de otra clase (botín, compra, regalo) se convierte en la suya:
+ * mismo material, rareza, afijos y gemas; solo cambia el tipo (cetro de hierro → arco de hierro).
+ */
+export function adoptWeapon(p,item){
+  if(item?.kind!=='gear'||item.slot!=='weapon'||!Object.hasOwn(classWeapons,p.classId)||item.weaponClass===p.classId)return item;
+  const oldBase=item.base;
+  item.weaponClass=p.classId;
+  item.base=gearBase('weapon',item.grade,p.classId);
+  if(item.grade!==2&&oldBase&&item.name?.startsWith(oldBase))item.name=item.base+item.name.slice(oldBase.length);
+  return item;
+}
+/** Armas antiguas (antes de las armas por clase) → clase que las lleva ahora. */
+const legacyWeapons={'Arco de tejo':'tirador','Sable de cobre':'sombra','Cetro de ónice':'mago','Lanza de vigía':'guardia'};
+/**
+ * Convierte un objeto del sistema antiguo (bases con nombre propio) al nuevo: arma de clase y
+ * nombre con el material de su rareza. Los raros y legendarios conservan su nombre propio.
+ */
+function migrateGear(item){
+  if(!item||item.kind!=='gear'||item.material)return item;
+  if(item.slot==='weapon'&&!item.weaponClass)item.weaponClass=legacyWeapons[item.base]||'guardia';
+  const oldBase=item.base;
+  item.base=gearBase(item.slot,item.grade,item.weaponClass);
+  item.material=materials[materialSet(item.slot)][item.grade];
+  if(item.grade<2&&oldBase&&item.name?.startsWith(oldBase))item.name=item.base+item.name.slice(oldBase.length);
+  if(item.grade===3){   // legendarios: sin nombre propio
+    const prefix=item.affixes?.find(m=>m.type==='prefix')?.label,suffix=item.affixes?.find(m=>m.type==='suffix')?.label;
+    item.name=[item.base,prefix?.toLowerCase(),suffix].filter(Boolean).join(' ');
+  }
+  return item;
+}
+/** Pasa todo el equipo de una partida al sistema nuevo (una vez) y desequipa las armas de otra clase. */
+function migrateState(s){
+  if(s.gearVersion===2)return;
+  s.gearVersion=2;
+  const all=[...(s.stock||[]),...Object.values(s.offers||{}).flat()];
+  for(const p of s.players||[]){
+    all.push(...(p.bag||[]),...Object.values(p.equipment||{}));
+  }
+  all.forEach(migrateGear);
+  // Cada arma pasa a ser de la clase de quien la lleva.
+  for(const p of s.players||[])for(const item of [...(p.bag||[]),...Object.values(p.equipment||{})])adoptWeapon(p,item);
+}
 /**
  * Modificadores al estilo Diablo 2 / Path of Exile.
  * Afijos (prefijos, delante del nombre) y sufijos ("del…"). Cada tier tiene
@@ -357,7 +412,7 @@ function tierLevel(grade,level,rng){
 }
 /** Afijos (prefijos) y sufijos que puede llevar un objeto concreto. */
 function affixPool(slot,base){
-  return {prefix:[...slotAffixes[slot].prefix],suffix:slotAffixes[slot].suffix.filter(stat=>stat!=='action'||(slot==='amulet'||actionWeapons.has(base)))};
+  return {prefix:[...slotAffixes[slot].prefix],suffix:slotAffixes[slot].suffix.filter(stat=>stat!=='action'||slot==='amulet'||slot==='weapon')};
 }
 /**
  * Si una pieza tiene pocos prefijos o sufijos posibles (p. ej. un casco no tiene prefijos),
@@ -387,11 +442,16 @@ function refreshItem(item,rng,wasGrade=item.grade){
   for(const mod of item.affixes)stats[mod.stat]=(stats[mod.stat]||0)+mod.value;
   item.stats=stats;
   item.rarity=rarities[item.grade];
+  // El material sigue a la rareza: al mejorarla en la forja, el bronce pasa a hierro, etc.
+  migrateGear(item);
+  item.base=gearBase(item.slot,item.grade,item.weaponClass);
+  item.material=materials[materialSet(item.slot)][item.grade];
   const prefix=item.affixes.find(m=>m.type==='prefix')?.label;
   const suffix=item.affixes.find(m=>m.type==='suffix')?.label;
   // Normales y poco comunes se llaman por sus afijos; raros y legendarios conservan su nombre (uno nuevo al subir de grado).
-  if(item.grade<2)item.name=[item.base,prefix?.toLowerCase(),suffix].filter(Boolean).join(' ');
-  else if(item.grade!==wasGrade)item.name=item.grade===3?pick(legendaryNames,rng):pick(rareFirst,rng)+' '+pick(rareSecond,rng);
+  // Por ahora los legendarios también se llaman por su tipo, material y afijos (sin nombre propio).
+  if(item.grade!==2)item.name=[item.base,prefix?.toLowerCase(),suffix].filter(Boolean).join(' ');
+  else if(item.grade!==wasGrade)item.name=pick(rareFirst,rng)+' '+pick(rareSecond,rng);
   item.price=5+item.grade*8+item.affixes.reduce((sum,m)=>sum+m.tier*2,0)+item.ilvl+socketsOf(item)*4;
   return item;
 }
@@ -405,8 +465,10 @@ export function rollItem(s,rng,{bonus=0,gear=false,ilvl,minGrade=0}={}) {
     return makeGem(itemId,pick(Object.keys(gems),rng),quality);
   }
   const slot=pick(Object.keys(slots),rng);
-  const base=pick(bases[slot],rng);
   const grade=rollRarity(level,bonus,rng,minGrade);
+  // Armas: solo de las clases que hay en el grupo.
+  const weaponClass=slot==='weapon'?pick(partyClasses(s),rng):undefined;
+  const base=gearBase(slot,grade,weaponClass);
   const pool=affixPool(slot,base);
   const counts=balanceCounts([rng()<.5?[1,0]:[0,1],[1,1],rng()<.5?[2,1]:[1,2],[2,2]][grade],pool,level);
   const mods=[];
@@ -425,11 +487,11 @@ export function rollItem(s,rng,{bonus=0,gear=false,ilvl,minGrade=0}={}) {
   for(const mod of mods)stats[mod.stat]=(stats[mod.stat]||0)+mod.value;
   const prefix=mods.find(m=>m.type==='prefix')?.label;
   const suffix=mods.find(m=>m.type==='suffix')?.label;
-  const name=grade===3?pick(legendaryNames,rng):grade===2?pick(rareFirst,rng)+' '+pick(rareSecond,rng):
+  const name=grade===2?pick(rareFirst,rng)+' '+pick(rareSecond,rng):
     [base,prefix?.toLowerCase(),suffix].filter(Boolean).join(' ');
   const price=5+grade*8+mods.reduce((sum,m)=>sum+m.tier*2,0)+level;
   const sockets=rollSockets(grade,rng);
-  return {id:itemId,name,base,kind:'gear',slot,rarity:rarities[grade],grade,ilvl:level,affixes:mods,stats,price:price+sockets*4,sockets,runes:[]};
+  return {id:itemId,name,base,material:materials[materialSet(slot)][grade],...(weaponClass?{weaponClass}:{}),kind:'gear',slot,rarity:rarities[grade],grade,ilvl:level,affixes:mods,stats,price:price+sockets*4,sockets,runes:[]};
 }
 // ───────────── Forja ─────────────
 /** Operaciones de la forja y su multiplicador de precio. */
@@ -547,7 +609,7 @@ function sumStats(equipment) {
         if(!Object.hasOwn(totals,key))continue;
         if(key==='movement'&&gear.slot!=='boots')continue;
         if(key==='reach'&&gear.slot!=='helmet')continue;
-        if(key==='action'&&gear.slot!=='amulet'&&!(gear.slot==='weapon'&&actionWeapons.has(gear.base||gear.name)))continue;
+        if(key==='action'&&gear.slot!=='amulet'&&gear.slot!=='weapon')continue;
         totals[key]+=value;
       }
     }
@@ -1534,9 +1596,10 @@ function effect(unit,key,value,turns) {
   const previous=unit.effects[key];
   unit.effects[key]={value:Math.max(previous?.value||0,value),turns:Math.max(previous?.turns||0,turns)};
 }
-/** Quita PM para el próximo turno y lo anuncia (el número «−N PM» sale bajo el daño). */
+/** Quita PM para el próximo turno y lo anuncia (el número «−N PM» sale bajo el daño). Se acumula: −2 y −1 = −3. */
 function drainMp(s,unit,value,turns){
-  effect(unit,'slow',value,turns);
+  const previous=unit.effects.slow;
+  unit.effects.slow={value:(previous?.value||0)+value,turns:Math.max(previous?.turns||0,turns)};
   emit(s,{kind:'mp',unit:unit.id,pos:unit.pos,amount:value});
 }
 /** Fuerza de cada glifo según el piso: crece con la partida para que siga pesando. */
@@ -1737,7 +1800,7 @@ function finish(s,rng) {
       p.gold+=Math.round(Math.max(25,10+s.floor*4)*(elite?1.5:1));
       const ilvl=itemLevel(s,(elite?1:0)+(bossFight?2:0));
       const luck=elite?.35:0;
-      s.offers[p.id]=Array.from({length:3},(_,i)=>rollItem(s,rng,{ilvl,bonus:luck,gear:elite&&i===0}));
+      s.offers[p.id]=Array.from({length:3},(_,i)=>adoptWeapon(p,rollItem(s,rng,{ilvl,bonus:luck,gear:elite&&i===0})));
     }
     s.stock=[];
     note(s,elite?'Victoria de élite · Botín mejorado y más tusi.':'Victoria · Elige botín y prepara tu equipo.');
@@ -2044,7 +2107,7 @@ const tougher=(s,factor)=>{s.pending.enemyHp=(s.pending.enemyHp||1)*factor;};
 const weaker=(s,pct)=>{s.pending.startHpPct=Math.min(s.pending.startHpPct||1,pct);};
 /** Una gema al azar con una calidad más de la que toca por nivel. */
 const fineGem=(s,rng)=>makeGem(++s.itemId,pick(Object.keys(gems),rng),gemQuality(itemLevel(s))+1);
-const giveAll=(s,make)=>{for(const p of s.players)p.bag.push(make(p));};
+const giveAll=(s,make)=>{for(const p of s.players)p.bag.push(adoptWeapon(p,make(p)));};
 export function modText(mods={}){
   const parts=[];
   if(mods.ap)parts.push((mods.ap>0?'+':'−')+Math.abs(mods.ap)+' PA');
@@ -2097,7 +2160,7 @@ export const events={
       if(p.gold<15){note(s,p.name+' no tiene para apostar.');continue;}
       if(rng()<.5){p.gold+=40;note(s,p.name+' gana a los dados: +40 de tusi.');}else{p.gold-=15;note(s,p.name+' pierde 15 de tusi.');}}}},
     {label:'Apostar sangre',detail:'Cada uno por su cuenta: 50 % de recibir un objeto raro o mejor; si no, pierde un 30 % de su vida.',apply:(s,rng)=>{for(const p of s.players){
-      if(rng()<.5){p.bag.push(rollItem(s,rng,{gear:true,minGrade:2,ilvl:itemLevel(s,1)}));note(s,p.name+' gana un objeto raro.');}
+      if(rng()<.5){p.bag.push(adoptWeapon(p,rollItem(s,rng,{gear:true,minGrade:2,ilvl:itemLevel(s,1)})));note(s,p.name+' gana un objeto raro.');}
       else{const hero=s.units.find(u=>u.id===p.id&&!u.enemy);if(hero&&hero.hp>0)hero.hp=Math.max(1,hero.hp-Math.floor(hero.hp*.3));else weaker(s,.7);note(s,p.name+' pierde la apuesta y sangra.');}}}},
     {label:'No jugar',detail:'El esqueleto se encoge de hombros. No ocurre nada.',apply:()=>{}}]},
   mirror:{title:'Espejo encantado',text:'Tu reflejo no imita tus gestos: sonríe, y señala algo detrás de ti.',options:[
@@ -2169,7 +2232,7 @@ function give(s,p,a){
   const index=p.bag.findIndex(item=>item.id===a.item);
   if(index<0)fail('Objeto no encontrado en tu mochila.');
   const [item]=p.bag.splice(index,1);
-  to.bag.push(item);
+  to.bag.push(adoptWeapon(to,item));
   note(s,p.name+' da '+item.name+' a '+to.name+'.');
 }
 function startEvent(s,rng){
@@ -2829,6 +2892,8 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
   if(kind==='push')shove(s,unit,target,opts.push||1,false,origin??unit.pos);
   if(kind==='pull')shove(s,unit,target,opts.pull==='melee'?Math.max(0,distance(s,unit.pos,target.pos)-1):opts.pull||1,true);
 }
+/** Lo que paga la tienda por un objeto: la mitad de su precio y de las gemas engastadas. */
+export const sellValue=item=>Math.floor(item.price/2)+runesOf(item).reduce((sum,r)=>sum+Math.floor(r.price/2),0);
 function gearAction(s,p,a,rng) {
   const bagIndex=p.bag.findIndex(item=>item.id===a.item);
   const item=p.bag[bagIndex];
@@ -2844,7 +2909,9 @@ function gearAction(s,p,a,rng) {
     if(s.picks.includes(p.id)||!choices)fail('Ya elegiste botín.');
     const loot=choices.find(choice=>choice.id===a.item);
     if(!loot&&a.item!==null)fail('Botín inválido.');
+    if(loot)adoptWeapon(p,loot);
     if(loot&&a.equip===true&&loot.kind==='gear'){
+      if(!canWield(p,loot))fail('Esa arma es de otra clase: guárdala o pásasela a quien la use.');
       const key=equipTarget(p,loot,a.slot);
       if(p.equipment[key])p.bag.push(p.equipment[key]);
       p.equipment[key]=loot;
@@ -2857,10 +2924,20 @@ function gearAction(s,p,a,rng) {
     if(p.gold<s.stock[i].price)fail('No tienes suficiente tusi.');
     const [bought]=s.stock.splice(i,1);
     p.gold-=bought.price;
+    adoptWeapon(p,bought);
     // Equipo para una ranura vacía: se pone directamente (los anillos, en el primer anillo libre).
     const key=bought.kind==='gear'?equipTarget(p,bought):null;
-    if(key&&!p.equipment[key]){p.equipment[key]=bought;note(s,p.name+' compra y se equipa '+bought.name+'.');}
+    if(key&&!p.equipment[key]&&canWield(p,bought)){p.equipment[key]=bought;note(s,p.name+' compra y se equipa '+bought.name+'.');}
     else p.bag.push(bought);
+  }else if(a.type==='sell'&&a.slot!==undefined){
+    // Vender una pieza equipada (solo en la tienda).
+    if(s.phase!=='shop')fail('Solo puedes vender en la tienda.');
+    const gear=p.equipment[a.slot];
+    if(!Object.hasOwn(equipSlots,a.slot)||!gear)fail('Ranura vacía.');
+    delete p.equipment[a.slot];
+    const earned=sellValue(gear);
+    p.gold+=earned;
+    note(s,p.name+' vende '+gear.name+' por '+earned+' tusi.');
   }else if(a.type==='unequip'){
     if(!Object.hasOwn(p.equipment,a.slot))fail('Ranura vacía.');
     p.bag.push(p.equipment[a.slot]);
@@ -2876,6 +2953,7 @@ function gearAction(s,p,a,rng) {
     if(!item)fail('Objeto no encontrado.');
     if(a.type==='equip'&&item.kind==='gear'){
       if(a.slot!==undefined&&slotKind(a.slot)!==item.slot)fail('Ese objeto no encaja en la ranura.');
+      if(!canWield(p,item))fail('Esa arma es de otra clase: solo '+classes[item.weaponClass].name+' puede usarla.');
       const key=equipTarget(p,item,a.slot);
       p.bag.splice(bagIndex,1);
       if(p.equipment[key])p.bag.push(p.equipment[key]);
@@ -2890,7 +2968,7 @@ function gearAction(s,p,a,rng) {
     }else if(a.type==='sell'){
       if(s.phase!=='shop')fail('Solo puedes vender en la tienda.');
       p.bag.splice(bagIndex,1);
-      const earned=Math.floor(item.price/2)+runesOf(item).reduce((sum,r)=>sum+Math.floor(r.price/2),0);
+      const earned=sellValue(item);
       p.gold+=earned;
       note(s,p.name+' vende '+item.name+' por '+earned+' tusi.');
     }else fail('Acción de inventario inválida.');
@@ -2899,6 +2977,7 @@ function gearAction(s,p,a,rng) {
 export function act(s,id,a,rng=Math.random) {
   const player=s.players.find(p=>p.id===id);
   if(!player)fail('Jugador desconocido.');
+  migrateState(s);
   const host=s.players[0].id===id;
   // En la sala, antes de empezar: cada jugador puede cambiar de clase y de maestrías.
   // (Las maestrías las pone el servidor desde la cuenta, nunca el propio cliente.)
@@ -3070,4 +3149,4 @@ export function act(s,id,a,rng=Math.random) {
 }
 
 /** Solo para los tests: mover unidades y empezar turnos a mano. */
-export const _test={move:(...a)=>move(...a),beginTurn:(...a)=>beginTurn(...a),summon:(...a)=>summon(...a)};
+export const _test={move:(...a)=>move(...a),beginTurn:(...a)=>beginTurn(...a),summon:(...a)=>summon(...a),drainMp:(...a)=>drainMp(...a)};

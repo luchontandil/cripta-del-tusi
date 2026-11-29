@@ -1,10 +1,10 @@
-import {distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
+import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=210';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=210';
-import {setupSfx} from './music.js?v=210';
-import {icon} from './icons.js?v=210';
-import {openMapEditor} from './mapeditor.js?v=210';
+  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=211';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=211';
+import {setupSfx} from './music.js?v=211';
+import {icon} from './icons.js?v=211';
+import {openMapEditor} from './mapeditor.js?v=211';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -155,7 +155,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=210').then(({createIso})=>{
+import('./isometric.js?v=211').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -673,7 +673,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=210',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=211',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1281,9 +1281,11 @@ function affixList(item,className='stat-list',grouped=false){
   }));
 }
 const itemSubtitle=item=>item.kind==='rune'?(item.gem?'Gema · calidad '+(item.quality+1)+' de '+gemQualities.length:'Gema'):
-  [item.grade>=2?item.base:slots[item.slot],item.rarity,'nivel '+(item.ilvl||1)].filter(Boolean).join(' · ');
+  [item.grade>=2?item.base:slots[item.slot],item.rarity,'nivel '+(item.ilvl||1),
+    item.weaponClass?'arma de '+(classes[item.weaponClass]?.name||item.weaponClass):null].filter(Boolean).join(' · ');
 /** Icono de un objeto: equipo por ranura; las gemas con su color y su calidad. */
-const itemIcon=item=>equipmentIcon(item?.kind==='rune'?(item.gem?'gem:'+item.gem+':'+item.quality:'rune'):item?.slot);
+// El equipo pasa también su nombre base (tipo + material, p. ej. «Yelmo de bronce») para un icono por tipo y material.
+const itemIcon=item=>item?.kind==='rune'?equipmentIcon(item.gem?'gem:'+item.gem+':'+item.quality:'rune'):equipmentIcon(item?.slot,item?.base);
 const rarityTone=item=>item?.kind==='rune'?'rune':'grade'+(item?.grade||0);
 function itemRow(item,title,actions=[]){
   const row=h('div','item');
@@ -1315,10 +1317,12 @@ function socketPips(item){
   box.title=total-runes?(total-runes)+(total-runes===1?' hueco libre para gema':' huecos libres para gemas'):'Huecos para gemas ocupados';
   return box;
 }
-function itemTip(item,anchor){
+/** Ficha de un objeto. `own`: es del jugador (mochila o equipo); en la tienda muestra su precio de venta. */
+function itemTip(item,anchor,own=false){
   const nodes=[tipHead(h('span','tip-item-art '+rarityTone(item),itemIcon(item)),item.name,
     itemSubtitle(item),null),affixList(item,'stat-list tip-stats')];
   nodes.push(...socketNodes(item,'Engastada: '));
+  if(own&&state?.phase==='shop')nodes.push(h('div','tip-sell',icon('gold'),'Se vende por ',h('b','price',String(sellValue(item))),' tusi'));
   showTip(nodes,anchor,'tip-item '+rarityTone(item));
 }
 function comparison(item,player){
@@ -1359,7 +1363,8 @@ function lootCard(item,player){
   if(item.kind==='rune')card.append(h('p','rune-help',icon('rune'),'Gema: se engasta en un hueco libre de cualquier pieza de equipo y suma su bonificación mientras la lleves. Cuanto mejor su calidad (de dañada a excelente), más da. Es permanente: una vez engastada no se puede quitar ni cambiar.'));
   if(item.kind==='gear')card.append(comparison(item,player));
   const take=actionButton('A la mochila','reward',{item:item.id});
-  if(item.kind==='gear'){
+  // Las armas de otra clase no se pueden equipar: van a la mochila para pasárselas a quien las use.
+  if(item.kind==='gear'&&canWield(player,item)){
     const equip=actionButton('Equipar ahora','reward',{item:item.id,equip:true});
     equip.className='primary';
     card.append(equip);
@@ -1376,8 +1381,9 @@ function draggable(tile,payload){
     drag={payload,x:event.clientX,y:event.clientY,id:event.pointerId,label:face.dataset.name||face.title,face};
   });
 }
-function dropZone(tile,accept,drop){
-  dropTargets.set(tile,{accept,drop});
+/** Zona donde soltar objetos. `hint(payload)`: texto opcional que se enseña junto a la mano al pasar por encima (p. ej. el precio de venta). */
+function dropZone(tile,accept,drop,hint=null){
+  dropTargets.set(tile,{accept,drop,hint});
   tile.dataset.drop='';
 }
 function inventoryTarget(event){
@@ -1412,6 +1418,13 @@ document.addEventListener('pointermove',event=>{
   dropTarget?.classList.remove('drop-target');
   dropTarget=next;
   dropTarget?.classList.add('drop-target');
+  // Etiqueta junto a la mano (p. ej. «Vender por 12 tusi» sobre la tienda).
+  const text=dropTarget&&dropTargets.get(dropTarget)?.hint?.(drag.payload);
+  if(text){
+    if(!drag.tag){drag.tag=h('span','drag-tag');modalHost().append(drag.tag);}
+    if(drag.tag.dataset.text!==text){drag.tag.dataset.text=text;drag.tag.replaceChildren(icon('gold'),text);}
+    drag.tag.style.left=event.clientX+'px';drag.tag.style.top=event.clientY+'px';
+  }else{drag.tag?.remove();drag.tag=null;}
 });
 function finishDrag(event){
   if(!drag||event.pointerId!==drag.id)return;
@@ -1420,7 +1433,7 @@ function finishDrag(event){
   drag=null;
   dropTarget?.classList.remove('drop-target');
   dropTarget=null;
-  active.ghost?.remove();
+  active.ghost?.remove();active.tag?.remove();
   el('inventory').classList.remove('dragging');document.body.classList.remove('dragging');
   for(const tile of document.querySelectorAll('.drop-valid'))tile.classList.remove('drop-valid');
   if(active.ghost)suppressInventoryClick=performance.now()+310;
@@ -1454,7 +1467,7 @@ function inventorySlot(item,label,actions=[],fallback=''){
   }
   face.dataset.name=item?.name||'';
   if(item){
-    const inspect=()=>{if(!tile.open&&!drag)itemTip(item,face.getBoundingClientRect());};
+    const inspect=()=>{if(!tile.open&&!drag)itemTip(item,face.getBoundingClientRect(),true);};
     face.addEventListener('pointerenter',inspect);
     face.addEventListener('pointerleave',hideUnit);
     face.addEventListener('focus',inspect);
@@ -1533,6 +1546,7 @@ function renderInventory(player){
   for(const [slot,label] of Object.entries(equipSlots)){
     const item=player.equipment[slot];
     const actions=item&&trading?[actionButton('Quitar','unequip',{slot})]:[];
+    // Lo equipado se vende arrastrándolo hasta la tienda (sin botón).
     const tile=inventorySlot(item,label,actions,slotKind(slot));
     tile.classList.add('doll-'+slot);
     flash(tile,gearFlash.get(slot),'just-equipped');
@@ -1550,13 +1564,13 @@ function renderInventory(player){
   for(const item of player.bag){
     const actions=[];
     if(trading){
-      if(item.kind==='gear')actions.push(actionButton('Equipar','equip',{item:item.id}));
+      if(item.kind==='gear'){if(canWield(player,item))actions.push(actionButton('Equipar','equip',{item:item.id}));}
       else for(const [slot,label] of Object.entries(equipSlots)){
         if(player.equipment[slot]&&runesOf(player.equipment[slot]).length<socketsOf(player.equipment[slot]))actions.push(actionButton('Engastar en '+label.toLowerCase()+' (permanente)','socket',{item:item.id,slot}));
       }
       if(shopping){
         const sell=actionButton('Vender · ','sell',{item:item.id});
-        sell.append(h('b','price',String(Math.floor(item.price/2)+runesOf(item).reduce((sum,r)=>sum+Math.floor(r.price/2),0))),' tusi');
+        sell.append(h('b','price',String(sellValue(item))),' tusi');
         actions.push(sell);
       }
       for(const other of others){
@@ -1627,7 +1641,9 @@ function giveTusi(player,others){
 /** Tienda: sala del mapa con el género del mercader, venta y "Listo". */
 function renderShop(box){
   const player=state.players.find(p=>p.id===session.id);
-  const cards=state.stock.map(item=>{
+  // La tienda es compartida, pero cada uno ve las armas como las de su clase (al comprarla se convierte así).
+  const cards=state.stock.map(listed=>{
+    const item=listed.slot==='weapon'?adoptWeapon(player,structuredClone(listed)):listed;
     const card=lootCard(item,player);
     card.querySelectorAll('button').forEach(b=>b.remove());
     const buy=actionButton('','buy',{item:item.id});
@@ -1653,13 +1669,15 @@ function renderShop(box){
     const chip=h('span','ready-chip'+(ready.includes(p.id)?' on':'')+(p.away?' away':''),unitArt(p),p.name,p.away?h('span','away-tag','sin conexión'):null);
     return chip;
   }));
-  const sellHint=h('div','shop-sell-hint',icon('gold'),'Arrastra aquí un objeto de tu mochila para venderlo');
-  dropZone(box,p=>p.from==='bag'&&state?.phase==='shop',p=>{
-    send({type:'sell',item:p.item});
-  });
+  const sellHint=h('div','shop-sell-hint',icon('gold'),'Arrastra aquí un objeto de tu mochila o de tu equipo para venderlo');
+  // Objeto de la mochila o del equipo que se arrastra hasta la tienda.
+  const heldItem=p=>p.from==='gear'?player.equipment[p.slot]:player.bag.find(item=>item.id===p.item);
+  dropZone(box,p=>(p.from==='bag'||p.from==='gear')&&state?.phase==='shop',p=>{
+    send(p.from==='gear'?{type:'sell',slot:p.slot}:{type:'sell',item:p.item});
+  },p=>{const item=heldItem(p);return item?'Vender por '+sellValue(item)+' tusi':null;});
   box.replaceChildren(
     h('div','journey-head',h('h3',null,icon('shop'),'Tienda del mercader'),
-      h('p',null,'Compra aquí; vende arrastrando objetos de tu mochila hasta la tienda (o con «Vender»). Podéis pasaros objetos y tusi.')),
+      h('p',null,'Compra aquí; vende arrastrando objetos de tu mochila o de tu equipo hasta la tienda (o con «Vender»). Podéis pasaros objetos y tusi.')),
     sellHint,
     h('div','shop-bar',h('div','shop-wallet',icon('gold'),h('b',null,String(player.gold)),' tusi disponibles'),reroll),
     cards.length?h('div','loot-cards shop-cards',...cards):h('p','event-text','El mercader no tiene nada más que vender.'),

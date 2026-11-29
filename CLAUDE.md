@@ -156,6 +156,20 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
   para lanzar efectos y mover unidades a mano; ralentizar `performance.now`/`requestAnimationFrame` para ver
   animaciones a cámara lenta.
 
+### Skills para el trabajo 3D
+- **threejs-skills**: antes de escribir o revisar código de three.js, carga el skill «threejs-skills» y lee solo el
+  SKILL.md que toque (geometría, materiales, luces, shaders, rendimiento…). Describen three.js **r186** y el juego
+  usa **r180** (incluido en el repo): si una API del skill no existe en r180, usa la de r180. Nada de React, WebGPU
+  ni TSL.
+- **img2threejs**: cuando el usuario pase una imagen de referencia de un personaje, enemigo u objeto para modelarlo,
+  carga el skill «img2threejs» y sigue su método: analiza la imagen (rasgos de identidad, materiales, lo que no se
+  ve), construye por pasadas y compara cada pasada con la referencia con capturas de frente, 3/4, lado y espalda.
+  El resultado respeta el canon (§5): low-poly PS1, piezas fusionadas con color de vértice (`lp`/`fuse` en
+  `models3d.js`) y caras de 16×16.
+- Si alguno no aparece en tu lista de skills, clona su repo en `~/ext` (fuera del proyecto) y sigue su SKILL.md:
+  https://github.com/cloudai-x/threejs-skills · https://github.com/img2threejs/img2threejs
+- Cambios visuales grandes: capturas antes de subir (§1).
+
 ## 8. Comentarios en el código
 
 Las funciones clave de engine.js, isometric.js y models3d.js tienen comentario (JSDoc corto en español). client.js

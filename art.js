@@ -566,23 +566,29 @@ function gemIcon(c,kind,quality){
  * material, que coincide con la rareza (madera/cuero/hueso → bronce/cobre → hierro/plata → acero/oro).
  * Cada icono lleva un halo del color de su rareza, que además tapa el borde claro del recorte.
  */
-const gearAtlas=new Image();gearAtlas.src='tiles/equipables.png?v=214';
+const gearAtlas=new Image();gearAtlas.src='tiles/equipables.png?v=215';
 const gearCol={'Cetro':0,'Báculo':0,'Arco':1,'Dagas':2,'Daga':2,'Maza':3,'Lanza':4,'Yelmo':5,'Coraza':6,'Guantes':7,'Cinturón':8,'Botas':9,'Anillo':10,'Amuleto':11};
 const gearSlotCol={weapon:4,helmet:5,armor:6,gloves:7,belt:8,boots:9,ring:10,amulet:11};
 const gearRow={madera:0,cuero:0,hueso:0,bronce:1,cobre:1,hierro:2,plata:2,acero:3,oro:3};
 const rarityGlow=['#e6e1d8','#6fa8ff','#ffe066','#ffa733'];   // los mismos que --rarity-* de style.css
 function drawGear(c,col,row,glow){
   const S=64;
+  // Las piezas del atlas dejan ~9 px de margen: se recortan 6 px por lado y se amplían para llenar el icono.
+  const M=6,src=[col*S+M,row*S+M,S-2*M,S-2*M],dst=[1,1,S-2,S-2];
+  // Las armas (columnas 0–4: báculo, arco, dagas, maza, lanza) se dibujan volteadas en horizontal para que miren al otro lado.
+  const flip=col<=4;
   const paint=()=>{
+    c.setTransform(1,0,0,1,0,0);
     c.clearRect(0,0,S,S);
+    if(flip)c.setTransform(-1,0,0,1,S,0);
     if(glow){
       // Halo: una pasada entera y otra a media opacidad (un poco menos que dos pasadas enteras).
       c.save();c.shadowColor=rarityGlow[row];c.shadowBlur=6;
-      c.drawImage(gearAtlas,col*S,row*S,S,S,0,0,S,S);
-      c.globalAlpha=.5;c.drawImage(gearAtlas,col*S,row*S,S,S,0,0,S,S);
+      c.drawImage(gearAtlas,...src,...dst);
+      c.globalAlpha=.5;c.drawImage(gearAtlas,...src,...dst);
       c.restore();
     }
-    c.drawImage(gearAtlas,col*S,row*S,S,S,0,0,S,S);
+    c.drawImage(gearAtlas,...src,...dst);
   };
   if(gearAtlas.complete&&gearAtlas.naturalWidth)paint();else gearAtlas.addEventListener('load',paint,{once:true});
 }

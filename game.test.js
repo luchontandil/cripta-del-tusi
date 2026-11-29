@@ -1965,7 +1965,10 @@ test('los nombres llevan el material de su rareza',()=>{
     const set=item.slot==='weapon'?'weapon':['ring','amulet'].includes(item.slot)?'jewel':'armor';
     assert.equal(item.material,materials[set][item.grade]);
     assert.ok(item.base.endsWith(' de '+item.material));
-    if(item.grade!==2)assert.ok(item.name.startsWith(item.base));
+    if(item.grade!==2){
+      const prefix=item.affixes.find(m=>m.type==='prefix');
+      assert.equal(item.name,item.base+(prefix?' '+prefix.label.toLowerCase():''));   // sin sufijo
+    }
   }
 });
 test('los objetos antiguos se convierten y el arma pasa a la clase de quien la lleva',()=>{
@@ -1976,8 +1979,8 @@ test('los objetos antiguos se convierten y el arma pasa a la clase de quien la l
   delete s.gearVersion;
   assert.throws(()=>act(s,'p0',{type:'unequip',slot:'helmet'},rng));   // cualquier acción dispara la conversión
   const spear=p.equipment.weapon,ring=p.bag.find(i=>i.id===901);
-  assert.equal(spear.weaponClass,'guardia');assert.equal(spear.base,'Lanza de madera');assert.equal(spear.name,'Lanza de madera afilado');
-  assert.equal(ring.base,'Anillo de cobre');assert.equal(ring.name,'Anillo de cobre del zorro');
+  assert.equal(spear.weaponClass,'guardia');assert.equal(spear.base,'Lanza de madera');assert.equal(spear.name,'Lanza de madera');
+  assert.equal(ring.base,'Anillo de cobre');assert.equal(ring.name,'Anillo de cobre');
 });
 
 test('en la tienda se puede vender una pieza equipada',()=>{

@@ -228,6 +228,14 @@ export function gearBase(slot,grade,weaponClass){
   const type=slot==='weapon'?classWeapons[weaponClass]:gearTypes[slot];
   return type+' de '+materials[materialSet(slot)][grade];
 }
+/**
+ * Nombre de un objeto normal, poco común o legendario: tipo + material + su primer prefijo
+ * («Arco de acero celestial»). Sin sufijo, para que no salga tan largo; los afijos se ven en la lista.
+ */
+export function gearName(base,affixes=[]){
+  const prefix=affixes.find(m=>m.type==='prefix')?.label;
+  return [base,prefix?.toLowerCase()].filter(Boolean).join(' ');
+}
 /** Clases presentes en la partida: solo caen armas de ellas (en solitario, solo la del jugador). */
 const partyClasses=s=>{
   const found=[...new Set((s.players||[]).map(p=>p.classId).filter(id=>Object.hasOwn(classWeapons,id)))];
@@ -260,21 +268,20 @@ function migrateGear(item){
   item.base=gearBase(item.slot,item.grade,item.weaponClass);
   item.material=materials[materialSet(item.slot)][item.grade];
   if(item.grade<2&&oldBase&&item.name?.startsWith(oldBase))item.name=item.base+item.name.slice(oldBase.length);
-  if(item.grade===3){   // legendarios: sin nombre propio
-    const prefix=item.affixes?.find(m=>m.type==='prefix')?.label,suffix=item.affixes?.find(m=>m.type==='suffix')?.label;
-    item.name=[item.base,prefix?.toLowerCase(),suffix].filter(Boolean).join(' ');
-  }
+  if(item.grade!==2)item.name=gearName(item.base,item.affixes);   // legendarios: sin nombre propio
   return item;
 }
 /** Pasa todo el equipo de una partida al sistema nuevo (una vez) y desequipa las armas de otra clase. */
 function migrateState(s){
-  if(s.gearVersion===3)return;
-  s.gearVersion=3;
+  if(s.gearVersion===4)return;
+  s.gearVersion=4;
   const all=[...(s.stock||[]),...Object.values(s.offers||{}).flat()];
   for(const p of s.players||[]){
     all.push(...(p.bag||[]),...Object.values(p.equipment||{}));
   }
   all.forEach(migrateGear);
+  // Nombres cortos (sin sufijo) para todo lo que no es raro.
+  for(const item of all)if(item?.kind==='gear'&&item.grade!==2&&item.base)item.name=gearName(item.base,item.affixes||[]);
   // El arma del Mago pasó de «Cetro» a «Báculo».
   for(const item of all)if(item?.slot==='weapon'&&item.base?.startsWith('Cetro de ')){
     const old=item.base;item.base='Báculo'+old.slice(5);
@@ -455,7 +462,7 @@ function refreshItem(item,rng,wasGrade=item.grade){
   const suffix=item.affixes.find(m=>m.type==='suffix')?.label;
   // Normales y poco comunes se llaman por sus afijos; raros y legendarios conservan su nombre (uno nuevo al subir de grado).
   // Por ahora los legendarios también se llaman por su tipo, material y afijos (sin nombre propio).
-  if(item.grade!==2)item.name=[item.base,prefix?.toLowerCase(),suffix].filter(Boolean).join(' ');
+  if(item.grade!==2)item.name=gearName(item.base,item.affixes);
   else if(item.grade!==wasGrade)item.name=pick(rareFirst,rng)+' '+pick(rareSecond,rng);
   item.price=5+item.grade*8+item.affixes.reduce((sum,m)=>sum+m.tier*2,0)+item.ilvl+socketsOf(item)*4;
   return item;
@@ -493,7 +500,7 @@ export function rollItem(s,rng,{bonus=0,gear=false,ilvl,minGrade=0}={}) {
   const prefix=mods.find(m=>m.type==='prefix')?.label;
   const suffix=mods.find(m=>m.type==='suffix')?.label;
   const name=grade===2?pick(rareFirst,rng)+' '+pick(rareSecond,rng):
-    [base,prefix?.toLowerCase(),suffix].filter(Boolean).join(' ');
+    gearName(base,mods);
   const price=5+grade*8+mods.reduce((sum,m)=>sum+m.tier*2,0)+level;
   const sockets=rollSockets(grade,rng);
   return {id:itemId,name,base,material:materials[materialSet(slot)][grade],...(weaponClass?{weaponClass}:{}),kind:'gear',slot,rarity:rarities[grade],grade,ilvl:level,affixes:mods,stats,price:price+sockets*4,sockets,runes:[]};

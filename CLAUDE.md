@@ -92,7 +92,8 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
   Tipos: arma de clase, Yelmo, Coraza, Guantes, Cinturón, Botas, Anillo, Amuleto. Material por rareza (N/PC/R/L):
   armas madera/bronce/hierro/acero, armaduras cuero/bronce/hierro/acero, joyas hueso/cobre/plata/oro → `item.base`
   («Yelmo de bronce») y `item.material`; al mejorar la rareza en la forja cambia el material. Los raros siguen con nombre propio;
-  los legendarios, **por ahora sin nombre propio** (tipo + material + afijos, como los normales). **Todas** las armas (y los amuletos) pueden traer +PA. Los objetos antiguos se convierten
+  los legendarios, **por ahora sin nombre propio**. Nombre de normales, poco comunes y legendarios: tipo + material +
+  primer prefijo, **sin sufijo** (`gearName`: «Arco de acero celestial»). **Todas** las armas (y los amuletos) pueden traer +PA. Los objetos antiguos se convierten
   solos (`migrateState`, al primer `act`) y cada arma pasa a la clase de quien la lleva. Iconos: `equipmentIcon(hueco,
   item.base)`; el arte por tipo y material lo pone otro agente.
 - Tusi: cada combate da al menos 25. Sin gemas como recompensa en los pisos 1–2.

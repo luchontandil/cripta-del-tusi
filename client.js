@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=214';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=214';
-import {setupSfx} from './music.js?v=214';
-import {icon} from './icons.js?v=214';
-import {openMapEditor} from './mapeditor.js?v=214';
+  lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=215';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=215';
+import {setupSfx} from './music.js?v=215';
+import {icon} from './icons.js?v=215';
+import {openMapEditor} from './mapeditor.js?v=215';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -155,7 +155,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=214').then(({createIso})=>{
+import('./isometric.js?v=215').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -673,7 +673,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=214',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=215',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1281,8 +1281,7 @@ function affixList(item,className='stat-list',grouped=false){
   }));
 }
 const itemSubtitle=item=>item.kind==='rune'?(item.gem?'Gema · calidad '+(item.quality+1)+' de '+gemQualities.length:'Gema'):
-  [item.grade>=2?item.base:slots[item.slot],item.rarity,'nivel '+(item.ilvl||1),
-    item.weaponClass?'arma de '+(classes[item.weaponClass]?.name||item.weaponClass):null].filter(Boolean).join(' · ');
+  [item.grade>=2?item.base:slots[item.slot],item.rarity,'nivel '+(item.ilvl||1)].filter(Boolean).join(' · ');
 /** Icono de un objeto: equipo por ranura; las gemas con su color y su calidad. */
 // El equipo pasa también su nombre base (tipo + material, p. ej. «Yelmo de bronce») para un icono por tipo y material.
 const itemIcon=item=>item?.kind==='rune'?equipmentIcon(item.gem?'gem:'+item.gem+':'+item.quality:'rune'):equipmentIcon(item?.slot,item?.base);

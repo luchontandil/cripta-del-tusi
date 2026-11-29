@@ -407,7 +407,7 @@ summary{cursor:var(--cursor-hot)}
 .inventory-slot[open]{z-index:16}
 .inventory-slot[open]>summary{background:#ffffff10}
 .inventory-slot>.item{position:absolute;z-index:15;top:calc(100% + 4px);right:0;width:min(230px,80vw);padding:10px;background:var(--bg-3);border:1px solid var(--line-gold);border-radius:8px;box-shadow:0 10px 26px #000c}
-.equipment-icon{width:32px;height:32px;display:block;image-rendering:pixelated;filter:drop-shadow(0 2px 2px #0009)}
+.equipment-icon{width:44px;height:44px;display:block;image-rendering:pixelated;filter:drop-shadow(0 2px 2px #0009)}
 .inventory-slot summary .socket-icon{position:absolute;bottom:3px;right:3px;width:14px;height:14px;background:var(--bg-0);border:1px solid var(--rarity-epic);border-radius:3px}
 .draggable-item{cursor:var(--cursor-hot);touch-action:none;user-select:none}
 .dragging,.dragging *{cursor:var(--cursor-grab)!important}
@@ -420,7 +420,7 @@ summary{cursor:var(--cursor-hot)}
 .item{padding:8px 0;border-bottom:1px solid #ffffff10;font-size:.8rem}
 .item:last-child{border-bottom:0}
 .item-heading{display:flex;align-items:center;gap:8px}
-.item-heading .equipment-icon{width:28px;height:28px;flex:none}
+.item-heading .equipment-icon{width:38px;height:38px;flex:none}
 .item-title{display:grid;min-width:0}
 .item-title b{font-size:.88rem;line-height:1.2}
 .item-title small{color:var(--muted);font-size:.7rem}
@@ -450,8 +450,8 @@ summary{cursor:var(--cursor-hot)}
 .loot-card::before{content:"";position:absolute;inset:0 0 auto;height:3px;border-radius:10px 10px 0 0;background:var(--rarity);box-shadow:0 0 12px var(--rarity)}
 .loot-card:hover{transform:translateY(-3px);box-shadow:0 0 0 1px var(--rarity),0 14px 30px #000a,0 0 24px color-mix(in srgb,var(--rarity) 30%,transparent)}
 .loot-card.rune{--rarity:#c890ff}.loot-card.grade1{--rarity:var(--rarity-uncommon)}.loot-card.grade2{--rarity:var(--rarity-rare)}.loot-card.grade3{--rarity:var(--rarity-epic)}
-.loot-icon{display:grid;place-items:center;align-self:center;width:58px;height:58px;border-radius:12px;border:1px solid var(--rarity);background:radial-gradient(circle,color-mix(in srgb,var(--rarity) 25%,#15111f),#0d0b14 75%);margin:4px 0}
-.loot-icon .equipment-icon{width:42px;height:42px}
+.loot-icon{display:grid;place-items:center;align-self:center;width:66px;height:66px;border-radius:12px;border:1px solid var(--rarity);background:radial-gradient(circle,color-mix(in srgb,var(--rarity) 25%,#15111f),#0d0b14 75%);margin:4px 0}
+.loot-icon .equipment-icon{width:56px;height:56px}
 .loot-card h4{font-size:1.05rem;line-height:1.15;text-align:center;color:#f7e7c5;overflow-wrap:anywhere}
 .loot-card>small{text-align:center;color:var(--rarity);font-size:.72rem;font-weight:700}
 .loot-card .stat-list{margin:4px 0;min-height:30px}
@@ -483,8 +483,8 @@ summary{cursor:var(--cursor-hot)}
 .tip-head{display:flex;align-items:center;gap:9px;margin-bottom:8px}
 .tip-head>canvas,.tip-head>.spell-icon,.tip-item-art{flex:none}
 .tip-head>canvas{width:30px;height:auto;image-rendering:pixelated;padding:3px;border-radius:8px;background:#0d0b14;border:1px solid var(--line);box-sizing:content-box}
-.tip-item-art{display:grid;place-items:center;width:38px;height:38px;border-radius:8px;border:1px solid var(--rarity,var(--line));background:#0d0b14}
-.tip-item-art .equipment-icon{width:30px;height:30px}
+.tip-item-art{display:grid;place-items:center;width:50px;height:50px;border-radius:8px;border:1px solid var(--rarity,var(--line));background:#0d0b14}
+.tip-item-art .equipment-icon{width:44px;height:44px}
 .tip-title{display:grid;min-width:0}
 .tip-title strong{font-size:.98rem;color:var(--gold);line-height:1.15}
 .tip-foe .tip-title strong{color:#ffb6a4}
@@ -1233,7 +1233,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .paper-doll>.doll-gloves{grid-area:gloves}.paper-doll>.doll-boots{grid-area:boots}
 .paper-doll>.doll-armor>summary,.paper-doll>.doll-armor>span{min-height:76px}
 .paper-doll>.doll-weapon>summary,.paper-doll>.doll-weapon>span{min-height:76px}
-.paper-doll>.doll-belt>summary,.paper-doll>.doll-belt>span{min-height:44px}
+.paper-doll>.doll-belt>summary,.paper-doll>.doll-belt>span{min-height:56px}
 .paper-doll>.doll-ring>summary,.paper-doll>.doll-ring>span,.paper-doll>.doll-ring2>summary,.paper-doll>.doll-ring2>span{min-height:44px}
 .doll-silhouette{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;z-index:0}
 .doll-silhouette svg{height:100%;max-height:100%;width:auto;fill:#3a2f47;opacity:.9;filter:drop-shadow(0 0 10px #000) drop-shadow(0 0 1px #6b5a80)}
@@ -1744,3 +1744,19 @@ button:disabled{cursor:var(--cursor)}
 /* Precio junto a la mano al arrastrar un objeto sobre la tienda. */
 .drag-tag{position:fixed;z-index:51;pointer-events:none;transform:translate(14px,24px);display:flex;align-items:center;gap:5px;
   background:#120e18ee;border:1px solid #f2cd8a;color:#f2cd8a;padding:4px 9px;border-radius:6px;font-size:.8rem;font-weight:700;white-space:nowrap;box-shadow:0 6px 14px #000b}
+/* Código de color de cada estadística en las fichas de objetos: icono, número y nombre con el color del icono. */
+.stat-line.stat-physical{--stat:var(--physical)}.stat-line.stat-magic{--stat:var(--magic)}.stat-line.stat-fire{--stat:var(--fire)}
+.stat-line.stat-ice{--stat:var(--ice)}.stat-line.stat-lightning{--stat:var(--lightning)}.stat-line.stat-chaos{--stat:var(--chaos)}
+.stat-line.stat-vitality{--stat:#ff8c9a}.stat-line.stat-ward{--stat:#b9c8dc}.stat-line.stat-damage{--stat:#ffb36b}
+.stat-line.stat-reach{--stat:#f3b5d0}.stat-line.stat-critical{--stat:#ffe35e}.stat-line.stat-leech{--stat:#ff5d73}
+.stat-line.stat-movement{--stat:var(--pm)}.stat-line.stat-action{--stat:var(--pa)}
+.stat-line[class*=stat-] .icon{color:var(--stat,currentColor)}
+.stat-line[class*=stat-] b{color:var(--stat,#fff)}
+.stat-line[class*=stat-] span:not(.icon):not(.tier){color:color-mix(in srgb,var(--stat,var(--muted)) 70%,var(--muted))}
+/* Ranura de equipo ocupada: el icono ya dice qué es, sin el rótulo de la ranura (las vacías lo conservan). */
+.equipment-grid .inventory-slot.filled>summary>small{display:none}
+/* Sin rótulo hay sitio: iconos más grandes en el equipo puesto (más aún en arma y peto, que son más altos). */
+.equipment-grid .inventory-slot.filled .equipment-icon{width:58px;height:58px}
+.paper-doll>.doll-weapon.filled .equipment-icon,.paper-doll>.doll-armor.filled .equipment-icon{width:68px;height:68px}
+.bag-grid .inventory-slot .equipment-icon{width:50px;height:50px}
+.stat-line b{white-space:nowrap}

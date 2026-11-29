@@ -159,8 +159,10 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 ### Skills para el trabajo 3D
 - **threejs-skills**: antes de escribir o revisar código de three.js, carga el skill «threejs-skills» y lee solo el
   SKILL.md que toque (geometría, materiales, luces, shaders, rendimiento…). Describen three.js **r186** y el juego
-  usa **r180** (incluido en el repo): si una API del skill no existe en r180, usa la de r180. Nada de React, WebGPU
-  ni TSL.
+  usa **r180** (incluido en el repo): si una API del skill no existe en r180, usa la de r180. Hoy el juego va con
+  `WebGLRenderer`: no migres por tu cuenta a WebGPU/TSL ni a React. Si el usuario decide actualizar three.js o pasar
+  a WebGPU, hazlo como tarea propia (subir `three.module.js`/`three.core.js`, revisar shaders y `onBeforeCompile`)
+  y entonces sigue las secciones WebGPU/TSL de los skills.
 - **img2threejs**: cuando el usuario pase una imagen de referencia de un personaje, enemigo u objeto para modelarlo,
   carga el skill «img2threejs» y sigue su método: analiza la imagen (rasgos de identidad, materiales, lo que no se
   ve), construye por pasadas y compara cada pasada con la referencia con capturas de frente, 3/4, lado y espalda.

@@ -561,9 +561,35 @@ function gemIcon(c,kind,quality){
   }
 }
 /**
+ * Iconos de equipables: atlas tiles/equipables.png (generado a partir de la hoja del usuario), 12 columnas de 64×64
+ * (báculo, arco, dagas, maza, lanza, yelmo, coraza, guantes, cinturón, botas, anillo, amuleto) y 4 filas, una por
+ * material, que coincide con la rareza (madera/cuero/hueso → bronce/cobre → hierro/plata → acero/oro).
+ * Cada icono lleva un halo del color de su rareza, que además tapa el borde claro del recorte.
+ */
+const gearAtlas=new Image();gearAtlas.src='tiles/equipables.png?v=213';
+const gearCol={'Cetro':0,'Báculo':0,'Arco':1,'Dagas':2,'Daga':2,'Maza':3,'Lanza':4,'Yelmo':5,'Coraza':6,'Guantes':7,'Cinturón':8,'Botas':9,'Anillo':10,'Amuleto':11};
+const gearSlotCol={weapon:4,helmet:5,armor:6,gloves:7,belt:8,boots:9,ring:10,amulet:11};
+const gearRow={madera:0,cuero:0,hueso:0,bronce:1,cobre:1,hierro:2,plata:2,acero:3,oro:3};
+const rarityGlow=['#e6e1d8','#6fa8ff','#ffe066','#ffa733'];   // los mismos que --rarity-* de style.css
+function drawGear(c,col,row,glow){
+  const S=64;
+  const paint=()=>{
+    c.clearRect(0,0,S,S);
+    if(glow){
+      // Halo: una pasada entera y otra a media opacidad (un poco menos que dos pasadas enteras).
+      c.save();c.shadowColor=rarityGlow[row];c.shadowBlur=6;
+      c.drawImage(gearAtlas,col*S,row*S,S,S,0,0,S,S);
+      c.globalAlpha=.5;c.drawImage(gearAtlas,col*S,row*S,S,S,0,0,S,S);
+      c.restore();
+    }
+    c.drawImage(gearAtlas,col*S,row*S,S,S,0,0,S,S);
+  };
+  if(gearAtlas.complete&&gearAtlas.naturalWidth)paint();else gearAtlas.addEventListener('load',paint,{once:true});
+}
+/**
  * Icono de equipo. `type` es el hueco (o «gem:…»); `baseName` es el nombre base del objeto
  * (tipo + material, p. ej. «Lanza de bronce», «Anillo de plata») para poner un icono por tipo y material.
- * Hoy se dibuja solo por hueco; `baseName` queda disponible para el arte nuevo.
+ * Los equipables salen del atlas por tipo y material; las runas y amuletos sueltos se dibujan aquí.
  */
 export function equipmentIcon(type,baseName){
   const art=document.createElement('canvas');
@@ -572,6 +598,14 @@ export function equipmentIcon(type,baseName){
   art.setAttribute('aria-hidden','true');
   const c=art.getContext('2d');
   if(String(type).startsWith('gem:')){const [,kind,quality]=String(type).split(':');gemIcon(c,kind,Number(quality));return art;}
+  if(Object.hasOwn(gearSlotCol,type)){
+    // Equipable: columna por tipo y fila por material («Yelmo de bronce»); sin nombre base (hueco vacío), sin halo.
+    const [kind,material]=String(baseName||'').split(' de ');
+    const col=gearCol[kind]??gearSlotCol[type],row=gearRow[material]??0;
+    art.width=art.height=64;
+    drawGear(c,col,row,!!baseName);
+    return art;
+  }
   const [base,light,shade]=gearColors[type]||gearColors.charm;
   const outline='#201923';
   const poly=(paint,points,stroke=outline)=>{

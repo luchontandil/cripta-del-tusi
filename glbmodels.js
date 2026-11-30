@@ -200,7 +200,7 @@ function meshyArcher(data,{bowGear,tint}={}){
 
 /** Valkyria de Meshy: lanza del procedural (spearGear) en la mano derecha, capa por código (valkyrieCape, con el color
  *  del jugador) en la espalda, y un tramo de clip por pose de lanza de isometric.js (spearPose). `at` coincide con el
- *  momento del golpe de cada pose en skillFx (THRUST, THROW, SLAM, SWEEP, RAISE, LEAP). Estocada, lanzamiento y guardia
+ *  momento del golpe de cada pose en skillFx (THRUST, THROW, SLAM, SWEEP, RAISE, LEAP = despegue + vuelo). Estocada, lanzamiento y guardia
  *  son movimientos generados con texto en Meshy; el resto, del catálogo. */
 function meshyValkyrie(data,{spearGear,valkyrieCape,tint}={}){
   // La lanza no va pegada al hueso: los clips no saben que lleva una y la girarían a ciegas. Sigue la posición de la mano
@@ -217,7 +217,7 @@ function meshyValkyrie(data,{spearGear,valkyrieCape,tint}={}){
       sweep:{clip:'sweep',from:.15,release:1.1,to:1.9,at:260,aim:[[.15,1],[1.1,1.57],[1.7,1.5],[1.9,.4]]},
       raise:{clip:'raise',from:.1,release:.56,to:1.2,at:290,aim:[[.1,.25],[.56,0],[1,0],[1.2,.25]]},
       guard:{clip:'guard',from:0,release:.55,to:1.9,at:300,w:.88,aim:[[0,.6],[.55,1.15],[1.7,1.15],[1.9,.4]]},
-      leap:{clip:'leap',from:1.3,release:2.67,to:3.3,at:420,aim:[[1.3,.3],[2.1,-.2],[2.6,2.6],[3.1,2.4],[3.3,.4]]},
+      leap:{clip:'leap',from:1.3,release:2.67,to:3.3,at:620,aim:[[1.3,.3],[2.1,-.2],[2.6,2.6],[3.1,2.4],[3.3,.4]]},
       charge:{clip:'charge',from:0,release:.53,to:.53,at:330,aim:[[0,1.5],[.53,1.5]]}}});
   if(cape){
     // La capa no va pegada al hueso Spine (viene girado y la animación de reposo lo inclina hacia atrás: la capa salía

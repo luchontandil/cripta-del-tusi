@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=241';
-import {teamTint} from './engine.js?v=241';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=242';
+import {teamTint} from './engine.js?v=242';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1311,11 +1311,11 @@ export function createIso(mount,onCell){
       return new Promise(resolve=>setTimeout(()=>{model.root.position.copy(end);model.root.visible=true;model.hurt=null;resolve();},170));
     }
     if(event.style==='leap'){
-      // Salto valiente: vuela en parábola dejando un reguero de ascuas.
-      const a=points[0],b=points.at(-1),start=performance.now(),dur=reduced?260:460;
+      // Salto valiente: vuela en parábola dejando un reguero de ascuas (baja: la animación del modelo ya salta).
+      const a=points[0],b=points.at(-1),start=performance.now(),dur=reduced?260:LEAP_AIR;
       model.root.position.copy(a);
       model.root.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);
-      return new Promise(resolve=>steps.set(event.unit,{points:[a,b],elapsed:0,first:true,resolve,speed:dur,arc:1.6,trail:['#ff7a2e','#ffd36b']}));
+      return new Promise(resolve=>steps.set(event.unit,{points:[a,b],elapsed:0,first:true,resolve,speed:dur,arc:.9,trail:['#ff7a2e','#ffd36b']}));
     }
     model.root.position.copy(points[0]);
     // Empujones y cargas: deslizamiento rápido (sin pasos) con estela de polvo o de energía.
@@ -2055,7 +2055,11 @@ void main(){
   }
   /** Coreografías de cada habilidad: ctx = {from, target, area (vectores), time, travel}. */
   // Momento (ms) en que la lanza golpea en cada pose de la Valkyria (ver spearPose y poseLength).
-  const THRUST=200,SLAM=320,SWEEP=260,THROW=250,RAISE=290,LEAP=420;
+  const THRUST=200,SLAM=320,SWEEP=260,THROW=250,RAISE=290;
+  // Salto valiente: se agacha (LEAP_TAKEOFF), vuela en parábola (LEAP_AIR, el mismo tiempo que su `move` con style
+  // 'leap') y clava la lanza al aterrizar (LEAP). El efecto solo hace esperar hasta el despegue, para que la cola mueva
+  // a la Valkyria mientras dura el salto; el daño (que va detrás del movimiento) aparece al caer.
+  const LEAP_TAKEOFF=160,LEAP_AIR=460,LEAP=LEAP_TAKEOFF+LEAP_AIR;
   const skillFx={
     // ── Ninja ── (sangre carmesí, hojas verdes, humo gris y rayo amarillo; nada reutilizado del Mago)
     'Viscerar':({from,target,time})=>{
@@ -2234,10 +2238,10 @@ void main(){
     },
     'Salto valiente':({from,target,area,time})=>{
       // Se impulsa (polvo y brasas) y cae clavando la lanza: estallido de fuego en todo el círculo.
-      dustCloud(from,{start:time+90,n:6,size:.8});embers(from,{start:time+90,n:10,spread:.5,high:.6});
+      dustCloud(from,{start:time+LEAP_TAKEOFF,n:6,size:.8});embers(from,{start:time+LEAP_TAKEOFF,n:10,spread:.5,high:.6});
       const land=time+LEAP;
       later(land,()=>{const light=takeFxLight('#ff8a3a',6);fireImpact(target,area,{light});dustCloud(target,{n:9,size:1.4});});
-      return hold(time,land);
+      return LEAP_TAKEOFF;
     },
     'Carga heroica':({from,target,time,travel})=>{
       // Carga electrificada: el suelo chisporrotea a su paso y el choque suelta un rayo del cielo.
@@ -2569,7 +2573,7 @@ void main(){
       model.strike=time;
       const pose=model.unit.classId==='guardia'&&spearPoses[event.name]||model.unit.classId==='tirador'&&bowPoses[event.name];
       model.action={type:pose||actionFor(model.unit,event.effect),start:time,
-        dur:pose==='charge'?260+travel*80:pose==='leap'?620:pose?poseLength[pose]:null};
+        dur:pose==='charge'?260+travel*80:pose==='leap'?LEAP+200:pose?poseLength[pose]:null};
       if(travel>.01)model.root.rotation.y=Math.atan2(target.x-from.x,target.z-from.z);
     }
     bowRelease=model?.release?{...baseRelease,...model.release}:baseRelease;

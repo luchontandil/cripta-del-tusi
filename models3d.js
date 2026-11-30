@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {glbCreature} from './glbmodels.js?v=234';
+import {glbCreature} from './glbmodels.js?v=235';
 
 const shapes={
   cube:new T.BoxGeometry(1,1,1),
@@ -701,7 +701,7 @@ function plant(kind){
   return {root,figure,legs:[],arms:[],head:(mother?1.15:1.05)*size,animate};
 }
 export function miniature(kind,tint=null) {
-  const glb=glbCreature(kind);if(glb)return glb;          // modelo de Meshy si ya cargó (glbmodels.js)
+  const glb=glbCreature(kind,{skeletonGear});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
   if(creatures[kind])return creatures[kind](kind);
   if(ps1Kits[kind])return ps1Hero(kind,tint);
   let [body,accent,dark,skin]=looks[kind]||looks.enemy;
@@ -1432,6 +1432,18 @@ P.ico=new T.IcosahedronGeometry(.5,1);
 P.ico0=new T.IcosahedronGeometry(.5,0);
 const BONE='#d8cfb4',BONE_DARK='#9a9078';
 /** Esqueleto: huesos finos, costillar abierto, cráneo con cuencas y espada oxidada. */
+/** Espada oxidada (empuñadura en el origen, hoja hacia +Y) y escudo redondo rajado del esqueleto. Los usan el
+ *  esqueleto procedural y el de Meshy (glbmodels.js, pegados a los huesos de las manos). */
+function skeletonGear(){
+  const w=[];
+  lp(w,P.box,'#8a6a4a',[0,.26,0],[0,0,.04],[.055,.42,.016]);                        // hoja oxidada
+  lp(w,P.box,'#6a4a32',[.01,.4,0],[0,0,.3],[.03,.08,.018]);                         // mella
+  lp(w,P.box,'#4a3a2a',[0,.04,0],[0,0,0],[.16,.03,.04]);lp(w,P.prism6,'#3a2a1a',[0,-.03,0],[0,0,0],[.03,.09,.03]);
+  const sh=[];
+  lp(sh,P.prism6,'#5a4632',[0,0,0],[Math.PI/2,0,0],[.3,.04,.3]);lp(sh,P.prism6,'#7a6a5a',[0,0,.025],[Math.PI/2,0,0],[.09,.02,.09]);
+  lp(sh,P.box,'#3a2a1a',[.05,.06,.03],[0,0,.6],[.02,.14,.01]);                       // grieta
+  return {sword:fuse(w,'sword'),shield:fuse(sh,'shield')};
+}
 function ps1Skeleton(){
   const root=new T.Group(),figure=new T.Group();root.add(figure);
   const b=[];
@@ -1454,15 +1466,9 @@ function ps1Skeleton(){
     lp(p,P.oct,BONE_DARK,[0,0,0],[0,0,0],[.07,.07,.07]);lp(p,P.prism6,BONE,[0,-.14,0],[0,0,0],[.035,.26,.035]);
     lp(p,P.prism6,BONE,[0,-.36,0],[0,0,0],[.03,.22,.03]);lp(p,P.box,BONE,[0,-.48,.01],[0,0,0],[.06,.05,.06]);
     arm.add(fuse(p,'arm'));const held=new T.Group();held.name='held';held.position.set(0,-.48,.03);arm.add(held);return arm;});
-  const w=[];
-  lp(w,P.box,'#8a6a4a',[0,.26,0],[0,0,.04],[.055,.42,.016]);                        // hoja oxidada
-  lp(w,P.box,'#6a4a32',[.01,.4,0],[0,0,.3],[.03,.08,.018]);                         // mella
-  lp(w,P.box,'#4a3a2a',[0,.04,0],[0,0,0],[.16,.03,.04]);lp(w,P.prism6,'#3a2a1a',[0,-.03,0],[0,0,0],[.03,.09,.03]);
-  const sword=arms[1].getObjectByName('held');sword.add(fuse(w,'sword'));sword.rotation.x=1.1;
-  const sh=[];
-  lp(sh,P.prism6,'#5a4632',[0,0,0],[Math.PI/2,0,0],[.3,.04,.3]);lp(sh,P.prism6,'#7a6a5a',[0,0,.025],[Math.PI/2,0,0],[.09,.02,.09]);
-  lp(sh,P.box,'#3a2a1a',[.05,.06,.03],[0,0,.6],[.02,.14,.01]);                       // grieta
-  const shield=fuse(sh,'shield');shield.position.set(-.04,.02,.08);shield.rotation.y=-.3;arms[0].getObjectByName('held').add(shield);
+  const gear=skeletonGear();
+  const sword=arms[1].getObjectByName('held');sword.add(gear.sword);sword.rotation.x=1.1;
+  const shield=gear.shield;shield.position.set(-.04,.02,.08);shield.rotation.y=-.3;arms[0].getObjectByName('held').add(shield);
   figure.scale.setScalar(.95);
   const animate=(t,{gait,swing,walking,phase})=>{
     const rattle=Math.sin(t*9+phase)*.02;

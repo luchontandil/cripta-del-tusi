@@ -3,6 +3,7 @@
 import * as T from './three.module.js';
 import {GLTFLoader} from './vendor/three/GLTFLoader.js';
 import {MeshoptDecoder} from './vendor/three/meshopt_decoder.module.js';
+import {clone as cloneSkinned} from './vendor/three/SkeletonUtils.js';
 
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 /** Mallas ya cargadas, por tipo de criatura. */
@@ -15,7 +16,7 @@ function preload(kind,file){
     gltf.scene.traverse(o=>{if(o.isMesh&&!mesh)mesh=o;});
     if(!mesh)return;
     const m=mesh.material;m.metalness=0;m.roughness=.85;      // sin brillo metálico: encaja con la luz de la cripta
-    loaded.set(kind,{mesh,parts:batParts(mesh)});
+    loaded.set(kind,kind==='bat'?{mesh,parts:batParts(mesh)}:{scene:gltf.scene,clips:gltf.animations,height:new T.Box3().setFromObject(gltf.scene).getSize(new T.Vector3()).y});
   }).catch(err=>console.warn('No se pudo cargar',file,err));
 }
 
@@ -60,11 +61,61 @@ function meshyBat({mesh,parts}){
   return {root,figure,legs:[],arms:[],head:.92*1.5,animate};
 }
 
-const builders={bat:meshyBat};
-preload('bat','./models/murcielago5/murcielago5.glb');
+/** Personaje riggeado de Meshy con clips idle/walk/attack/hit/death. Un AnimationMixer elige el clip según el estado
+ *  que manda isometric.js ({walking, swing, hurt, dying}); las acciones de una vez vuelven solas al bucle al acabar.
+ *  `gear` pega objetos a huesos: {hueso:[objeto, posición, rotación]} en el espacio del modelo (metros). */
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={}}={}){
+  const root=new T.Group(),figure=new T.Group();root.add(figure);
+  const model=cloneSkinned(scene);figure.add(model);
+  figure.scale.setScalar(size/height);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+  figure.updateMatrixWorld(true);
+  for(const [bone,[obj,pos=[0,0,0],rot=[0,0,0]]] of Object.entries(gear)){
+    const b=model.getObjectByName(bone);if(!b)continue;
+    const s=b.getWorldScale(new T.Vector3()).x;                 // los huesos traen su propia escala: compénsala
+    const holder=new T.Group();holder.scale.setScalar(1/s);holder.add(obj);b.add(holder);
+    obj.position.set(...pos);obj.rotation.set(...rot);obj.castShadow=true;
+  }
+  const mixer=new T.AnimationMixer(model),acts={};
+  for(const c of clips){
+    const a=mixer.clipAction(c);a.timeScale=speeds[c.name]??1;
+    if(c.name!=='idle'&&c.name!=='walk'){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true;}
+    acts[c.name]=a;
+  }
+  let cur=null,busy=null,last=null,hitSeen=false,dead=false;
+  const play=(name,fade=.15)=>{
+    const a=acts[name];if(!a||a===cur)return;
+    a.reset().play();if(cur)a.crossFadeFrom(cur,fade,false);cur=a;
+  };
+  mixer.addEventListener('finished',e=>{if(e.action===busy&&!dead)busy=null;});
+  play('idle',0);
+  const animate=(t,{swing=0,walking=false,hurt=false,dying=false,phase=0})=>{
+    if(last===null&&acts.idle)acts.idle.time=(phase*.37)%acts.idle.getClip().duration;
+    const dt=last===null?0:Math.min(.1,Math.max(0,t-last));last=t;
+    if(dying){if(!dead){dead=true;busy=acts.death;play('death',.1);}}
+    else if(!busy&&!walking&&Math.abs(swing)>.05){busy=acts.attack;play('attack',.08);}
+    else if(hurt&&!hitSeen&&busy!==acts.attack){hitSeen=true;busy=acts.hit;play('hit',.06);}
+    if(!hurt)hitSeen=false;
+    if(!busy)play(walking?'walk':'idle');
+    mixer.update(dt);
+  };
+  return {root,figure,legs:[],arms:[],head,animate,ownDeath:true};
+}
 
-/** Modelo GLB para ese tipo, o null si no hay (o aún no ha cargado). */
-export function glbCreature(kind){
+/** Esqueleto de Meshy con la espada y el escudo del procedural (skeletonGear de models3d.js) en las manos. */
+function meshySkeleton(data,{skeletonGear}={}){
+  const gear=skeletonGear?.();
+  return riggedCharacter(data,{size:1.2,head:1.3,
+    gear:gear?{RightHand:[gear.sword,[0,.07,.02],[Math.PI/2,0,.45]],LeftHand:[gear.shield,[.04,.06,0],[0,0,Math.PI/2]]}:{},
+    speeds:{walk:1.5,attack:2,hit:1.6,death:2.3}});
+}
+
+const builders={bat:meshyBat,skeleton:meshySkeleton};
+preload('bat','./models/murcielago5/murcielago5.glb');
+preload('skeleton','./models/esqueleto/esqueleto.glb');
+
+/** Modelo GLB para ese tipo, o null si no hay (o aún no ha cargado). `helpers` trae piezas de models3d.js. */
+export function glbCreature(kind,helpers){
   const data=loaded.get(kind);
-  return data&&builders[kind]?builders[kind](data):null;
+  return data&&builders[kind]?builders[kind](data,helpers):null;
 }

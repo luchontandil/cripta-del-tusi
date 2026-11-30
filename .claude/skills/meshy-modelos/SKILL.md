@@ -10,14 +10,10 @@ Todo en español, como el resto del proyecto. Este skill se apoya en el skill gl
 
 ## 0. Antes de nada: cuadra con el canon
 
-El juego **no carga GLB todavía**: los personajes salen de código en `models3d.js` (low-poly PS1, 4–5 cabezas,
-color de vértice, caras de 16×16; ver `CLAUDE.md` §5). Un modelo de Meshy es otra estética y otro pipeline.
-Pregunta una vez, si no está claro, para qué es:
-
-- **Referencia o prototipo** (ver la idea, sacar capturas, inspirar un modelo procedural con el skill img2threejs):
-  solo se genera y se guarda; no se toca el código.
-- **Asset del juego** (sustituir o añadir una miniatura): además hay que integrarlo (§5), y eso es un cambio de
-  arquitectura que el usuario tiene que aprobar aparte.
+El juego **ya carga GLB de Meshy** (aprobado por el usuario el 30/11/2026): murciélago y esqueleto salen de
+`models/` vía `glbmodels.js`; el resto sigue siendo procedural en `models3d.js` (ver `CLAUDE.md` §5).
+Lo que pide el usuario es la ruta del tutorial de Meshy: **imagen de referencia generada con Meshy desde texto**
+(nunca una captura de un modelo del juego) → su visto bueno → 3D → rig/animaciones si es humanoide → al juego (§5).
 
 ## 1. Preparar Meshy (una vez por máquina)
 
@@ -120,21 +116,22 @@ También sirve una ilustración suya de `tiles/card_<clase>.jpg` o de `docs/prod
 - `_work/` (copias intermedias) no se sube: bórrala al acabar.
 - Antes de subir, mira el peso (`ls -la`). Más de ~10 MB por archivo: avisa y propón textura 2K o remesh.
 
-## 5. Meterlo en el juego (solo si el usuario lo aprueba)
+## 5. Meterlo en el juego
 
-Hoy falta todo esto; hazlo como un cambio propio, siguiendo `docs/production/THREEJS_BROWSER.md`:
+Ya montado: `vendor/three/` (GLTFLoader, SkeletonUtils, decodificador meshopt de r187), `server.js` sirve
+`models/<nombre>/<archivo>.glb` y `vendor/three/*.js`, y `glbmodels.js` precarga cada GLB al importarse;
+`miniature()` usa `glbCreature(kind)` si ya cargó y si no, el procedural.
 
-1. **Loader**: el repo trae three.js r187 sin addons. Copia `examples/jsm/loaders/GLTFLoader.js` y
-   `examples/jsm/utils/BufferGeometryUtils.js` de **la misma versión r187** (p. ej. a `vendor/three/`) y cambia su
-   `import ... from 'three'` por la ruta relativa a `three.module.js`. Nada de CDN ni de otra copia de three.
-2. **Servidor**: `server.js` no conoce `.glb`; añade `glb:'model/gltf-binary'` al objeto `mime`.
-3. **Adaptador** en `models3d.js`: carga cada GLB una vez (caché), clona con `SkeletonUtils.clone` si hay varias
-   instancias, y devuelve la misma forma que usan los consumidores de `miniature()` (`{root, figure, legs, arms, head, animate}`),
-   con un `AnimationMixer` que cambia de clip según el estado. `miniature()` es síncrona: precarga los GLB antes del
-   combate en vez de volverla async.
-4. **Escala y orientación**: mide la caja del modelo y ajústalo a la altura de las miniaturas actuales; comprueba en
-   vista isométrica y cenital.
-5. Carga `threejs-skills` antes de escribir el código (CLAUDE.md §7).
+1. **Optimizar** con gltf-transform (Node, fuera del repo): textura a 512 px webp, `resample`, `meshopt`; colores que
+   brillen (ojos, runas) como `emissiveTexture` con máscara. Humanoide: junta en un GLB la malla del `animate` con
+   todos sus clips + el `walking_armature` del rig, con nombres `idle/walk/attack/hit/death`.
+2. **Registrar** en `glbmodels.js`: `preload('<kind>', './models/<carpeta>/<archivo>.glb')` y un constructor en
+   `builders`. Humanoides: `riggedCharacter(data,{size,head,gear,speeds})` (mixer por estado; `gear` pega objetos a
+   huesos como `RightHand`). No humanoides: partir la malla y animar por código (ver `meshyBat`).
+3. **Estados**: isometric.js pasa `{walking, swing, hurt, dying}` a `animate`; con `ownDeath:true` el juego no aplica
+   su caída genérica, solo el desvanecido.
+4. Comprueba en un visor y en el Laboratorio (reinicia el servidor: cachea estáticos). Carga `threejs-skills` antes
+   de tocar código (CLAUDE.md §7).
 
 ## 6. Cierre
 

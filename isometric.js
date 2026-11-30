@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=234';
-import {teamTint} from './engine.js?v=234';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=235';
+import {teamTint} from './engine.js?v=235';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -584,7 +584,8 @@ export function createIso(mount,onCell){
       const dt=(now-model.dying)/950;
       if(dt>=1){removeModel(model.unit.id);return;}
       const fall=ease(dt/.55);
-      if(left){L.rotation.x=-Math.PI/2*fall*.95;L.position.y=.1*fall-.25*ease((dt-.6)/.4);}
+      if(model.ownDeath){}                       // modelos con animación de muerte propia (GLB): solo se desvanecen
+      else if(left){L.rotation.x=-Math.PI/2*fall*.95;L.position.y=.1*fall-.25*ease((dt-.6)/.4);}
       else{L.scale.y=Math.max(.15,1-.85*fall);L.position.y-=.2*ease((dt-.5)/.5);}
       fade=1-ease((dt-.45)/.55);
       flash=Math.max(flash,(1-dt)*.25);
@@ -2496,7 +2497,7 @@ void main(){
       // Las animaciones de reposo se mantienen siempre (son suaves), incluso con movimiento reducido.
       const breath=Math.sin(now*.0028+model.phase);
       if(model.animate){
-        model.animate(now/1000,{gait,swing,walking:!!walk,reduced:false,phase:model.phase});
+        model.animate(now/1000,{gait,swing,walking:!!walk,reduced:false,phase:model.phase,hurt:!!model.hurt,dying:!!model.dying});
       }else{
         const t=now/1000+model.phase;
         const idle=walk?0:1;

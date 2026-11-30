@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=224';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=224';
-import {setupSfx} from './music.js?v=224';
-import {icon} from './icons.js?v=224';
-import {openMapEditor} from './mapeditor.js?v=224';
+  skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=225';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=225';
+import {setupSfx} from './music.js?v=225';
+import {icon} from './icons.js?v=225';
+import {openMapEditor} from './mapeditor.js?v=225';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,13 +157,14 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=224').then(({createIso})=>{
+import('./isometric.js?v=225').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
     else cell?.dispatchEvent(new PointerEvent('pointer'+event));
   });
   iso?.setStatusRenderer?.(statusBadge);
+  iso?.setHpOffset?.(unshownHp);
   renderPlates();
   // Fuera del combate, el 3D prepara sus shaders en segundo plano para que el primer mapa entre al momento.
   // Sin precarga de shaders en la portada (en Firefox congelaba la selección): se preparan al entrar al primer
@@ -681,7 +682,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=224',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=225',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -2267,6 +2268,19 @@ function impact(event){
   if(damage)lastDamageUntil=performance.now()+hitDuration;
   setTimeout(()=>tag.remove(),damage?hitDuration:850);
 }
+/**
+ * Vida de una unidad que aún no se ha mostrado: golpes (+) y curas (−) que esperan en la cola de animación.
+ * La barra de vida la suma para no adelantarse al impacto del hechizo.
+ */
+function unshownHp(id){
+  let d=0;
+  for(const e of pending){
+    if(e.unit!==id||!e.amount||e.floor!==state?.floor)continue;
+    if(e.kind==='heal')d-=e.amount;
+    else if(!['block','mp','buff','move','spell'].includes(e.kind))d+=e.amount;
+  }
+  return d;
+}
 async function animate(){
   if(playing||!pending.length||!state)return;
   const epoch=animationEpoch;
@@ -2277,6 +2291,7 @@ async function animate(){
     if(event.kind!=='move'){
       // Algunas habilidades piden esperar a que llegue la flecha antes de mostrar el daño.
       const wait=impact(event);
+      iso?.refreshHp?.();
       if(wait>0)await new Promise(r=>setTimeout(r,Math.min(1500,wait)));
       continue;
     }

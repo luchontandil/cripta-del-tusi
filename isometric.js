@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=224';
-import {teamTint} from './engine.js?v=224';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=225';
+import {teamTint} from './engine.js?v=225';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -193,6 +193,21 @@ export function createIso(mount,onCell){
   renderer.shadowMap.type=T.PCFShadowMap;
   renderer.domElement.setAttribute('aria-hidden','true');
   let statusRenderer=null;
+  let hpOffset=null;
+  /**
+   * Pinta la barra de vida de una unidad. Suma la vida que el cliente aún no ha mostrado (golpes cuya animación no
+   * ha llegado), así la barra baja cuando el golpe impacta y no en cuanto llega el estado del servidor.
+   * Si vida + escudo superan el máximo, la barra se reparte entre ambos.
+   */
+  function paintHp(model,u){
+    const hp=Math.max(0,Math.min(u.max,u.hp+(hpOffset?.(u.id)||0)));
+    const guard=(u.effects?.shield?.value||0)+(u.effects?.barrier?.value||0);
+    const total=Math.max(u.max,hp+guard);
+    const ratio=Math.min(1,hp/u.max);
+    model.hp.style.setProperty('--hp',(hp/total*100)+'%');
+    model.hp.style.setProperty('--sh',(guard/total*100)+'%');
+    model.label.classList.toggle('low',ratio>0&&ratio<=.3);
+  }
   const labels=document.createElement('div');
   labels.className='iso-labels';
   const badges=document.createElement('div');
@@ -920,13 +935,7 @@ export function createIso(mount,onCell){
       }
       model.label.classList.toggle('active',next.phase==='combat'&&next.units[next.turn]?.id===u.id);
       model.ring.visible=next.phase==='combat'&&next.units[next.turn]?.id===u.id;
-      // Si vida + escudo superan el máximo, la barra se reparte entre ambos.
-      const guard=(u.effects?.shield?.value||0)+(u.effects?.barrier?.value||0);
-      const total=Math.max(u.max,u.hp+guard);
-      const ratio=Math.max(0,Math.min(1,u.hp/u.max));
-      model.hp.style.setProperty('--hp',(Math.max(0,u.hp)/total*100)+'%');
-      model.hp.style.setProperty('--sh',(guard/total*100)+'%');
-      model.label.classList.toggle('low',ratio>0&&ratio<=.3);
+      paintHp(model,u);
       const sig=JSON.stringify(u.effects||{});
       if(sig!==model.fxSig){
         model.fxSig=sig;
@@ -2605,7 +2614,7 @@ void main(){
     const after=groundAt(zoomFocus);
     if(before&&after){pan.x+=before.x-after.x;pan.z+=before.z-after.z;fit();}
   }
-  return {warm,show,sync,anchor,highlight,move,impact,zoom,setPlates(on){plates=!!on;},setStatusRenderer(fn){statusRenderer=fn;for(const m of models.values())m.fxSig='';},resetHover(){hover=null;},get active(){return active;},
+  return {warm,show,sync,anchor,highlight,move,impact,zoom,setPlates(on){plates=!!on;},setStatusRenderer(fn){statusRenderer=fn;for(const m of models.values())m.fxSig='';},setHpOffset(fn){hpOffset=fn;},refreshHp(){for(const m of models.values())if(m.unit)paintHp(m,m.unit);},resetHover(){hover=null;},get active(){return active;},
     set aiming(value){groundOnly=!!value;}};
 }
 

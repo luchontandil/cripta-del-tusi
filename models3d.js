@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {glbCreature} from './glbmodels.js?v=243';
+import {glbCreature} from './glbmodels.js?v=244';
 
 const shapes={
   cube:new T.BoxGeometry(1,1,1),
@@ -701,7 +701,7 @@ function plant(kind){
   return {root,figure,legs:[],arms:[],head:(mother?1.15:1.05)*size,animate};
 }
 export function miniature(kind,tint=null) {
-  const glb=glbCreature(kind,{skeletonGear,bowGear,spearGear,valkyrieCape,tint});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
+  const glb=glbCreature(kind,{skeletonGear,bowGear,spearGear,valkyrieCape,daggerGear,tint});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
   if(creatures[kind])return creatures[kind](kind);
   if(ps1Kits[kind])return ps1Hero(kind,tint);
   let [body,accent,dark,skin]=looks[kind]||looks.enemy;
@@ -1354,12 +1354,7 @@ const ps1Builders={
     for(let i=0;i<4;i++)lp(body,P.cone6,k.steel,[Math.sin(i*Math.PI/2)*.05,.9+Math.cos(i*Math.PI/2)*.05,-.15],[0,0,-i*Math.PI/2],[.04,.09,.01]);
     arms.forEach((arm,i)=>{
       ps1Arm(arm,i?1:-1,k,{sleeve:k.cloth,bracer:k.clothDark});
-      const dp=[];
-      lp(dp,P.box,k.steel,[0,-.14,0],[0,0,0],[.035,.26,.012]);
-      lp(dp,P.cone6,k.steel,[0,-.29,0],[Math.PI,0,0],[.035,.05,.012]);
-      lp(dp,P.box,k.brass,[0,0,0],[0,0,0],[.1,.025,.03]);
-      lp(dp,P.prism6,k.leather,[0,.05,0],[0,0,0],[.03,.08,.03]);
-      const dagger=fuse(dp,'dagger');dagger.rotation.x=.3;
+      const dagger=ninjaDagger(k);dagger.rotation.x=.3;
       arm.getObjectByName('held').add(dagger);
     });
     return {height:1.36,lean:0};   // erguido (antes iba inclinado hacia delante)
@@ -1508,6 +1503,16 @@ function valkyrieCape(tint){
   return cape;
 }
 function spearGear(){return valkyrieSpear(ps1Kits.guardia);}
+/** Daga del Ninja: hoja hacia −Y, guarda en el origen y puño hacia +Y. La usan el Ninja procedural y el de Meshy. */
+function ninjaDagger(k){
+  const dp=[];
+  lp(dp,P.box,k.steel,[0,-.14,0],[0,0,0],[.035,.26,.012]);
+  lp(dp,P.cone6,k.steel,[0,-.29,0],[Math.PI,0,0],[.035,.05,.012]);
+  lp(dp,P.box,k.brass,[0,0,0],[0,0,0],[.1,.025,.03]);
+  lp(dp,P.prism6,k.leather,[0,.05,0],[0,0,0],[.03,.08,.03]);
+  return fuse(dp,'dagger');
+}
+function daggerGear(){return ninjaDagger(ps1Kits.sombra);}
 
 function skeletonGear(){
   const w=[];

@@ -82,9 +82,9 @@ function tameRootMotion(clip,k){
  *  `moves` asigna un tramo de clip a cada acción del juego (model.action.type: draw, sky, toss, focus, shoot…):
  *  {tipo:{clip, from, release, to, at, yaw}}. Reproduce el clip de `from` a `to` (segundos del clip) a la velocidad que
  *  hace coincidir `release` con `at` ms tras empezar (cuando sale la flecha) y gira la figura `yaw` mientras dura. */
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null}={}){
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN}={}){
   const root=new T.Group(),figure=new T.Group();root.add(figure);
-  const model=cloneSkinned(scene);figure.add(model);applyTint(model,tint);
+  const model=cloneSkinned(scene);figure.add(model);applyTint(model,tint,tintBand);
   figure.scale.setScalar(size/height);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
   figure.updateMatrixWorld(true);
@@ -145,12 +145,16 @@ function meshySkeleton(data,{skeletonGear}={}){
 
 /** Texturas recoloreadas ya hechas, por textura original y color de jugador. */
 const tintCache=new WeakMap();
-/** Copia de una textura con la tela verde (capa, capucha, faldones) pasada al color del jugador. Mantiene el sombreado
- *  pintado: la luminosidad del píxel elige entre el tono oscuro y el claro del jugador. Solo toca píxeles de matiz verde
- *  con algo de saturación, así el cuero, la piel y el metal quedan igual. */
-export function tintTexture(tex,tint){
+/** Bandas de matiz (grados) de la tela que toma el color del jugador: [empieza, lleno, deja de estar lleno, acaba]. */
+export const TINT_GREEN=[62,78,165,185],TINT_PURPLE=[238,252,320,338];
+/** Copia de una textura con la tela de un matiz (verde por defecto: capa, capucha y faldones del Arquero; morado en el
+ *  Ninja) pasada al color del jugador. Mantiene el sombreado pintado: la luminosidad del píxel elige entre el tono oscuro
+ *  y el claro del jugador. Solo toca píxeles de ese matiz con algo de saturación, así el cuero, la piel y el metal quedan
+ *  igual. */
+export function tintTexture(tex,tint,band=TINT_GREEN){
   let byTint=tintCache.get(tex);if(!byTint)tintCache.set(tex,byTint=new Map());
-  if(byTint.has(tint.id))return byTint.get(tint.id);
+  const id=tint.id+':'+band.join(',');
+  if(byTint.has(id))return byTint.get(id);
   const img=tex.image,w=img.width,h=img.height;
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
   const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);
@@ -159,9 +163,9 @@ export function tintTexture(tex,tint){
   const step=(a,b,x)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
   for(let i=0;i<px.length;i+=4){
     const r=px[i]/255,g=px[i+1]/255,b=px[i+2]/255,max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
-    if(d<.04||max!==g)continue;                                        // gris o no dominante en verde
-    const hue=60*((b-r)/d+2),sat=d/max;                                // 120 = verde puro
-    const k=step(62,78,hue)*(1-step(165,185,hue))*step(.18,.32,sat);
+    if(d<.04)continue;                                                 // gris
+    const hue=(max===r?60*(((g-b)/d+6)%6):max===g?60*((b-r)/d+2):60*((r-g)/d+4)),sat=d/max;  // 0..360
+    const k=step(band[0],band[1],hue)*(1-step(band[2],band[3],hue))*step(.18,.32,sat);
     if(k<=0)continue;
     const v=step(.04,.62,max);                                        // claridad dentro de la tela
     const tr=lo.r+(hi.r-lo.r)*v,tg=lo.g+(hi.g-lo.g)*v,tb=lo.b+(hi.b-lo.b)*v;
@@ -170,14 +174,14 @@ export function tintTexture(tex,tint){
   ctx.putImageData(data,0,0);
   // Fuente propia: tex.clone() comparte la imagen (source) con la original y cambiarla pisaría la de todos.
   const out=tex.clone();out.source=new T.Source(canvas);out.needsUpdate=true;
-  byTint.set(tint.id,out);return out;
+  byTint.set(id,out);return out;
 }
 /** Pone el color del jugador en la ropa de un modelo ya clonado (materiales propios, textura recoloreada). */
-function applyTint(model,tint){
+function applyTint(model,tint,band){
   if(!tint)return;
   model.traverse(o=>{
     if(!o.isMesh||!o.material?.map)return;
-    o.material=o.material.clone();o.material.map=tintTexture(o.material.map,tint);
+    o.material=o.material.clone();o.material.map=tintTexture(o.material.map,tint,band);
   });
 }
 
@@ -282,11 +286,32 @@ function meshyValkyrie(data,{spearGear,valkyrieCape,tint}={}){
   return m;
 }
 
-const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie};
+/** Ninja de Meshy: una daga del procedural (daggerGear) en cada mano y un tramo de clip por pose de isometric.js
+ *  (ninjaPoses). `at` coincide con el golpe de skillFx: N_HIT (170 ms) en los tajos, la salida del shuriken (120) y del
+ *  kunai (100). Lanzar y arrancar son movimientos generados con texto; el resto, del catálogo. La tela morada toma el
+ *  color del jugador en multijugador. */
+function meshyNinja(data,{daggerGear,tint}={}){
+  const throwMove={clip:'throw',from:.15,release:.55,to:1.2,at:120};
+  return riggedCharacter(data,{size:1.2,head:1.2,tint,tintBand:TINT_PURPLE,
+    gear:daggerGear?{RightHand:[daggerGear(),[0,.06,0],[Math.PI/2,0,0]],LeftHand:[daggerGear(),[0,.06,0],[Math.PI/2,0,0]]}:{},
+    speeds:{walk:1.2,hit:1.6,death:2.3},
+    drift:{combo:.2,stab:.25,heavy:.25,spin:[0,.4],throw:.2,dash:0,kneel:.3,hit:.3},
+    moves:{
+      combo:{clip:'combo',from:.3,release:.9,to:1.45,at:170},
+      stab:{clip:'stab',from:.55,release:1.3,to:2.1,at:170},
+      heavy:{clip:'heavy',from:.2,release:.75,to:1.7,at:170},
+      spin:{clip:'spin',from:.4,release:1.55,to:2.2,at:170},
+      throw:throwMove,bomb:{...throwMove,at:60},
+      kneel:{clip:'kneel',from:0,release:.45,to:1.75,at:300},
+      dash:{clip:'dash',from:.5,release:.9,to:1.5,at:60}}});
+}
+
+const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja};
 preload('bat','./models/murcielago5/murcielago5.glb');
 preload('skeleton','./models/esqueleto/esqueleto.glb');
 preload('tirador','./models/arquero/arquero.glb');
 preload('guardia','./models/valkyria/valkyria.glb');
+preload('sombra','./models/ninja/ninja.glb');
 
 /** Modelo GLB para ese tipo, o null si no hay (o aún no ha cargado). `helpers` trae piezas de models3d.js. */
 export function glbCreature(kind,helpers){

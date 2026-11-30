@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=243';
-import {teamTint} from './engine.js?v=243';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=244';
+import {teamTint} from './engine.js?v=244';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -2626,7 +2626,13 @@ void main(){
   const baseRelease={draw:360,sky:400,toss:230,focus:260};
   // El Arquero GLB (glbmodels.js) trae sus propios tiempos de suelta (model.release); se elige en cada evento.
   let bowRelease=baseRelease;
-  const poseLength={draw:620,sky:680,toss:460,focus:760,thrust:480,throw:560,slam:620,sweep:560,raise:820,guard:760,hop:420};
+  /** Poses del Ninja de Meshy (glbmodels.js, meshyNinja): combo de tajos, puñalada, tajo fuerte, giro, lanzar, bomba de
+   *  humo, arrodillarse y arrancada. */
+  const ninjaPoses={'Viscerar':'combo','Huida magistral':'combo','Desarme':'combo','Dagazo':'stab','Golpe de gracia':'stab',
+    'Golpe mortal':'heavy','Raikiri':'heavy','Danza de las hojas':'spin','Shuriken':'throw','Kunai voltaico':'throw',
+    'Bomba de humo':'bomb','Concentración':'kneel','Capa de invisibilidad':'kneel','Paso Kinkou':'dash','Impacto Trueno':'dash'};
+  const poseLength={draw:620,sky:680,toss:460,focus:760,thrust:480,throw:560,slam:620,sweep:560,raise:820,guard:760,hop:420,
+    combo:480,stab:520,heavy:560,spin:700,bomb:460,kneel:800,dash:420};
   /** Qué animación hace el que actúa, según el efecto y quién es. */
   function actionFor(unit,effect){
     if(['heal','cleanse'].includes(effect))return 'support';
@@ -2666,7 +2672,10 @@ void main(){
     const model=models.get(event.actor);
     if(model&&!event.trigger){
       model.strike=time;
-      const pose=model.unit.classId==='guardia'&&spearPoses[event.name]||model.unit.classId==='tirador'&&bowPoses[event.name];
+      // El Ninja solo tiene poses propias con el modelo de Meshy (model.release las trae); el procedural usa melee/dash.
+      const ninja=model.unit.classId==='sombra'&&ninjaPoses[event.name];
+      const pose=model.unit.classId==='guardia'&&spearPoses[event.name]||model.unit.classId==='tirador'&&bowPoses[event.name]||
+        (ninja&&model.release?.[ninja]!=null?ninja:null);
       model.action={type:pose||actionFor(model.unit,event.effect),start:time,
         dur:pose==='charge'?260+travel*80:pose==='leap'?LEAP+200:pose?poseLength[pose]:null};
       if(travel>.01)model.root.rotation.y=Math.atan2(target.x-from.x,target.z-from.z);

@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=228';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=228';
-import {setupSfx} from './music.js?v=228';
-import {icon} from './icons.js?v=228';
-import {openMapEditor} from './mapeditor.js?v=228';
+  skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=229';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=229';
+import {setupSfx} from './music.js?v=229';
+import {icon} from './icons.js?v=229';
+import {openMapEditor} from './mapeditor.js?v=229';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=228').then(({createIso})=>{
+import('./isometric.js?v=229').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -682,7 +682,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=228',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=229',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1496,7 +1496,6 @@ function inventorySlot(item,label,actions=[],fallback=''){
   tile.className='inventory-slot '+(item?'filled grade'+(item.grade||0):'empty');
   const face=document.createElement(item?'summary':'span');
   if(item||fallback)face.append(item?itemIcon(item):equipmentIcon(fallback));
-  if(item?.kind==='gear'&&socketsOf(item))face.append(socketPips(item));
   if(label){
     const name=document.createElement('small');
     name.textContent=label;
@@ -1514,11 +1513,15 @@ function inventorySlot(item,label,actions=[],fallback=''){
     face.addEventListener('pointerleave',hideUnit);
     face.addEventListener('focus',inspect);
     face.addEventListener('blur',hideUnit);
-    if(runesOf(item).length){
-      const rune=itemIcon(runesOf(item)[0]);
-      rune.classList.add('socket-icon');
-      rune.title=runesOf(item).map(r=>r.name).join(' · ');
-      face.append(rune);
+    // Todos los huecos del objeto en la esquina: la gema engastada en cada uno, o un rombo vacío si está libre.
+    if(item.kind==='gear'&&socketsOf(item)){
+      const runes=runesOf(item);
+      const holes=h('span','slot-sockets',...Array.from({length:socketsOf(item)},(_,i)=>{
+        if(!runes[i])return h('i','slot-hole');
+        const rune=itemIcon(runes[i]);rune.classList.add('socket-icon');return rune;
+      }));
+      holes.title=runes.length?runes.map(r=>r.name).join(' · '):'Huecos para gemas libres';
+      face.append(holes);
     }
   }
   tile.append(face);

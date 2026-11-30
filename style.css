@@ -408,7 +408,9 @@ summary{cursor:var(--cursor-hot)}
 .inventory-slot[open]>summary{background:#ffffff10}
 .inventory-slot>.item{position:absolute;z-index:15;top:calc(100% + 4px);right:0;width:min(230px,80vw);padding:10px;background:var(--bg-3);border:1px solid var(--line-gold);border-radius:8px;box-shadow:0 10px 26px #000c}
 .equipment-icon{width:44px;height:44px;display:block;image-rendering:pixelated;filter:drop-shadow(0 2px 2px #0009)}
-.inventory-slot summary .socket-icon{position:absolute;bottom:3px;right:3px;width:14px;height:14px;background:var(--bg-0);border:1px solid var(--rarity-epic);border-radius:3px}
+.inventory-slot summary .slot-sockets{position:absolute;bottom:3px;right:3px;display:flex;gap:2px;pointer-events:auto}
+.inventory-slot summary .socket-icon{width:14px;height:14px;background:var(--bg-0);border:1px solid var(--rarity-epic);border-radius:3px}
+.inventory-slot summary .slot-hole{width:14px;height:14px;box-sizing:border-box;border:1px dashed #c9a6ff99;border-radius:3px;background:#0008}
 .draggable-item{cursor:var(--cursor-hot);touch-action:none;user-select:none}
 .dragging,.dragging *{cursor:var(--cursor-grab)!important}
 .inventory-slot.drop-target,.bag-grid.drop-target{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:0 0 14px var(--gold-glow)}

@@ -24,10 +24,10 @@ export const classes = {
     ['Furia',2,0,0,0,'fury','✹',0,{element:'fire',burnChance:0,value:20,turns:2,los:false,casts:1,cooldown:4,modifiable:false}]
   ]},
   // Arquero: hoja nueva (docs/skills-arquero.md). «Veneno» = escala con daño caótico.
-  tirador: {name:'Arquero', hp:31, initiative:14, skills:[
-    ['Flecha helada',2,8,2,3,'slow','❄',2,{element:'ice',value:1,slowBonus:{chance:25,value:2},casts:2,modifiable:true}],
+  tirador: {name:'Arquero', hp:36, initiative:14, skills:[
+    ['Flecha helada',2,8,3,4,'slow','❄',2,{element:'ice',value:1,slowBonus:{chance:25,value:2},casts:2,modifiable:true}],
     ['Flecha Flamígera',3,9,5,7,'damage','➵',1,{element:'fire',burnChance:0,area:'line',size:3,inLine:true,friendly:true,recoil:1,casts:1,modifiable:false}],
-    ['Detonadora',2,8,2,4,'detonate','✺',1,{element:'fire',burnChance:0,detonate:[2,3],perTarget:1,casts:2,modifiable:true}],
+    ['Detonadora',2,8,3,5,'detonate','✺',1,{element:'fire',burnChance:0,detonate:[2,3],perTarget:1,casts:2,modifiable:true}],
     ['Flecha Repelente',3,6,2,4,'push','➶',1,{element:'physical',push:2,perTarget:1,casts:2,modifiable:false}],
     ['Ojo de águila',2,0,0,0,'reach','◉',0,{value:3,turns:2,los:false,casts:1,cooldown:3,modifiable:false}],
     ['Flecha venenosa',2,8,1,4,'curse','☠',1,{element:'chaos',value:1,casts:2,modifiable:true}],
@@ -104,8 +104,9 @@ export function skillFor(unit,index,preview=false){
   const skill=[...base];
   const opts={...skillOptions(base)};
   skill[8]=opts;
-  // Cada rango suma +2 de daño (+1 en las de área, que ya golpean a varios).
-  const perRank=opts.perRank??(isAreaDamage(base)?1:2);
+  // Cada rango suma +1 de daño por PA que cuesta (2 PA → +2, 4 PA → +4); en las de área, la mitad (redondeando hacia
+  // arriba), que ya golpean a varios. Antes era +2 fijo y las baratas de 2 PA escalaban de más.
+  const perRank=opts.perRank??(isAreaDamage(base)?Math.ceil(base[1]/2):base[1]);
   if(rank>1&&skill[5]!=='dash'&&skill[4]>0){skill[3]+=(rank-1)*perRank;skill[4]+=(rank-1)*perRank;}
   if(rank>1&&skill[5]==='dash')skill[2]+=rank-1;
   // Cargas (Lanza cargada): +N de daño base por carga activa.
@@ -888,7 +889,9 @@ function monster(species,id,floor,{ranged=false,elite=false,solo=false}={}){
     initiative:trait.initiative||(ranged?11:6),range:trait.range||(ranged?6:1),hp,
     damage:Math.max(1,Math.round((ranged?2+floor:3+floor)*(solo?.85:1))),
     // Armadura en puntos: la de su especie, +2 si es élite y +2 cada 8 pisos (al principio, casi nada).
-    stats:{ward:(trait.ward||0)+(elite?2:0)+2*Math.floor((floor-1)/8),movement:trait.movement||0},effects:{}};
+    // En los pisos 1–8 no cuenta la armadura de su especie (los golpes pequeños del principio la notaban mucho);
+    // los élites siguen con +2 (la armadura va siempre en pares).
+    stats:{ward:(floor>8?trait.ward||0:0)+(elite?2:0)+2*Math.floor((floor-1)/8),movement:trait.movement||0},effects:{}};
 }
 export function encounter(floor,size,options={}) {
   if(typeof options==='boolean')options={elite:options};

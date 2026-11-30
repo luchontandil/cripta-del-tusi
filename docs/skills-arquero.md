@@ -51,3 +51,10 @@ El resto, igual.
 - Congelación prematura (23-11-2026): sin recarga (1 uso por turno) y daño 4–6 → 6–8.
 - Congelación prematura (23-11-2026, de nuevo): 1 turno de recarga y 4–6. Congelamiento dura 2 turnos del lanzador (3 con Expansión de dominio) y da +35 % (antes +50 %). Afecta también a Tramposa.
 - Flecha Repelente (23-11-2026): alcance 1–6 no modificable, 2 por turno y 1 por objetivo, daño 3–5 → 2–4.
+
+## Ajuste de los primeros pisos (30-11-2026)
+Simulación (`tools/balance/sim.mjs`): al principio pegaba como la Valkyria pero aguantaba la mitad.
+- Vida base 31 → **36**.
+- Flecha helada 2-3 → **3-4**; Detonadora (golpe directo) 2-4 → **3-5**.
+- General (todas las clases): rangos +1 por PA (antes +2 fijo; sus habilidades de 2 PA escalaban de más) y sin
+  armadura de especie en los pisos 1–8.

@@ -103,6 +103,12 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
   primer prefijo, **sin sufijo** (`gearName`: «Arco de acero celestial»). **Todas** las armas (y los amuletos) pueden traer +PA. Los objetos antiguos se convierten
   solos (`migrateState`, al primer `act`) y cada arma pasa a la clase de quien la lleva. Iconos: `equipmentIcon(hueco,
   item.base)`; el arte por tipo y material lo pone otro agente.
+- **Rangos de habilidad**: cada rango suma +1 de daño por PA que cuesta (las de área, la mitad, redondeando hacia arriba);
+  `perRank` en las opciones lo fija a mano. Antes era +2 fijo y las baratas de 2 PA escalaban de más.
+- **Armadura enemiga**: en los pisos 1–8 no cuenta la de su especie (élites +2 igualmente); desde el 9, la de su
+  especie + élite + 2 cada 8 pisos.
+- **Simulación de equilibrio**: `node tools/balance/sim.mjs` (daño por turno de cada clase en los pisos 1/10/20/30;
+  `--nivel=N`, `--vida=K` y `--golpe=K` prueban variantes de escalado). Pásala tras tocar daños o rangos.
 - Tusi: cada combate da al menos 25. Sin gemas como recompensa en los pisos 1–2.
 - Daño en área: −20 % por casilla de distancia al centro (mínimo 60 %).
 - Empuje que choca: `2 × casillas que faltan + nivel/2`, sin elemento.

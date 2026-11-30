@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=239';
-import {teamTint} from './engine.js?v=239';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=240';
+import {teamTint} from './engine.js?v=240';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1799,6 +1799,7 @@ void main(){
         fxSamples.add(new T.Mesh(crystalGeo,iceMaterial()),new T.Mesh(shardGeo,iceMaterial(.95)),new T.Mesh(fireBallGeo,fireMaterial()));
         const frost=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:frostTex,transparent:true,opacity:.5,depthWrite:false}));
         fxSamples.add(frost);
+        fxSamples.add(new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending})));
         for(const blending of [T.AdditiveBlending,T.NormalBlending])
           fxSamples.add(new T.Sprite(new T.SpriteMaterial({map:softTex,transparent:true,opacity:.5,depthWrite:false,blending})));
       }
@@ -1806,7 +1807,118 @@ void main(){
       const job=renderer.compileAsync?renderer.compileAsync(fxSamples,camera,scene):Promise.resolve(renderer.compile(fxSamples,camera,scene));
       renderer.setRenderTarget(null);
       job.catch(()=>{});
+      // Además se dibujan de verdad unos fotogramas, escondidas bajo el suelo del centro del tablero: así los shaders
+      // salen con el estado real del render (la compilación sola no siempre acertaba con su clave y el primer rayo
+      // o destello aún compilaba). No se liberan: si su material siguiera vivo en otro sitio, el shader queda.
+      if(state?.width){
+        const c=logical(state,Math.floor(state.height/2)*state.width+Math.floor(state.width/2));
+        fxSamples.position.set(c.x,-.8,c.z);fxSamples.scale.setScalar(.3);
+        transient.add(fxSamples);
+        effects.push({mesh:new T.Object3D(),start:performance.now(),duration:150,update:()=>{},end:()=>transient.remove(fxSamples)});
+      }
     }catch{}
+  }
+  /**
+   * Trazo de estocada (Valkyria): una cinta afilada por los dos extremos que solo ocupa el último tramo del recorrido,
+   * avanza con la punta de la lanza y se adelgaza y apaga enseguida; con un soplo de aire alrededor. Sustituye al
+   * `streak`, que dibujaba un tubo recto de punta a punta. Misma clase de material que los demás destellos (sin tirón).
+   */
+  function thrustTrail(a,b,{start=performance.now(),dur=200,color='#ffd9b0',core='#fff4e6',width=.13,y=.62,tail=.45,air=true}={}){
+    const A=a.clone(),B=b.clone();A.y=B.y=y;
+    const dir=B.clone().sub(A),len=dir.length();if(len<1e-3)return;dir.normalize();
+    camera.getWorldDirection(_view);
+    const side=new T.Vector3().crossVectors(dir,_view);if(side.lengthSq()<1e-6)side.set(1,0,0);side.normalize();
+    const seg=10,n=seg+1;
+    const mk=(w,col,op)=>{
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*6),3));
+      g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*6).map((_,k)=>k%3===1?1:0),3));
+      const idx=[];for(let i=0;i<seg;i++){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}g.setIndex(idx);
+      const m=new T.Mesh(g,new T.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,blending:T.AdditiveBlending}));
+      m.frustumCulled=false;m.visible=false;transient.add(m);return {m,w,op};};
+    const layers=[mk(width,color,.38),mk(width*.25,core,.5)];
+    const p=new T.Vector3();
+    effects.push({mesh:layers[0].m,start,duration:dur,update:t=>{
+      // La punta llega al objetivo en el primer 35 % y la cola la persigue; después se encoge hacia la punta.
+      const head=Math.min(1,t/.35),back=Math.max(0,head-tail*(1-Math.max(0,t-.35)/.65));
+      const fade=t<.35?1:1-(t-.35)/.65;
+      for(const L of layers){const arr=L.m.geometry.attributes.position.array;
+        for(let i=0;i<n;i++){const u=i/seg,k=back+(head-back)*u;
+          // Ancho: nace fino en la cola, máximo cerca de la punta y acaba afilado.
+          const h=L.w*fade*Math.pow(u,.8)*Math.pow(1-u,.25)*1.6/2;
+          p.copy(A).addScaledVector(dir,len*k);
+          arr[i*6]=p.x+side.x*h;arr[i*6+1]=p.y+side.y*h;arr[i*6+2]=p.z+side.z*h;
+          arr[i*6+3]=p.x-side.x*h;arr[i*6+4]=p.y-side.y*h;arr[i*6+5]=p.z-side.z*h;}
+        L.m.geometry.attributes.position.needsUpdate=true;L.m.visible=true;L.m.material.opacity=L.op*fade;}
+    },end:()=>{for(const L of layers){transient.remove(L.m);L.m.geometry.dispose();}}});
+    // Soplo: jirones de aire que se abren junto a la punta al llegar.
+    if(air&&!reduced)for(let i=0;i<5;i++){const off=(Math.random()-.5)*.35,q=B.clone().addScaledVector(dir,-.35).addScaledVector(side,off),s0=.12+Math.random()*.06;
+      puff(q.x,q.y+(Math.random()-.5)*.15,q.z,'#f4efe2',s0,{start:start+dur*.3+i*15,dur:320,update:(u,_n,sp,m)=>{
+        sp.position.set(q.x+dir.x*u*.5,q.y,q.z+dir.z*u*.5);sp.scale.set(s0*(1+u*2.2),s0*.45,1);m.opacity=.35*(1-u);}});}
+  }
+  // ── Rayo de verdad (Valkyria): cintas eléctricas quebradas que parpadean, chispazos y luz blanca azulada. ──
+  const _view=new T.Vector3();
+  /**
+   * Arco eléctrico de `a` a `b`: una cinta quebrada con halo de color y núcleo blanco que se vuelve a quebrar cada
+   * ~45 ms y parpadea. La geometría se reescribe en el sitio (sin crear objetos por fotograma) y se libera al acabar;
+   * el material no se libera, para no tirar su shader. La cinta se arma siempre de cara a la cámara, así que basta un
+   * material de una sola cara (el mismo shader que los demás destellos, ya compilado: sin tirón la primera vez).
+   */
+  function arc(a,b,{start=performance.now(),dur=300,color='#8fd0ff',width=.16,seg=10,jitter=.25,rate=45}={}){
+    const n=seg+1,pts=Array.from({length:n},()=>new T.Vector3());
+    const dir=b.clone().sub(a);camera.getWorldDirection(_view);
+    const side=new T.Vector3().crossVectors(dir,_view);if(side.lengthSq()<1e-6)side.set(1,0,0);side.normalize();
+    const perp=new T.Vector3().crossVectors(dir,side).normalize();
+    const mk=(w,col,op)=>{
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*6),3));
+      // Normales aunque el material básico no las use: three.js las cuenta en la clave del shader, y sin ellas el rayo
+      // pedía un shader propio (tirón la primera vez). Con ellas comparte el de los demás destellos.
+      g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*6).fill(0).map((_,k)=>k%3===1?1:0),3));
+      const idx=[];for(let i=0;i<seg;i++){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}g.setIndex(idx);
+      const m=new T.Mesh(g,new T.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,blending:T.AdditiveBlending}));
+      m.frustumCulled=false;m.visible=false;transient.add(m);return {m,w,op};};
+    const layers=[mk(width,color,.6),mk(width*.32,'#ffffff',1)];
+    const write=()=>{
+      for(let i=0;i<n;i++){const t=i/seg,env=Math.sin(t*Math.PI);
+        pts[i].copy(a).lerp(b,t);
+        if(i>0&&i<seg)pts[i].addScaledVector(side,(Math.random()-.5)*2*jitter*env).addScaledVector(perp,(Math.random()-.5)*jitter*env);}
+      for(const L of layers){const arr=L.m.geometry.attributes.position.array;
+        for(let i=0;i<n;i++){const p=pts[i],h=L.w*(.55+.45*Math.sin(i/seg*Math.PI))/2;
+          arr[i*6]=p.x+side.x*h;arr[i*6+1]=p.y+side.y*h;arr[i*6+2]=p.z+side.z*h;
+          arr[i*6+3]=p.x-side.x*h;arr[i*6+4]=p.y-side.y*h;arr[i*6+5]=p.z-side.z*h;}
+        L.m.geometry.attributes.position.needsUpdate=true;}
+    };
+    let last=-1e9;
+    effects.push({mesh:layers[0].m,start,duration:dur,update:(t,now)=>{
+      if(now-last>rate){last=now;write();}
+      const on=reduced||Math.random()>.12;
+      for(const L of layers){L.m.visible=on;L.m.material.opacity=L.op*(1-t*t);}
+    },end:()=>{for(const L of layers){transient.remove(L.m);L.m.geometry.dispose();}}});
+  }
+  /** Chispazo eléctrico en `p`: chispas, arcos cortos que saltan hacia fuera y una mancha de humo oscuro. */
+  function voltImpact(p,{start=performance.now(),size=1,arcs=4}={}){
+    sparks(p,volt,{start,n:Math.round(14*size),spread:.8*size,high:.9,size:.08});
+    const c=p.clone();c.y=.45;
+    for(let i=0;i<(reduced?2:arcs);i++){const a=Math.random()*Math.PI*2,r=(.5+Math.random()*.4)*size;
+      arc(c,new T.Vector3(p.x+Math.cos(a)*r,.05,p.z+Math.sin(a)*r),{start:start+i*25,dur:170,width:.09,seg:5,jitter:.14});}
+    puff(p.x,.12,p.z,'#2a2a34',.5*size,{start:start+40,dur:900,smoke:true,opacity:0,update:(u,_n,s,m)=>{s.scale.setScalar(.5*size*(1+u*1.4));s.position.y=.12+u*.4;m.opacity=.45*Math.sin(u*Math.PI);}});
+  }
+  /** Rayo que cae del cielo sobre `p` con dos ramas, fogonazo blanco azulado (con `light`) y chispazo en el suelo. */
+  function lightningStrike(p,{start=performance.now(),light=null,power=60,size=1}={}){
+    const top=new T.Vector3(p.x+.35,4.4,p.z-.25),ground=new T.Vector3(p.x,.04,p.z);
+    arc(top,ground,{start,dur:300,width:.3*size,seg:12,jitter:.4,color:'#9fd8ff'});
+    if(!reduced)for(const k of [.38,.62]){const q=top.clone().lerp(ground,k);const a=Math.random()*Math.PI*2;
+      arc(q,new T.Vector3(p.x+Math.cos(a)*.9,q.y*.35,p.z+Math.sin(a)*.9),{start:start+30,dur:200,width:.12*size,seg:6,jitter:.25});}
+    flash(light,p,{start,power,dur:420,y:1.2});
+    voltImpact(p,{start:start+20,size});
+  }
+  /** Electricidad estática alrededor de `c` durante `dur` ms: arcos pequeños que saltan entre puntos al azar. */
+  function staticCrawl(c,{start=performance.now(),dur=600,radius=.45,y=.7,every=70}={}){
+    if(reduced)return;
+    let last=-1e9;
+    effects.push({mesh:new T.Object3D(),start,duration:dur,update:(t,now)=>{
+      if(now-last<every)return;last=now;
+      const p=()=>{const a=Math.random()*Math.PI*2,h=y+(Math.random()-.5)*.8;return new T.Vector3(c.x+Math.cos(a)*radius,h,c.z+Math.sin(a)*radius);};
+      arc(p(),p(),{start:now,dur:110,width:.06,seg:4,jitter:.12});}});
   }
   // ── Veneno de verdad (Arquero): gas tóxico con volumen, burbujas, salpicaduras ácidas y luz verde enfermiza. ──
   /** Nube de gas tóxico en `p`: capas que giran despacio, se ensanchan y se arrastran; con un brillo verde dentro. */
@@ -1830,10 +1942,10 @@ void main(){
     }
   }
   /** Salpicadura ácida: gotas verdes que saltan desde `p` y caen con gravedad. */
-  function splash(p,{start=performance.now(),n=12,spread=.9,high=.7,y=.4,color='#9eff4a'}={}){
+  function splash(p,{start=performance.now(),n=12,spread=.9,high=.7,y=.4,color='#9eff4a',tint='#e4ffb0'}={}){
     for(let i=0;i<(reduced?Math.ceil(n/3):n);i++){
       const a=Math.random()*Math.PI*2,v=spread*(.3+Math.random()*.7),up=high*(.4+Math.random()*.8),s0=.06+Math.random()*.05;
-      puff(p.x,y,p.z,i%3?color:'#e4ffb0',s0,{start:start+Math.random()*40,dur:520+Math.random()*200,update:(u,_n,s,m)=>{
+      puff(p.x,y,p.z,i%3?color:tint,s0,{start:start+Math.random()*40,dur:520+Math.random()*200,update:(u,_n,s,m)=>{
         const t=u*1.3;s.position.set(p.x+Math.cos(a)*v*u,Math.max(.03,y+up*t*2-2.8*t*t),p.z+Math.sin(a)*v*u);m.opacity=1-u*u;}});
     }
   }
@@ -1942,6 +2054,8 @@ void main(){
     return start+dur;
   }
   /** Coreografías de cada habilidad: ctx = {from, target, area (vectores), time, travel}. */
+  // Momento (ms) en que la lanza golpea en cada pose de la Valkyria (ver spearPose y poseLength).
+  const THRUST=200,SLAM=320,SWEEP=260,THROW=250,RAISE=290,LEAP=420;
   const skillFx={
     // ── Ninja ── (sangre carmesí, hojas verdes, humo gris y rayo amarillo; nada reutilizado del Mago)
     'Viscerar':({from,target,time})=>{
@@ -2048,86 +2162,140 @@ void main(){
       return hold(time,land);
     },
     'Estocada':({from,target,area,time})=>{
-      const far=area.reduce((m,p)=>p.distanceTo(from)>m.distanceTo(from)?p:m,target);
-      streak(from,far,'#ff7a2e',{start:time+90,dur:300,width:.14,y:.6});
-      area.forEach((p,i)=>{const t0=time+130+i*45;flames(p,{start:t0,n:3,h:.55});sparks(p,fire,{start:t0,n:8});shock(p,'#ff9a4a',{start:t0,size:.5,dur:300});});
-      setTimeout(()=>quake(.06),130);
+      // Estocada envuelta en fuego: la punta deja un chorro de llamas que recorre la línea, del primero al último.
+      const hit=time+THRUST,far=area.reduce((m,p)=>p.distanceTo(from)>m.distanceTo(from)?p:m,target);
+      thrustTrail(from,far,{start:hit-70,dur:240,color:'#ff7a2e',core:'#ffd9a0',width:.16});
+      const light=takeFxLight('#ff8a3a',5);flash(light,far.clone().lerp(from,.5),{start:hit,power:45,dur:500});
+      [...area].sort((a,b)=>a.distanceTo(from)-b.distanceTo(from)).forEach((p,i)=>{const t0=hit+i*45;
+        fireBurst(p,{start:t0,scale:.42,smoke:3});embers(p,{start:t0,n:8,spread:.6,high:.8});});
+      later(hit,()=>quake(.07,220));
+      return hold(time,hit);
     },
     'Lanza del lago':({from,target,area,time})=>{
-      streak(from,target,'#6fc8ff',{start:time+80,dur:260,width:.1,y:.55});
-      const order=[...area].sort((a,b)=>a.distanceTo(from)-b.distanceTo(from));
-      order.forEach((p,i)=>{const t0=time+180+i*55;spike(p,'#7fd4ff',{start:t0,h:.8});sparks(p,['#bfefff','#6fc8ff'],{start:t0,n:6,high:.9});});
-      order.slice(-3).forEach((p,i)=>skybolt(p,'#fff36b',{start:time+260+i*70}));
-      order.forEach((p,i)=>stream(p,from,'#9fe0ff',{start:time+520+i*20,n:2,dur:300,size:.08}));
+      // Clava la lanza: un rayo cae en la base del tridente y salta de casilla en casilla; luego tira de ellos hacia ella.
+      const hit=time+SLAM;
+      const light=takeFxLight('#bfe0ff',5.5);
+      later(hit,()=>{lightningStrike(target,{light,power:55});quake(.09,260);});
+      const order=[...area].sort((a,b)=>a.distanceTo(target)-b.distanceTo(target));
+      order.forEach((p,i)=>{if(i===0)return;const prev=order.slice(0,i).reduce((m,q)=>q.distanceTo(p)<m.distanceTo(p)?q:m);
+        const t0=hit+60+i*45,A=prev.clone(),B=p.clone();A.y=B.y=.3;
+        arc(A,B,{start:t0,dur:200,width:.09,seg:6,jitter:.14});voltImpact(p,{start:t0+40,size:.6,arcs:2});});
+      // Tirón: arcos que van de cada casilla hacia la Valkyria.
+      order.forEach((p,i)=>stream(p,p.clone().lerp(from,.5),'#9fd8ff',{start:hit+380+i*25,n:3,dur:360,size:.08}));
+      {const A=target.clone(),B=target.clone().lerp(from,.5);A.y=B.y=.45;arc(A,B,{start:hit+380,dur:240,width:.07,seg:6,jitter:.12,color:'#cfe8ff'});}
+      return hold(time,hit);
     },
     'En guardia!':({from,area,time})=>{
-      dome(from,'#ffd87a',{start:time+60,size:1.3,dur:620,opacity:.4});
-      shock(from,'#ffd87a',{start:time+120,size:2.4,dur:650,thick:2});
-      area.forEach((p,i)=>{const m=glowPiece('gem','#ffe7a0',p.x,.05,p.z,.12,.12,.12);add(m,time+160+i*15,500,t=>{m.position.y=.05+t*.6;m.scale.setScalar(.14*(1-t));});});
-      quake(.04,200);
+      // Se planta tras la lanza: hojas doradas brotan en la zona que vigila, motas de luz la rodean y una luz cálida.
+      const t0=time+220;
+      const light=takeFxLight('#ffd87a',4.5);flash(light,from,{start:t0,power:30,dur:900,y:.9});
+      area.forEach(p=>{const d=p.distanceTo(from);if(d<.1)return;
+        spike(p,'#ffd87a',{start:t0+d*70,h:.5,w:.12,dur:640,tilt:(p.x-from.x)*.25});
+        sparks(p,['#ffe7a0','#ffffff'],{start:t0+d*70,n:3,spread:.25,high:.4,size:.06});});
+      motes(from,{start:t0,n:18,colors:['#ffd87a','#fff1cf'],radius:.55,high:1.3});
+      puff(from.x,.7,from.z,'#ffd87a',.9,{start:t0,dur:700,update:(u,_n,s,m)=>{s.scale.setScalar(.9+u*.6);m.opacity=.35*Math.sin(u*Math.PI);}});
+      later(t0,()=>quake(.04,200));
+      return 0;
     },
     'Punzón':({from,target,time})=>{
-      streak(from,target,'#ffe8e8',{start:time+60,dur:260,width:.09,grow:.4,y:.62});
-      sparks(target,['#c8203a','#ff6b7f','#ffffff'],{start:time+150,n:10,size:.08,y:.6});
-      stream(target,from,'#7dff96',{start:time+280,n:5});
+      // Pincha seco: salpica sangre y la vida robada vuelve a ella como motas rojas que se vuelven verdes.
+      const hit=time+THRUST;
+      thrustTrail(from,target,{start:hit-70,dur:200,color:'#d8dbe6',core:'#ffffff',width:.11});
+      sparks(target,['#ffffff','#ffd0d0'],{start:hit,n:6,spread:.4,size:.07,y:.6});
+      splash(target,{start:hit,n:10,spread:.6,high:.5,y:.6,color:'#b01830',tint:'#ff5a6e'});
+      stream(target,from,'#ff5a6e',{start:hit+120,n:5,dur:380});
+      motes(from,{start:hit+460,n:10,colors:['#7dff96','#d8ffe0'],radius:.35,high:1,dur:700,y:.3});
+      return hold(time,hit);
     },
     'Liberación':({from,area,time})=>{
-      dome(from,'#ffb347',{start:time,size:.8,dur:250,opacity:.6});
-      shock(from,'#ffcf6b',{start:time+160,size:2.6,dur:520,thick:2});shock(from,'#ff5a1f',{start:time+230,size:2,dur:480});
-      area.forEach((p,i)=>{const t0=time+180+p.distanceTo(from)*70;flames(p,{start:t0,n:3,h:.5});sparks(p,fire,{start:t0,n:4});});
-      setTimeout(()=>quake(.1,320),170);
+      // Clava la lanza y libera un estallido de fuego que recorre el círculo y los aparta.
+      const hit=time+SLAM;
+      later(hit,()=>{const light=takeFxLight('#ff8a3a',6);fireImpact(from,area,{light});dustCloud(from,{n:8,size:1.2});});
+      return hold(time,hit);
     },
     'Pies ligeros':({from,time})=>{
-      for(let i=0;i<(reduced?5:18);i++){const a0=i/18*Math.PI*2*2;const m=glowPiece('gem',i%3?'#7dff9e':'#ffffff',from.x,.1,from.z,.18,.18,.18);
-        add(m,time+i*22,760,t=>{const a=a0+t*8;m.position.set(from.x+Math.cos(a)*.5*(1-t*.4),.05+t*1.3,from.z+Math.sin(a)*.5*(1-t*.4));m.scale.setScalar(.2*(1-t));});}
-      shock(from,'#8dffb0',{start:time,size:.8,dur:450,thick:2});dome(from,'#7dff9e',{start:time,size:.7,dur:380,opacity:.3});
-      for(const k of [-1,1]){const m=glowPiece('cone','#ffffff',from.x+k*.35,.5,from.z,.12,.5,.12,.8);m.rotation.z=k*1.1;add(m,time+120,450,t=>{m.position.y=.5+t*.5;m.material.opacity=.8*(1-t);});}
+      // Saltito: polvo a los pies, viento que sube y motas verdes en espiral.
+      dustCloud(from,{start:time+60,n:6,size:.7});
+      gust(from,new T.Vector3(0,1,0),{start:time+80,n:6,len:1.2,y:.15});
+      motes(from,{start:time+60,n:16,colors:['#7dff9e','#ffffff'],radius:.5,high:1.4,dur:760});
+      return 0;
     },
     'Balestra':({from,target,time})=>{
-      bolt(new T.Vector3(from.x,.6,from.z),new T.Vector3(target.x,.6,target.z),'#fff36b',{start:time+40,dur:420,jitter:.2,segments:8});
-      dome(from,'#fff36b',{start:time,size:.6,dur:200,opacity:.6});
-      sparks(target,volt,{start:time+200,n:12});shock(target,'#9fd8ff',{start:time+200,size:.7});
+      // Se convierte en rayo: un arco enorme la lleva hasta la presa, chispazo al atravesarla y estática donde estaba.
+      const hit=time+THRUST;
+      const A=from.clone(),B=target.clone();A.y=B.y=.65;
+      arc(A,B,{start:time+60,dur:300,width:.3,seg:12,jitter:.3});
+      arc(A,B,{start:time+90,dur:240,width:.14,seg:9,jitter:.22,color:'#ffffff'});
+      staticCrawl(from,{start:time,dur:420,radius:.35});
+      const light=takeFxLight('#bfe0ff',5);flash(light,target,{start:hit,power:50,dur:450});
+      voltImpact(target,{start:hit,size:1});
+      later(hit,()=>quake(.07,220));
+      return hold(time,hit);
     },
     'Salto valiente':({from,target,area,time})=>{
-      shock(from,'#ffb347',{start:time,size:.6,dur:300});
-      const land=time+480;
-      shock(target,'#ffcf6b',{start:land,size:2.2,dur:520,thick:2});dome(target,'#ff7a2e',{start:land,size:1,dur:300,opacity:.5});
-      area.forEach(p=>{const t0=land+p.distanceTo(target)*60;flames(p,{start:t0,n:2,h:.45});sparks(p,fire,{start:t0,n:4});});
-      setTimeout(()=>quake(.12,340),480);
+      // Se impulsa (polvo y brasas) y cae clavando la lanza: estallido de fuego en todo el círculo.
+      dustCloud(from,{start:time+90,n:6,size:.8});embers(from,{start:time+90,n:10,spread:.5,high:.6});
+      const land=time+LEAP;
+      later(land,()=>{const light=takeFxLight('#ff8a3a',6);fireImpact(target,area,{light});dustCloud(target,{n:9,size:1.4});});
+      return hold(time,land);
     },
     'Carga heroica':({from,target,time,travel})=>{
-      dome(from,'#9fb4ff',{start:time,size:.6,dur:220,opacity:.6});
+      // Carga electrificada: el suelo chisporrotea a su paso y el choque suelta un rayo del cielo.
       const hitAt=time+Math.max(0,travel-1)*75+60;
-      sparks(target,volt,{start:hitAt,n:14,spread:.8});shock(target,'#c9d6ff',{start:hitAt,size:1,dur:380});skybolt(target,'#fff36b',{start:hitAt});
-      setTimeout(()=>quake(.1,300),hitAt-time);
+      const steps=Math.max(1,Math.round(travel));
+      for(let i=0;i<steps;i++){const p=from.clone().lerp(target,i/steps),q=from.clone().lerp(target,(i+1)/steps);p.y=q.y=.15;
+        arc(p,q,{start:time+i*75,dur:260,width:.12,seg:5,jitter:.16});sparks(p,volt,{start:time+i*75,n:4,spread:.3,high:.3,size:.06});}
+      const light=takeFxLight('#bfe0ff',5.5);
+      later(hitAt,()=>{lightningStrike(target,{light,power:55,size:.9});quake(.1,300);});
+      return hold(time,hitAt);
     },
     'Abrir las aguas':({from,target,area,time})=>{
-      streak(from,target,'#a8f0ff',{start:time+60,dur:240,width:.08,y:.5});
-      shock(target,'#bff4ff',{start:time+180,size:1.2,dur:500});
-      const order=[...area].sort((a,b)=>a.distanceTo(target)-b.distanceTo(target));
-      order.forEach((p,i)=>{const t0=time+200+i*60;spike(p,'#9fe8ff',{start:t0,h:1,w:.26,tilt:(Math.random()-.5)*.3});sparks(p,frost,{start:t0,n:6});});
-      setTimeout(()=>quake(.07,260),200);
+      // Clava la lanza: una grieta de escarcha llega hasta la T y el hielo brota casilla a casilla, apartándolos.
+      const hit=time+SLAM;
+      {const steps=Math.max(1,Math.round(from.distanceTo(target)/.5));
+        for(let i=1;i<=steps;i++){const q=from.clone().lerp(target,i/steps);frostPatch(q,{start:hit-60+i*25,size:.55,dur:1100,opacity:.7});}}
+      const light=takeFxLight('#9fdcff',5);flash(light,target,{start:hit,power:35,dur:700});
+      [...area].sort((a,b)=>a.distanceTo(from)-b.distanceTo(from)).forEach((p,i)=>{const t0=hit+60+i*45;
+        const out=Math.atan2(p.x-target.x,p.z-target.z);
+        iceCrystal(p,{start:t0,h:.75+Math.random()*.25,w:.24,tilt:p.distanceTo(target)>.1?.35:0,yaw:out});
+        iceShards(p,{start:t0,n:5,spread:.5,high:.6});frostPatch(p,{start:t0,size:1});});
+      coldMist(target,{start:hit+120,n:6,spread:1.2});
+      later(hit,()=>quake(.08,260));
+      return hold(time,hit);
     },
     'Lanza cargada':({from,target,time})=>{
-      for(let i=0;i<3;i++){const a0=i/3*Math.PI*2;const m=glowPiece('orb','#fff36b',from.x,.7,from.z,.12,.12,.12);add(m,time,260,t=>{const a=a0+t*9;m.position.set(from.x+Math.cos(a)*.35,.7,from.z+Math.sin(a)*.35);m.scale.setScalar(.12*(1-t*.5));});}
-      const d=Math.max(140,from.distanceTo(target)*45);
-      javelin(from,target,'#fff36b',{start:time+180,dur:d});
-      const hit=time+180+d;
-      skybolt(target,'#fff36b',{start:hit});sparks(target,volt,{start:hit,n:12});
-      setTimeout(()=>quake(.06),hit-time);
+      // Carga la lanza de estática y la arroja: vuela crepitando y cae con un rayo sobre la presa.
+      staticCrawl(from,{start:time,dur:THROW+120,radius:.4,y:.9});
+      const d=Math.max(140,from.distanceTo(target)*45),go=time+THROW,hit=go+d;
+      javelin(from,target,'#bfe4ff',{start:go,dur:d});
+      const A=from.clone(),B=target.clone();A.y=B.y=.62;
+      for(let k=0;k<(reduced?1:3);k++){const t0=go+k*d/3;arc(A.clone().lerp(B,k/3),A.clone().lerp(B,(k+1)/3),{start:t0,dur:d/3+80,width:.08,seg:5,jitter:.12});}
+      const light=takeFxLight('#bfe0ff',5);
+      later(hit,()=>{lightningStrike(target,{light,power:50,size:.8});quake(.07,220);});
+      return hold(time,hit);
     },
     'Barrido':({from,target,area,time})=>{
-      const dir=Math.atan2(target.z-from.z,target.x-from.x);
-      sweep(from,dir-.9,dir+.9,from.distanceTo(target),'#a8f0ff',{start:time+80,dur:380});
-      area.forEach((p,i)=>{const t0=time+140+i*70;spike(p,'#bff4ff',{start:t0,h:.6,tilt:(Math.random()-.5)*.6});sparks(p,frost,{start:t0,n:6});});
+      // Barrido helado: la lanza deja un abanico de esquirlas y la escarcha cubre la franja.
+      const hit=time+SWEEP;
+      const dir=Math.atan2(target.z-from.z,target.x-from.x),r=from.distanceTo(target);
+      for(let i=0;i<7;i++){const a=dir-.8+1.6*i/6;const p=new T.Vector3(from.x+Math.cos(a)*r,0,from.z+Math.sin(a)*r);iceShards(p,{start:hit-60+i*22,n:3,spread:.4,high:.5});}
+      const light=takeFxLight('#9fdcff',5);flash(light,target,{start:hit,power:30,dur:600});
+      area.forEach((p,i)=>{const t0=hit+i*50;iceCrystal(p,{start:t0,h:.55,w:.2,tilt:(Math.random()-.5)*.5});frostPatch(p,{start:t0,size:1});});
+      coldMist(target,{start:hit+80,n:5,spread:1});
+      return hold(time,hit);
     },
     'Lanza abisal':({from,target,time})=>{
-      for(let i=0;i<(reduced?4:12);i++){const a0=i/12*Math.PI*2;const m=glowPiece('gem',i%2?'#2f6fd6':'#a8f0ff',target.x,.4,target.z,.13,.13,.13);
-        add(m,time+i*12,420,t=>{const a=a0+t*6,r=1.1*(1-t);m.position.set(target.x+Math.cos(a)*r,.4+t*.2,target.z+Math.sin(a)*r);m.scale.setScalar(.14*(1-t*.5));});}
-      streak(from,target,'#4f8fe0',{start:time+60,dur:260,width:.1,y:.6});
-      spike(target,'#7fd4ff',{start:time+380,h:1.5,w:.4,dur:620});sparks(target,frost,{start:time+380,n:14,high:1.1});
-      shock(target,'#2f6fd6',{start:time+380,size:1,dur:450});
-      setTimeout(()=>quake(.09,300),380);
+      // El abismo se arremolina bajo la presa y la estocada la empala con un cristal enorme que brota del suelo.
+      for(let i=0;i<(reduced?4:12);i++){const a0=i/12*Math.PI*2;const m=glowPiece('gem',i%2?'#2f6fd6':'#a8f0ff',target.x,.3,target.z,.13,.13,.13);
+        add(m,time+i*10,THRUST+60,t=>{const a=a0+t*6,r=1.1*(1-t);m.position.set(target.x+Math.cos(a)*r,.3+t*.2,target.z+Math.sin(a)*r);m.scale.setScalar(.14*(1-t*.5));});}
+      frostPatch(target,{start:time,size:1.6,dur:1600,opacity:.5});
+      const hit=time+THRUST;
+      thrustTrail(from,target,{start:hit-70,dur:220,color:'#4f8fe0',core:'#cfeaff',width:.14});
+      const light=takeFxLight('#7fb8ff',5);
+      iceImpact(target,{start:hit,size:1.3,crystals:4,light,power:45});
+      iceCrystal(target,{start:hit,h:1.5,w:.42,tilt:.15,dur:1100});
+      later(hit,()=>quake(.1,300));
+      return hold(time,hit);
     },
     'Eclipse':({from,time})=>{
       // La oscuridad se extiende por el suelo desde la Valkyria y luego se retira.
@@ -2138,13 +2306,16 @@ void main(){
       const rim=reduced?12:36;
       for(let i=0;i<rim;i++){const a=i/rim*Math.PI*2;const m=glowPiece('gem',i%3?'#b9a3ff':'#ffffff',from.x,.12,from.z,.16,.16,.16);
         add(m,time,1300*.45,t=>{const r=(.2+reach*Math.min(1,t/.78))/2;m.position.set(from.x+Math.cos(a)*r,.12+Math.sin(t*9+i)*.05,from.z+Math.sin(a)*r);m.scale.setScalar(.17*(1-t*.6));});}
-      dome(from,'#8f6bff',{start:time,size:1,dur:500,opacity:.45});
+      // Luz violeta que se apaga con la sombra; sobre cada enemigo, humo negro que le cae encima (pierde alcance).
+      const light=takeFxLight('#8f6bff',6);flash(light,from,{start:time+RAISE,power:35,dur:1100,y:1.4});
+      motes(from,{start:time+RAISE,n:16,colors:['#b9a3ff','#ffffff','#5a3ad0'],radius:.5,high:1.6});
       for(const u of state.units.filter(u=>u.enemy&&u.hp>0)){
-        const p=logical(state,u.pos);
-        dome(p,'#6a4fd0',{start:time+350+p.distanceTo(from)*35,size:.8,dur:500,y:.9,opacity:.5});
-        const m=glowPiece('orb','#2a1650',p.x,1.3,p.z,.3,.3,.3,.9);add(m,time+350,600,t=>{m.scale.setScalar(.35*(1-t));m.position.y=1.3-t*.4;});
+        const p=logical(state,u.pos),t0=time+350+p.distanceTo(from)*35;
+        for(let i=0;i<(reduced?2:5);i++){const ox=(Math.random()-.5)*.5,oz=(Math.random()-.5)*.5,s0=.35+Math.random()*.2;
+          puff(p.x+ox,1.6,p.z+oz,'#1a0f2e',s0,{start:t0+i*40,dur:800,smoke:true,opacity:0,update:(v,_n,sp,m)=>{sp.position.y=1.6-v*1.2;sp.scale.setScalar(s0*(1+v*.8));m.opacity=.6*Math.sin(v*Math.PI);}});}
+        sparks(p,['#b9a3ff','#5a3ad0'],{start:t0+300,n:6,spread:.4,high:.4,size:.06});
       }
-      quake(.05,400);
+      later(time+RAISE,()=>quake(.05,400));
     },
     // ── Arquero: tensa, suelta y la flecha vuela (recta o en parábola). ──
     'Flecha helada':({from,target,time})=>{
@@ -2332,10 +2503,16 @@ void main(){
       return hold(time,land);
     },
     'Furia':({from,time})=>{
-      flames(from,{start:time+60,n:8,radius:.45,h:1.1,dur:700});
-      shock(from,'#ff5a1f',{start:time+60,size:1.1,dur:450,thick:2});dome(from,'#ff3a1a',{start:time,size:.9,dur:500,opacity:.35});
-      sparks(from,fire,{start:time+120,n:14,high:1.2,spread:.5});
-      quake(.05,240);
+      // Alza la lanza y arde: llamarada a sus pies, remolino de fuego que sube y brasas.
+      const t0=time+RAISE;
+      const light=takeFxLight('#ff8a3a',5);flash(light,from,{start:t0,power:45,dur:900,y:.9});
+      fireBurst(from,{start:t0,scale:.5,smoke:4});
+      for(let i=0;i<(reduced?4:14);i++){const a0=i/14*Math.PI*2,s0=.28+Math.random()*.12;
+        puff(from.x,.1,from.z,i%3?'#ff7a2e':'#ffd36b',s0,{start:t0+i*18,dur:700,update:(u,_n,s,m)=>{const a=a0+u*5,r=.45*(1-u*.5);
+          s.position.set(from.x+Math.cos(a)*r,.1+u*1.6,from.z+Math.sin(a)*r);s.scale.setScalar(s0*(1-u*.6));m.opacity=.9*Math.sin(u*Math.PI);}});}
+      embers(from,{start:t0+80,n:16,spread:.8,high:1.6});
+      later(t0,()=>quake(.05,240));
+      return 0;
     },
   };
   /** Pose de la Valkyria según la habilidad. */

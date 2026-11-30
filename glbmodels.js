@@ -75,8 +75,11 @@ function tameRootMotion(clip,k){
 
 /** Personaje riggeado de Meshy con clips idle/walk/attack/hit/death. Un AnimationMixer elige el clip según el estado
  *  que manda isometric.js ({walking, swing, hurt, dying}); las acciones de una vez vuelven solas al bucle al acabar.
- *  `gear` pega objetos a huesos: {hueso:[objeto, posición, rotación]} en el espacio del modelo (metros). */
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={}}={}){
+ *  `gear` pega objetos a huesos: {hueso:[objeto, posición, rotación]} en el espacio del modelo (metros).
+ *  `moves` asigna un tramo de clip a cada acción del juego (model.action.type: draw, sky, toss, focus, shoot…):
+ *  {tipo:{clip, from, release, to, at, yaw}}. Reproduce el clip de `from` a `to` (segundos del clip) a la velocidad que
+ *  hace coincidir `release` con `at` ms tras empezar (cuando sale la flecha) y gira la figura `yaw` mientras dura. */
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={}}={}){
   const root=new T.Group(),figure=new T.Group();root.add(figure);
   const model=cloneSkinned(scene);figure.add(model);
   figure.scale.setScalar(size/height);
@@ -95,24 +98,36 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     if(c.name!=='idle'&&c.name!=='walk'){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true;}
     acts[c.name]=a;
   }
-  let cur=null,busy=null,last=null,hitSeen=false,dead=false;
+  let cur=null,busy=null,last=null,hitSeen=false,dead=false,lastAction=null,move=null,yaw=0;
   const play=(name,fade=.15)=>{
     const a=acts[name];if(!a||a===cur)return;
     a.reset().play();if(cur)a.crossFadeFrom(cur,fade,false);cur=a;
   };
   mixer.addEventListener('finished',e=>{if(e.action===busy&&!dead)busy=null;});
   play('idle',0);
-  const animate=(t,{swing=0,walking=false,hurt=false,dying=false,phase=0})=>{
+  /** Empieza el tramo de clip de una acción (ver `moves`). */
+  const startMove=m=>{
+    const a=acts[m.clip];if(!a)return;
+    a.reset();a.timeScale=(m.release-m.from)/(m.at/1000);a.time=m.from;a.play();
+    if(cur&&cur!==a)a.crossFadeFrom(cur,.12,false);cur=a;busy=a;move=m;
+  };
+  const animate=(t,{swing=0,walking=false,hurt=false,dying=false,phase=0,action=null})=>{
     if(last===null&&acts.idle)acts.idle.time=(phase*.37)%acts.idle.getClip().duration;
     const dt=last===null?0:Math.min(.1,Math.max(0,t-last));last=t;
-    if(dying){if(!dead){dead=true;busy=acts.death;play('death',.1);}}
-    else if(!busy&&!walking&&Math.abs(swing)>.05){busy=acts.attack;play('attack',.08);}
-    else if(hurt&&!hitSeen&&busy!==acts.attack){hitSeen=true;busy=acts.hit;play('hit',.06);}
+    const fresh=action&&action!==lastAction;lastAction=action;
+    if(dying){if(!dead){dead=true;move=null;busy=acts.death;play('death',.1);}}
+    else if(fresh&&moves[action.type])startMove(moves[action.type]);
+    else if(!busy&&!walking&&acts.attack&&Math.abs(swing)>.05){busy=acts.attack;play('attack',.08);}
+    else if(hurt&&!hitSeen&&!move&&acts.hit&&busy!==acts.attack){hitSeen=true;busy=acts.hit;play('hit',.06);}
     if(!hurt)hitSeen=false;
     if(!busy)play(walking?'walk':'idle');
     mixer.update(dt);
+    if(move&&busy&&busy.time>=move.to){busy=null;move=null;play(walking?'walk':'idle',.2);}
+    yaw+=((move?.yaw||0)-yaw)*Math.min(1,dt*10);figure.rotation.y=yaw;
   };
-  return {root,figure,legs:[],arms:[],head,animate,ownDeath:true};
+  // Momento (ms) en que suelta la flecha en cada acción: isometric.js lo usa para lanzar el proyectil a tiempo.
+  const release=Object.fromEntries(Object.entries(moves).map(([k,m])=>[k,m.at]));
+  return {root,figure,legs:[],arms:[],head,animate,ownDeath:true,release};
 }
 
 /** Esqueleto de Meshy con la espada y el escudo del procedural (skeletonGear de models3d.js) en las manos. */
@@ -123,9 +138,27 @@ function meshySkeleton(data,{skeletonGear}={}){
     speeds:{walk:1.5,attack:2,hit:1.6,death:2.3},drift:{hit:.3}});
 }
 
-const builders={bat:meshyBat,skeleton:meshySkeleton};
+/** Arquero de Meshy: arco del procedural (bowGear de models3d.js) en la mano izquierda y un tramo de clip por pose
+ *  de isometric.js (draw: disparo directo, sky: al cielo, toss: lanzar trampa, focus: concentrarse). El clip apunta
+ *  hacia su izquierda, así que gira la figura −90° mientras dispara. */
+function meshyArcher(data,{bowGear}={}){
+  const shot={clip:'shoot',from:2.3,release:4.0,to:4.8,at:600,yaw:-Math.PI/2};
+  const cast={clip:'cast',from:0,release:1.9,to:2.67,at:700};
+  return riggedCharacter(data,{size:1.25,head:1.25,
+    // Mano izquierda: su Y apunta por los dedos (al objetivo al disparar) y su Z hacia arriba. El arco va a lo largo de Z
+    // con la curva (su +X) hacia el objetivo; la empuñadura (x≈.1 en el arco) queda en la palma.
+    gear:bowGear?{LeftHand:[bowGear(),[0,-.02,0],[Math.PI/2,Math.PI/2,0]]}:{},
+    speeds:{walk:1.4,hit:1.6,death:2.3},drift:{hit:.3},
+    moves:{draw:shot,shoot:shot,push:shot,pull:shot,
+      sky:{clip:'shootBack',from:5.0,release:6.85,to:7.5,at:650,yaw:-Math.PI/2},
+      toss:{clip:'toss',from:1.9,release:3.0,to:4.2,at:400},
+      focus:cast,cast,support:cast}});
+}
+
+const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher};
 preload('bat','./models/murcielago5/murcielago5.glb');
 preload('skeleton','./models/esqueleto/esqueleto.glb');
+preload('tirador','./models/arquero/arquero.glb');
 
 /** Modelo GLB para ese tipo, o null si no hay (o aún no ha cargado). `helpers` trae piezas de models3d.js. */
 export function glbCreature(kind,helpers){

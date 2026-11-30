@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=236';
-import {teamTint} from './engine.js?v=236';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=237';
+import {teamTint} from './engine.js?v=237';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -2343,7 +2343,9 @@ void main(){
     'Dardo pestilente':'draw','Ramo helado':'draw','Contagio':'draw','Flecha Rastreadora':'draw',
     'Congelación prematura':'sky','Flecha Explosiva':'sky','Tramposa':'toss','Trampita':'toss','Ojo de águila':'focus','Expansión de dominio':'focus'};
   /** Momento (ms) en que suelta la cuerda en cada pose. */
-  const bowRelease={draw:360,sky:400,toss:230,focus:260};
+  const baseRelease={draw:360,sky:400,toss:230,focus:260};
+  // El Arquero GLB (glbmodels.js) trae sus propios tiempos de suelta (model.release); se elige en cada evento.
+  let bowRelease=baseRelease;
   const poseLength={draw:620,sky:680,toss:460,focus:760,thrust:480,throw:560,slam:620,sweep:560,raise:820,guard:760,hop:420};
   /** Qué animación hace el que actúa, según el efecto y quién es. */
   function actionFor(unit,effect){
@@ -2389,6 +2391,7 @@ void main(){
         dur:pose==='charge'?260+travel*80:pose==='leap'?620:pose?poseLength[pose]:null};
       if(travel>.01)model.root.rotation.y=Math.atan2(target.x-from.x,target.z-from.z);
     }
+    bowRelease=model?.release?{...baseRelease,...model.release}:baseRelease;
     if(event.name&&skillFx[event.name]){
       // Devuelve cuánto esperar antes de mostrar el daño (p. ej., hasta que la flecha llega).
       return skillFx[event.name]({from,target,area:(event.area||[event.pos]).map(pos=>logical(state,pos)),time,travel,event})||0;
@@ -2497,7 +2500,7 @@ void main(){
       // Las animaciones de reposo se mantienen siempre (son suaves), incluso con movimiento reducido.
       const breath=Math.sin(now*.0028+model.phase);
       if(model.animate){
-        model.animate(now/1000,{gait,swing,walking:!!walk,reduced:false,phase:model.phase,hurt:!!model.hurt,dying:!!model.dying});
+        model.animate(now/1000,{gait,swing,walking:!!walk,reduced:false,phase:model.phase,hurt:!!model.hurt,dying:!!model.dying,action:at<1?act:null});
       }else{
         const t=now/1000+model.phase;
         const idle=walk?0:1;

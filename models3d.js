@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {glbCreature} from './glbmodels.js?v=236';
+import {glbCreature} from './glbmodels.js?v=237';
 
 const shapes={
   cube:new T.BoxGeometry(1,1,1),
@@ -701,7 +701,7 @@ function plant(kind){
   return {root,figure,legs:[],arms:[],head:(mother?1.15:1.05)*size,animate};
 }
 export function miniature(kind,tint=null) {
-  const glb=glbCreature(kind,{skeletonGear});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
+  const glb=glbCreature(kind,{skeletonGear,bowGear});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
   if(creatures[kind])return creatures[kind](kind);
   if(ps1Kits[kind])return ps1Hero(kind,tint);
   let [body,accent,dark,skin]=looks[kind]||looks.enemy;
@@ -1223,18 +1223,8 @@ const ps1Builders={
     lp(body,P.prism6,k.leather,[.1,.9,-.17],[0,0,-.35],[.1,.38,.1]);              // carcaj
     for(const dx of [-.03,0,.03]){lp(body,P.box,'#d9cfb4',[.18+dx,1.14,-.17],[0,0,-.35],[.012,.12,.012]);lp(body,P.cone6,'#c84a3a',[.21+dx,1.2,-.17],[0,0,-.35],[.04,.06,.015]);}
     arms.forEach((arm,i)=>ps1Arm(arm,i?1:-1,k,{bracer:k.leather}));
-    // Arco largo curvo: segmentos que siguen un arco.
-    const bp=[];
-    const seg=7,R=.42;
-    for(let i=0;i<seg;i++){
-      const a0=-1+2*i/seg,a1=-1+2*(i+1)/seg;
-      const p0=[Math.cos(a0*.8)*R-R*.75,Math.sin(a0*.8)*R],p1=[Math.cos(a1*.8)*R-R*.75,Math.sin(a1*.8)*R];
-      const len=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]);
-      lp(bp,P.box,i===3?k.leather:'#7a5232',[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2,0],[0,0,Math.atan2(p1[0]-p0[0],p1[1]-p0[1])*-1],[.035,len+.01,.03]);
-    }
-    lp(bp,P.box,'#e8e2d0',[Math.cos(.8)*R-R*.75,0,0],[0,0,0],[.006,Math.sin(.8)*R*2,.006]);
     // −π/2: la curva del arco mira al frente (al enemigo) y la cuerda queda hacia el arquero, también al disparar.
-    const bow=fuse(bp,'bow');bow.rotation.y=-Math.PI/2;bow.position.set(0,.05,.02);
+    const bow=archerBow(k);bow.rotation.y=-Math.PI/2;bow.position.set(0,.05,.02);
     arms[0].getObjectByName('held').add(bow);
     return {height:1.36};
   },
@@ -1434,6 +1424,22 @@ const BONE='#d8cfb4',BONE_DARK='#9a9078';
 /** Esqueleto: huesos finos, costillar abierto, cráneo con cuencas y espada oxidada. */
 /** Espada oxidada (empuñadura en el origen, hoja hacia +Y) y escudo redondo rajado del esqueleto. Los usan el
  *  esqueleto procedural y el de Meshy (glbmodels.js, pegados a los huesos de las manos). */
+/** Arco largo curvo del Arquero (segmentos que siguen un arco, con cuerda), en el plano XY con la curva hacia +X. */
+function archerBow(k){
+  const bp=[];
+  const seg=7,R=.42;
+  for(let i=0;i<seg;i++){
+    const a0=-1+2*i/seg,a1=-1+2*(i+1)/seg;
+    const p0=[Math.cos(a0*.8)*R-R*.75,Math.sin(a0*.8)*R],p1=[Math.cos(a1*.8)*R-R*.75,Math.sin(a1*.8)*R];
+    const len=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]);
+    lp(bp,P.box,i===3?k.leather:'#7a5232',[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2,0],[0,0,Math.atan2(p1[0]-p0[0],p1[1]-p0[1])*-1],[.035,len+.01,.03]);
+  }
+  lp(bp,P.box,'#e8e2d0',[Math.cos(.8)*R-R*.75,0,0],[0,0,0],[.006,Math.sin(.8)*R*2,.006]);
+  return fuse(bp,'bow');
+}
+/** Arco del Arquero para el modelo GLB de Meshy (glbmodels.js lo pega al hueso de la mano izquierda). */
+function bowGear(){return archerBow(ps1Kits.tirador);}
+
 function skeletonGear(){
   const w=[];
   lp(w,P.box,'#8a6a4a',[0,.26,0],[0,0,.04],[.055,.42,.016]);                        // hoja oxidada

@@ -294,8 +294,10 @@ function meshyNinja(data,{daggerGear,tint}={}){
   const throwMove={clip:'throw',from:.15,release:.55,to:1.2,at:120};
   return riggedCharacter(data,{size:1.2,head:1.2,tint,tintBand:TINT_PURPLE,
     gear:daggerGear?{RightHand:[daggerGear(),[0,.06,0],[Math.PI/2,0,0]],LeftHand:[daggerGear(),[0,.06,0],[Math.PI/2,0,0]]}:{},
-    speeds:{walk:1.2,hit:1.6,death:2.3},
-    drift:{combo:.2,stab:.25,heavy:.25,spin:[0,.4],throw:.2,dash:0,kneel:.3,hit:.3},
+    // El clip de caminar trae avance propio (la cadera se adelanta ~1,7 m por ciclo): se le quita (drift walk:1) para
+    // que el movimiento lo ponga solo el juego, y va a ×2,2 para que los pasos acompañen el avance sin patinar.
+    speeds:{walk:2.2,hit:1.6,death:2.3},
+    drift:{walk:1,combo:.2,stab:.25,heavy:.25,spin:[0,.4],throw:.2,dash:0,kneel:.3,hit:.3},
     moves:{
       combo:{clip:'combo',from:.3,release:.9,to:1.45,at:170},
       stab:{clip:'stab',from:.55,release:1.3,to:2.1,at:170},

@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=242';
-import {teamTint} from './engine.js?v=242';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=243';
+import {teamTint} from './engine.js?v=243';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1293,19 +1293,16 @@ export function createIso(mount,onCell){
     if(event.blink&&event.style==='bolt'){
       // Balestra: desaparece en un relámpago y reaparece detrás del objetivo.
       const end=points.at(-1),time=performance.now();
-      for(const [p,d] of [[points[0],0],[end,120]]){skybolt(p,'#fff36b',{start:time+d});sparks(p,volt,{start:time+d,n:8});}
+      // Impacto Trueno: desaparece en un rayo y reaparece al final con un chispazo.
+      for(const [p,d] of [[points[0],0],[end,120]])voltImpact(p,{start:time+d,size:.8,arcs:3});
+      {const light=takeFxLight('#bfe0ff',4.5);flash(light,end,{start:time+120,power:40,dur:400});}
       model.root.visible=false;
       return new Promise(resolve=>setTimeout(()=>{model.root.position.copy(end);model.root.visible=true;model.hurt=null;resolve();},150));
     }
     if(event.blink){
       // Teletransporte: nube de sombra en el origen, aparece de golpe en el destino.
       const time=performance.now(),end=points.at(-1);
-      for(const [p,delay] of [[points[0],0],[end,140]])for(let j=0;j<(reduced?3:7);j++){
-        const angle=j/7*Math.PI*2,r=.12+(j%3)*.07;
-        const puff=piece(transient,'orb',j%2?'#2a1838':'#7d4fb0',p.x+Math.cos(angle)*r,.25+(j%3)*.18,p.z+Math.sin(angle)*r,.22,.22,.22,j%2===0);
-        puff.visible=!delay;
-        effects.push({mesh:puff,start:time+delay,duration:460,fade:true,size:.24});
-      }
+      for(const [p,delay] of [[points[0],0],[end,140]])smokeBurst(p,{start:time+delay,n:6,size:.7,dur:900,colors:['#5e4e86','#7d6cae','#463a66'],rise:.4});
       model.root.position.copy(points[0]);
       model.root.visible=false;
       return new Promise(resolve=>setTimeout(()=>{model.root.position.copy(end);model.root.visible=true;model.hurt=null;resolve();},170));
@@ -1855,6 +1852,60 @@ void main(){
       puff(q.x,q.y+(Math.random()-.5)*.15,q.z,'#f4efe2',s0,{start:start+dur*.3+i*15,dur:320,update:(u,_n,sp,m)=>{
         sp.position.set(q.x+dir.x*u*.5,q.y,q.z+dir.z*u*.5);sp.scale.set(s0*(1+u*2.2),s0*.45,1);m.opacity=.35*(1-u);}});}
   }
+  // ── Cortes del Ninja: tajos en media luna, humo que se queda flotando. ──
+  /**
+   * Tajo en media luna alrededor de `c`: una cinta curva, afilada por los extremos, que barre el arco en `dur` ms
+   * (la cola persigue a la punta) y se apaga. `dir` es hacia dónde va el golpe; `tilt` inclina el plano del corte
+   * (0 = horizontal, ±0,8 = diagonal) y `flip` invierte el sentido. Material de destello normal (sin tirón).
+   */
+  function slashArc(c,dir,{start=performance.now(),dur=200,color='#ffffff',core='#ffffff',radius=.6,width=.2,span=2.4,tilt=0,y=.6,flip=false,glow=.75}={}){
+    const fwd=dir.clone().setY(0);if(fwd.lengthSq()<1e-6)fwd.set(0,0,1);fwd.normalize();
+    const side=new T.Vector3(fwd.z,0,-fwd.x);
+    const v=side.clone().multiplyScalar(Math.cos(tilt)).add(new T.Vector3(0,Math.sin(tilt),0)).normalize();
+    const C=c.clone();C.y=y;
+    const seg=14,n=seg+1,a0=(flip?1:-1)*span/2,a1=-a0;
+    const P=a=>C.clone().addScaledVector(fwd,Math.cos(a)*radius-radius*.55).addScaledVector(v,Math.sin(a)*radius);
+    const mk=(w,col,op)=>{
+      const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(n*6),3));
+      g.setAttribute('normal',new T.BufferAttribute(new Float32Array(n*6).map((_,k)=>k%3===1?1:0),3));
+      const idx=[];for(let i=0;i<seg;i++){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}g.setIndex(idx);
+      const m=new T.Mesh(g,new T.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,blending:T.AdditiveBlending}));
+      m.frustumCulled=false;m.visible=false;transient.add(m);return {m,w,op};};
+    const layers=[mk(width,color,glow),mk(width*.3,core,.8)];
+    const p=new T.Vector3(),rad=new T.Vector3();
+    // La cinta es plana y de una cara: según el sentido del corte quedaría de espaldas a la cámara (y no se vería).
+    // Si su normal no mira a la cámara, se intercambian los bordes exterior e interior para darle la vuelta.
+    // Se comprueba con el primer triángulo dibujado y, si mira hacia atrás, se rehace con los bordes cambiados.
+    let swap=1,checked=false;const e1=new T.Vector3(),e2=new T.Vector3(),q0=new T.Vector3();
+    const write=t=>{
+      const head=Math.min(1,t/.45),back=Math.max(0,head-.7*(1-Math.max(0,t-.45)/.55)),fade=t<.45?1:1-(t-.45)/.55;
+      for(const L of layers){const arr=L.m.geometry.attributes.position.array;
+        for(let i=0;i<n;i++){const u=i/seg,k=back+(head-back)*u,a=a0+(a1-a0)*k;
+          p.copy(P(a));rad.copy(p).sub(C).normalize();
+          const h=swap*L.w*fade*Math.pow(u,.7)*Math.pow(1-u,.3)*1.6/2;
+          arr[i*6]=p.x+rad.x*h;arr[i*6+1]=p.y+rad.y*h;arr[i*6+2]=p.z+rad.z*h;
+          arr[i*6+3]=p.x-rad.x*h;arr[i*6+4]=p.y-rad.y*h;arr[i*6+5]=p.z-rad.z*h;}
+        L.m.geometry.attributes.position.needsUpdate=true;L.m.visible=true;L.m.material.opacity=L.op*fade;}
+    };
+    effects.push({mesh:layers[0].m,start,duration:dur,update:t=>{
+      write(t);
+      if(!checked){const a=layers[0].m.geometry.attributes.position.array,k=Math.floor(seg/2)*6;
+        q0.fromArray(a,k);e1.fromArray(a,k+3).sub(q0);e2.fromArray(a,k+6).sub(q0);e1.cross(e2);
+        if(e1.lengthSq()>1e-12){checked=true;camera.getWorldDirection(_view);if(e1.dot(_view)>0){swap=-1;write(t);}}}
+    },end:()=>{for(const L of layers){transient.remove(L.m);L.m.geometry.dispose();}}});
+  }
+  /** Sangre: salpicadura roja oscura que salta y cae (la de veneno con otros colores). */
+  const blood=(p,{start=performance.now(),n=10,spread=.6,high=.5,y=.6}={})=>splash(p,{start,n,spread,high,y,color:'#9a1020',tint:'#e8354a'});
+  /** Humo de verdad en `p`: bocanadas grises oscuras que se hinchan, suben un poco y se quedan flotando. */
+  function smokeBurst(p,{start=performance.now(),n=8,size=1,dur=1200,spread=.55,rise=.45,colors=['#6e6c7a','#8e8c9a','#55535f'],opacity=.85}={}){
+    for(let i=0;i<(reduced?Math.ceil(n/3):n);i++){
+      const a=Math.random()*Math.PI*2,r=Math.random()*spread*size,v=(.15+Math.random()*.35)*size,s0=(.45+Math.random()*.3)*size,spin=(Math.random()-.5)*1.5;
+      puff(p.x+Math.cos(a)*r,.2,p.z+Math.sin(a)*r,colors[i%colors.length],s0,{start:start+i*20,dur:dur*(.75+Math.random()*.4),smoke:true,opacity:0,update:(u,_n,s,m)=>{
+        const o=1-Math.pow(1-u,3);
+        s.position.set(p.x+Math.cos(a)*(r+v*o),.2+rise*o+Math.random()*.002,p.z+Math.sin(a)*(r+v*o));s.scale.setScalar(s0*(1+o*1.2));
+        m.rotation=spin*u*2;m.opacity=opacity*(u<.12?u/.12:1-Math.pow((u-.12)/.88,2));}});
+    }
+  }
   // ── Rayo de verdad (Valkyria): cintas eléctricas quebradas que parpadean, chispazos y luz blanca azulada. ──
   const _view=new T.Vector3();
   /**
@@ -2056,6 +2107,8 @@ void main(){
   /** Coreografías de cada habilidad: ctx = {from, target, area (vectores), time, travel}. */
   // Momento (ms) en que la lanza golpea en cada pose de la Valkyria (ver spearPose y poseLength).
   const THRUST=200,SLAM=320,SWEEP=260,THROW=250,RAISE=290;
+  // Ninja: golpe de la animación genérica 'melee' (giro del torso, ~35 % de 460 ms).
+  const N_HIT=170;
   // Salto valiente: se agacha (LEAP_TAKEOFF), vuela en parábola (LEAP_AIR, el mismo tiempo que su `move` con style
   // 'leap') y clava la lanza al aterrizar (LEAP). El efecto solo hace esperar hasta el despegue, para que la cola mueva
   // a la Valkyria mientras dura el salto; el daño (que va detrás del movimiento) aparece al caer.
@@ -2063,102 +2116,144 @@ void main(){
   const skillFx={
     // ── Ninja ── (sangre carmesí, hojas verdes, humo gris y rayo amarillo; nada reutilizado del Mago)
     'Viscerar':({from,target,time})=>{
-      const side=new T.Vector3(target.z-from.z,0,from.x-target.x).normalize().multiplyScalar(.28);
-      streak(from.clone().add(side),target.clone().sub(side),'#ffd9d9',{start:time+70,dur:200,width:.08,y:.62});
-      streak(from.clone().sub(side),target.clone().add(side),'#ff3b4e',{start:time+150,dur:220,width:.1,y:.55});
-      sparks(target,['#8a0f1f','#c8203a','#ff6b7f'],{start:time+200,n:14,size:.09,y:.55,high:.5});
-      setTimeout(()=>quake(.05,200),200);
+      // Dos tajos en aspa con las dagas y la sangre salta.
+      const dir=target.clone().sub(from);const hit=time+N_HIT;
+      slashArc(target,dir,{start:hit-60,dur:190,color:'#ffd9d9',tilt:.7,radius:.5});
+      slashArc(target,dir,{start:hit+10,dur:190,color:'#ff3b4e',core:'#ffd0d6',tilt:-.7,radius:.5,flip:true});
+      blood(target,{start:hit,n:12});sparks(target,['#ffffff','#ff6b7f'],{start:hit,n:6,size:.07,y:.6,spread:.4});
+      later(hit,()=>quake(.05,200));
+      return hold(time,hit);
     },
     'Capa de invisibilidad':({from,time})=>{
-      dome(from,'#4b3d6e',{start:time+40,size:1,dur:620,opacity:.45});
-      cloud(from,['#6a6f80','#9a9fb0','#3b3f4d'],{start:time+120,n:12,size:.8,dur:900});
-      sparks(from,['#c9bdf2','#7b6cb0'],{start:time+160,n:8,high:1,size:.07});
+      // Se envuelve en humo violeta oscuro que la tapa y se disipa; motas violetas que se apagan.
+      smokeBurst(from,{start:time+60,n:12,size:1.05,dur:1300,colors:['#5e4e86','#7d6cae','#463a66'],rise:.6});
+      motes(from,{start:time+200,n:12,colors:['#c9bdf2','#7b6cb0'],radius:.45,high:1.2,dur:800});
+      const light=takeFxLight('#7b6cb0',4);flash(light,from,{start:time+60,power:20,dur:700,y:.8});
+      return 0;
     },
     'Paso Kinkou':({from,target,time})=>{
-      cloud(from,['#5b5f6e','#8d93a3'],{start:time,n:8,size:.6,dur:600});
-      streak(from,target,'#b9a6ff',{start:time+40,dur:240,width:.06,y:.5});
-      shock(target,'#b9a6ff',{start:time+200,size:.7,dur:320});
-      sparks(target,['#e2d8ff','#9a7dff'],{start:time+200,n:8,size:.07});
+      // Se esfuma en humo (el salto lo dibuja el movimiento) dejando una estela violeta tenue.
+      thrustTrail(from,target,{start:time+40,dur:220,color:'#7b6cb0',core:'#d8ccff',width:.12,y:.55,air:false});
+      return 60;
     },
     'Concentración':({from,time})=>{
-      shock(from,'#ffd76a',{start:time+60,size:.9,dur:420});shock(from,'#ffd76a',{start:time+260,size:.6,dur:360});
-      for(let i=0;i<5;i++){const a=i/5*Math.PI*2;const m=glowPiece('gem','#ffe7a0',from.x+Math.cos(a)*.45,.2,from.z+Math.sin(a)*.45,.1,.1,.1);
-        add(m,time+120+i*70,520,u=>{m.position.y=.2+u*.9;m.position.x=from.x+Math.cos(a+u*2)*.45*(1-u);m.position.z=from.z+Math.sin(a+u*2)*.45*(1-u);m.scale.setScalar(.12*(1-u*.6));});}
+      // Respira hondo: motas doradas que suben en espiral y un pulso cálido de luz (sin anillos).
+      motes(from,{start:time+60,n:16,colors:['#ffd76a','#fff1cf','#ffb347'],radius:.5,high:1.3,dur:800});
+      const light=takeFxLight('#ffd76a',3.5);flash(light,from,{start:time+80,power:18,dur:700,y:.9});
+      puff(from.x,.8,from.z,'#ffd76a',.5,{start:time+80,dur:600,update:(u,_n,sp,m)=>{sp.scale.setScalar(.5+u*.5);m.opacity=.35*Math.sin(u*Math.PI);}});
+      return 0;
     },
     'Dagazo':({from,target,time})=>{
-      streak(from,target,'#c4ff8a',{start:time+70,dur:230,width:.09,y:.6});
-      sparks(target,['#9be05a','#5a9a2a','#c8203a'],{start:time+170,n:12,size:.08,y:.55});
-      cloud(target,toxic,{start:time+230,n:5,size:.4,dur:520});
+      // Cuchillada con la hoja untada: tajo verdoso, sangre y una nube de veneno que burbujea.
+      const dir=target.clone().sub(from);const hit=time+N_HIT;
+      slashArc(target,dir,{start:hit-60,dur:200,color:'#9be05a',core:'#e8ffd0',tilt:.4,radius:.5});
+      blood(target,{start:hit,n:8});
+      poisonImpact(target,{start:hit+40,size:.6});
+      return hold(time,hit);
     },
     'Shuriken':({from,target,time})=>{
-      // Estrella de acero que gira en vuelo; el daño espera a que llegue.
+      // Estrella de acero que gira en vuelo con un destello que la sigue; al clavarse, chispas y sangre.
       const A=from.clone(),B=target.clone();A.y=B.y=.65;
-      const dur=Math.max(160,A.distanceTo(B)*55);
+      const dur=Math.max(160,A.distanceTo(B)*55),go=time+120;
       const star=new T.Group();star.visible=false;transient.add(star);
       for(let i=0;i<4;i++){const blade=piece(star,'cone','#dfe6f2',0,0,0,.07,.22,.03);blade.rotation.z=i*Math.PI/2;blade.position.set(Math.sin(i*Math.PI/2)*.1,Math.cos(i*Math.PI/2)*.1,0);}
       piece(star,'disc','#6c7486',0,0,0,.08,.03,.08).rotation.x=Math.PI/2;
-      effects.push({mesh:star,start:time+120,duration:dur,update:t=>{star.position.lerpVectors(A,B,t);star.rotation.set(Math.PI/2,0,t*30);}});
-      sparks(target,['#ffffff','#c8203a','#ff6b7f'],{start:time+120+dur,n:10,size:.08,y:.6});
-      return hold(time,time+120+dur);
+      let last=0;
+      effects.push({mesh:star,start:go,duration:dur,update:(t,now)=>{star.position.lerpVectors(A,B,t);star.rotation.set(Math.PI/2,0,t*30);
+        if(!reduced&&now-last>30){last=now;const q=star.position.clone();puff(q.x,q.y,q.z,'#e8eef8',.16,{start:now,dur:220,update:(u,_n,sp,m)=>{sp.scale.setScalar(.16*(1-u));m.opacity=.6*(1-u);}});}}});
+      thrustTrail(from,target,{start:go,dur:dur+80,color:'#c8d2e6',core:'#ffffff',width:.06,y:.65,tail:.35,air:false});
+      sparks(target,['#ffffff','#c8d2e6'],{start:go+dur,n:8,size:.07,y:.6});blood(target,{start:go+dur,n:8});
+      return hold(time,go+dur);
     },
     'Danza de las hojas':({from,area,time})=>{
-      sweep(from,0,Math.PI*2,1.1,'#9be05a',{start:time+40,dur:380,n:18});
-      sweep(from,Math.PI,Math.PI*3,2,'#5fae3a',{start:time+160,dur:420,n:24});
-      area.forEach(p=>{const t0=time+200+p.distanceTo(from)*60;sparks(p,['#c8203a','#9be05a','#e8ffd0'],{start:t0,n:5,size:.07,y:.5});});
-      setTimeout(()=>quake(.04,220),220);
+      // Gira sobre sí misma: tajos en círculo, primero cerca y luego a dos casillas, con hojas que salen volando.
+      const hit=time+N_HIT;
+      for(let i=0;i<6;i++){const a=i/6*Math.PI*2,d=new T.Vector3(Math.cos(a),0,Math.sin(a));const c=from.clone().addScaledVector(d,.6);
+        slashArc(c,d,{start:hit-80+i*30,dur:200,color:'#9be05a',core:'#f0ffe0',radius:.55,tilt:.15});}
+      for(let i=0;i<8;i++){const a=i/8*Math.PI*2+.4,d=new T.Vector3(Math.cos(a),0,Math.sin(a));const c=from.clone().addScaledVector(d,1.5);
+        slashArc(c,d,{start:hit+60+i*25,dur:220,color:'#5fae3a',core:'#e0ffc8',radius:.6,tilt:-.1});}
+      if(!reduced)for(let i=0;i<16;i++){const a=Math.random()*Math.PI*2,r0=.3,v=1.6+Math.random()*.8,s0=.09+Math.random()*.04;
+        puff(from.x,.5,from.z,i%2?'#7fc84a':'#c8e89a',s0,{start:hit-40+i*15,dur:650,update:(u,_n,sp,m)=>{const r=r0+v*u,aa=a+u*2.5;
+          sp.position.set(from.x+Math.cos(aa)*r,.5+Math.sin(u*Math.PI)*.4,from.z+Math.sin(aa)*r);m.rotation=u*8;m.opacity=1-u*u;}});}
+      area.forEach(p=>{if(p.distanceTo(from)<.1)return;blood(p,{start:hit+p.distanceTo(from)*70,n:4,spread:.4,high:.35});});
+      later(hit,()=>quake(.05,240));
+      return hold(time,hit);
     },
     'Kunai voltaico':({from,target,time,event})=>{
-      // Rebote: del enemigo anterior al siguiente, como un rayo.
-      if(event.trigger){bolt(from,target,'#fff36b',{start:time,dur:240,segments:5});sparks(target,volt,{start:time+60,n:6,size:.07});return 0;}
-      javelin(from,target,'#fff36b',{start:time+100,dur:Math.max(140,from.distanceTo(target)*45)});
-      const land=time+100+Math.max(140,from.distanceTo(target)*45);
-      bolt(new T.Vector3(target.x,1.6,target.z),target,'#ffffff',{start:land,dur:200});
-      sparks(target,volt,{start:land,n:10,size:.08});
+      // Rebote: el rayo salta del enemigo anterior al siguiente.
+      if(event.trigger){const A=from.clone(),B=target.clone();A.y=B.y=.6;arc(A,B,{start:time,dur:240,width:.12,seg:8,jitter:.22});voltImpact(target,{start:time+60,size:.6,arcs:2});return 120;}
+      // Kunai que vuela crepitando y se clava con un chispazo.
+      const d=Math.max(140,from.distanceTo(target)*45),go=time+100,land=go+d;
+      javelin(from,target,'#bfe4ff',{start:go,dur:d});
+      const A=from.clone(),B=target.clone();A.y=B.y=.62;
+      for(let k=0;k<(reduced?1:3);k++)arc(A.clone().lerp(B,k/3),A.clone().lerp(B,(k+1)/3),{start:go+k*d/3,dur:d/3+80,width:.07,seg:5,jitter:.1});
+      const light=takeFxLight('#bfe0ff',4.5);flash(light,target,{start:land,power:40,dur:450});
+      voltImpact(target,{start:land,size:.9});
       return hold(time,land);
     },
     'Raikiri':({from,target,time})=>{
-      streak(from,target,'#bfe6ff',{start:time+40,dur:180,width:.16,y:.6});
-      bolt(from,target,'#fff6a8',{start:time+60,dur:300,segments:8,jitter:.35});
-      skybolt(target,'#fff36b',{start:time+160});
-      sparks(target,volt,{start:time+170,n:16,size:.09,high:.9});
-      setTimeout(()=>quake(.08,260),170);
+      // La mano chisporrotea, se lanza y atraviesa al enemigo con un rayo; el cielo responde.
+      const dir=target.clone().sub(from);const hit=time+N_HIT;
+      staticCrawl(from,{start:time,dur:N_HIT+60,radius:.3,y:.7,every:45});
+      const A=from.clone(),B=target.clone();A.y=B.y=.6;
+      arc(A,B,{start:hit-50,dur:260,width:.26,seg:10,jitter:.25});
+      const light=takeFxLight('#bfe0ff',5);
+      later(hit,()=>{lightningStrike(target,{light,power:55,size:.8});quake(.08,260);});
+      return hold(time,hit);
     },
     'Impacto Trueno':({from,target,time})=>{
-      bolt(from,target,'#fff36b',{start:time,dur:320,segments:9,jitter:.28});
-      streak(from,target,'#ffffff',{start:time+20,dur:240,width:.18,y:.45});
-      shock(from,'#fff36b',{start:time,size:.7,dur:300});shock(target,'#fff36b',{start:time+180,size:1,dur:380});
-      sparks(target,volt,{start:time+180,n:12,size:.08});
-      setTimeout(()=>quake(.05,200),180);
+      // Se convierte en rayo y cruza la línea: el suelo chisporrotea a su paso (el destello lo dibuja el movimiento).
+      const A=from.clone(),B=target.clone();A.y=B.y=.55;
+      arc(A,B,{start:time,dur:300,width:.3,seg:12,jitter:.3});
+      arc(A,B,{start:time+30,dur:240,width:.12,seg:9,jitter:.2,color:'#ffffff'});
+      const steps=Math.max(1,Math.round(from.distanceTo(target)));
+      for(let i=0;i<=steps;i++){const p=from.clone().lerp(target,i/steps);sparks(p,volt,{start:time+i*30,n:4,spread:.3,high:.3,size:.06});}
+      later(time+120,()=>quake(.06,220));
+      return 60;
     },
     'Desarme':({from,target,time})=>{
-      streak(from,target,'#d7dbe6',{start:time+60,dur:180,width:.07,y:.7});
-      sparks(target,['#ffffff','#9aa3b5','#ffd27a'],{start:time+140,n:9,size:.07,y:.8,high:.4});
-      shock(target,'#9aa3b5',{start:time+160,size:.5,dur:280});
+      // Golpe seco al arma: tajo corto a la altura de las manos y chispas de metal que saltan.
+      const dir=target.clone().sub(from);const hit=time+N_HIT;
+      slashArc(target,dir,{start:hit-50,dur:170,color:'#d7dbe6',radius:.4,tilt:-.3,y:.8,span:1.8});
+      sparks(target,['#ffffff','#ffd27a','#9aa3b5'],{start:hit,n:12,size:.07,y:.8,high:.5,spread:.5});
+      splinters(target,{start:hit,n:6,y:.8,colors:['#9aa3b5','#d7dbe6','#5a5f6a']});
+      return hold(time,hit);
     },
     'Golpe mortal':({from,target,time})=>{
-      streak(from,target,'#ff2b3d',{start:time+90,dur:260,width:.2,grow:.5,y:.6});
-      sparks(target,['#8a0f1f','#ff2b3d','#ffffff'],{start:time+200,n:18,size:.1,high:.8});
-      shock(target,'#ff2b3d',{start:time+210,size:.8,dur:360});
-      setTimeout(()=>quake(.09,300),200);
+      // Tajo letal, amplio y rojo: la sangre salta, luz roja y temblor.
+      const dir=target.clone().sub(from);const hit=time+N_HIT;
+      slashArc(target,dir,{start:hit-70,dur:240,color:'#ff2b3d',core:'#ffd0d6',radius:.75,width:.3,tilt:.5,span:2.8});
+      blood(target,{start:hit,n:18,spread:.9,high:.7});
+      const light=takeFxLight('#ff3a4a',4);flash(light,target,{start:hit,power:30,dur:500});
+      later(hit,()=>quake(.09,300));
+      return hold(time,hit);
     },
     'Golpe de gracia':({from,target,time})=>{
-      const side=new T.Vector3(target.z-from.z,0,from.x-target.x).normalize().multiplyScalar(.35);
-      const up=new T.Vector3(0,0,0);
-      streak(target.clone().add(side).add(up),target.clone().sub(side),'#e8e2ff',{start:time+80,dur:180,width:.09,y:.75});
-      streak(target.clone().sub(side),target.clone().add(side),'#2a0f3a',{start:time+170,dur:200,width:.12,y:.45});
-      sparks(target,['#c8203a','#2a0f3a','#e8e2ff'],{start:time+220,n:12,size:.08});
+      // Dos cortes rápidos, uno horizontal y otro vertical, y la sangre.
+      const dir=target.clone().sub(from);const hit=time+N_HIT;
+      slashArc(target,dir,{start:hit-60,dur:170,color:'#e8e2ff',radius:.45,tilt:0,y:.7});
+      slashArc(target,dir,{start:hit+20,dur:180,color:'#9a6bd0',core:'#efe6ff',radius:.45,tilt:1.35,flip:true});
+      blood(target,{start:hit+20,n:10});sparks(target,['#e8e2ff','#9a6bd0'],{start:hit,n:6,size:.06,y:.65,spread:.4});
+      return hold(time,hit);
     },
     'Bomba de humo':({from,target,area,time})=>{
+      // Lanza la bomba en arco; al caer, un fogonazo y humo espeso que cubre toda la zona y se queda flotando.
       const A=from.clone(),B=target.clone();
       const bomb=glowPiece('orb','#3b3f4d',A.x,.6,A.z,.16,.16,.16,1,true);
       add(bomb,time+60,260,t=>{bomb.position.lerpVectors(A,B,t);bomb.position.y=.6+Math.sin(t*Math.PI)*.8;});
-      area.forEach((p,i)=>cloud(p,['#6a6f80','#9a9fb0','#4a4f5d'],{start:time+320+i*12,n:5,size:.7,dur:1100}));
-      shock(target,'#9a9fb0',{start:time+320,size:2.2,dur:520});
+      const land=time+320;
+      const light=takeFxLight('#ffffff',4);flash(light,target,{start:land,power:30,dur:300,y:.4});
+      sparks(target,['#ffffff','#c8ccd6'],{start:land,n:8,size:.06,spread:.5});
+      area.forEach(p=>smokeBurst(p,{start:land+p.distanceTo(target)*60,n:4,size:.9,dur:1700,rise:.35,opacity:.7}));
+      return hold(time,land);
     },
     'Huida magistral':({from,target,time})=>{
-      streak(from,target,'#ff6b7f',{start:time+70,dur:220,width:.12,y:.6});
-      sparks(target,['#8a0f1f','#c8203a'],{start:time+170,n:10,size:.08});
-      cloud(from,['#5b5f6e','#8d93a3'],{start:time+300,n:6,size:.5,dur:700});
+      // Tajo rápido y sangre; luego se envuelve en humo (si mata, se vuelve invisible).
+      const dir=target.clone().sub(from);const hit=time+N_HIT;
+      slashArc(target,dir,{start:hit-60,dur:190,color:'#ff6b7f',core:'#ffe0e4',radius:.5,tilt:-.6});
+      blood(target,{start:hit,n:12});
+      smokeBurst(from,{start:hit+180,n:6,size:.7,dur:1000,colors:['#5e4e86','#7d6cae','#463a66']});
+      return hold(time,hit);
     },
     'Bola de fuego':({from,target,area,time})=>{
       const {land,light}=fireball(from,target,{start:time+80});

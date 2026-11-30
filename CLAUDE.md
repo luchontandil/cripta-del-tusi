@@ -150,6 +150,9 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 
 ## 5. Estética (canon actual)
 
+- **Tono**: **fantasía medieval oscura** con onda **dark synth**: criptas, mazmorras e infierno de corte medieval
+  (piedra, hierro, velas, huesos), en penumbra fría, con acentos de luz saturada (violetas, magentas, cian, rojo
+  brasa) en magia, ojos, runas y amenazas. Ni realismo gore ni fantasía luminosa de cuento.
 - **Personajes**: low-poly estilo PS1 estilizado, 4–5 cabezas, hechos con piezas en `models3d.js`. Caras de 16×16
   píxeles dibujadas por código. Nada de chibi «de belén».
 - **Valkyria**: mujer, según la ilustración de referencia del usuario: acero gastado con ribetes de bronce sobre cota

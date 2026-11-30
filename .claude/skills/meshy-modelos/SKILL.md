@@ -66,8 +66,10 @@ Usa siempre `--format json --no-update-check`, `create --async` una sola vez y l
 propios). Guarda cada ID de tarea: sirven para seguir sin regenerar.
 
 **Prompt con el canon del juego**: describe el bicho y añade el estilo, por ejemplo
-`stylized low-poly PS1-era game character, 4-5 heads tall, chunky readable shapes, hand-painted textures`.
-Si el usuario pide «realista», respétalo.
+`dark medieval fantasy, dark synth mood with saturated neon accents (violet, magenta, cyan, ember red) on eyes, runes and magic, stylized low-poly PS1-era game character, 4-5 heads tall, chunky readable shapes, hand-painted textures`.
+Tono del juego en `CLAUDE.md` §5. Si el usuario pide «realista», respétalo.
+Mejor aún: si existe un modelo del juego parecido, genera desde su render (`docs/production/references/`), como el
+murciélago. **Avisa antes** de que la imagen se sube a Meshy.
 
 ### Personaje, enemigo o jefe que se mueve (ruta texto, ~20 créditos)
 

@@ -2137,3 +2137,21 @@ test('Ninja: kit nuevo, combo, sangrado, invisibilidad y las 15 habilidades',()=
     assert.ok(n.effects.invisible);
     assert.equal(s.mp,5);}
 });
+
+test('Detonadora: al estallar no daña a los héroes cercanos',()=>{
+  const s=battle('tirador','guardia');
+  s.walls=[];s.water=[];s.traps=[];
+  const [archer,valk]=s.units.filter(u=>!u.enemy);
+  const foe=s.units.find(u=>u.enemy);
+  const k=classes.tirador.skills.findIndex(x=>x[0]==='Detonadora');
+  archer.skillRanks[k]=1;
+  s.turn=s.units.indexOf(archer);s.ap=6;
+  archer.pos=30;foe.pos=31;valk.pos=32;foe.hp=foe.max=200;
+  foe.skills=[];foe.damage=0;                 // que el enemigo no ataque: solo cuenta la explosión
+  const before=[archer.hp,valk.hp];
+  act(s,archer.id,{type:'skill',skill:k,pos:foe.pos},rng);
+  assert.ok(foe.effects.detonate);
+  _test.detonate?.(s,foe);
+  for(let i=0;i<20&&foe.effects.detonate;i++)timeout(s);
+  assert.deepEqual([archer.hp,valk.hp],before);
+});

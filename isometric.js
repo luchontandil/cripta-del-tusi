@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=227';
-import {teamTint} from './engine.js?v=227';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=228';
+import {teamTint} from './engine.js?v=228';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -897,6 +897,9 @@ export function createIso(mount,onCell){
         const dying=models.get(u.id);
         if(!dying)continue;
         if(!active){removeModel(u.id);continue;}
+        // Guarda el estado nuevo (vida 0): con el antiguo, la barra sumaba el golpe pendiente a la vida de antes
+        // del golpe y «subía» justo antes de morir.
+        dying.unit=u;paintHp(dying,u);
         if(!dying.dying&&!dying.deathAt)dying.deathAt=performance.now()+1500;
         continue;
       }
@@ -2285,15 +2288,16 @@ void main(){
       bubbles(target,{start:land+100,n:4,spread:.2});
       return hold(time,land);
     },
-    'Detonación':({from,time})=>{
-      // La presa revienta: explosión en ella y onda de fuego por todas las casillas a 2 o menos a su alrededor.
+    'Detonación':({from,area,time})=>{
+      // La presa revienta: explosión en ella y llamaradas solo sobre sus aliados alcanzados (a 2 casillas o menos).
+      // Antes ardían todas las casillas del radio y parecía que el héroe de al lado también recibía el golpe.
       const light=takeFxLight();
       flash(light,from,{start:time,power:85,dur:750});
       fireBurst(from,{start:time,scale:.8,smoke:6,dur:600});
       embers(from,{start:time,n:22,spread:1.8,high:1.3});
-      for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++){
-        const d=Math.abs(dx)+Math.abs(dz);if(!d||d>2)continue;
-        fireBurst(new T.Vector3(from.x+dx,0,from.z+dz),{start:time+d*90,scale:d===1?.45:.32,smoke:d===2?1:0,dur:460});
+      for(const p of area){
+        const d=Math.abs(p.x-from.x)+Math.abs(p.z-from.z);if(d<.5)continue;
+        fireBurst(p,{start:time+d*90,scale:d<1.5?.45:.32,smoke:d>=1.5?1:0,dur:460});
       }
       quake(.16,320);
       return 120;

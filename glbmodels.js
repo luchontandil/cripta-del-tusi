@@ -64,12 +64,15 @@ function meshyBat({mesh,parts}){
 /** Copia del clip con menos desplazamiento horizontal de la cadera (Hips): quita el avance neto (acaba donde empezó)
  *  y escala por `k` lo que queda, para que una animación de golpe no arrastre al bicho fuera de su casilla. */
 function tameRootMotion(clip,k){
+  // `k` puede ser [kHorizontal, kVertical] para escalar también la altura (saltos cuyo vuelo ya hace el juego).
+  const ky=Array.isArray(k)?k[1]:1;if(Array.isArray(k))k=k[0];
   const c=clip.clone(),tr=c.tracks.find(t=>t.name==='Hips.position');if(!tr)return c;
   const v=tr.values,ts=tr.times,n=ts.length,T0=ts[0],T1=ts[n-1]||1;
   for(const a of [0,2]){
     const first=v[a],end=v[(n-1)*3+a]-first;
     for(let i=0;i<n;i++){const f=(ts[i]-T0)/(T1-T0||1);v[i*3+a]=first+(v[i*3+a]-first-end*f)*k;}
   }
+  if(ky!==1){const y0=v[1];for(let i=0;i<n;i++)v[i*3+1]=y0+(v[i*3+1]-y0)*ky;}
   return c;
 }
 
@@ -98,7 +101,7 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     if(c.name!=='idle'&&c.name!=='walk'){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true;}
     acts[c.name]=a;
   }
-  let cur=null,busy=null,last=null,hitSeen=false,dead=false,lastAction=null,move=null,yaw=0;
+  let cur=null,busy=null,last=null,hitSeen=false,dead=false,lastAction=null,move=null,yaw=0,lastWalking=false;
   const play=(name,fade=.15)=>{
     const a=acts[name];if(!a||a===cur)return;
     a.reset().play();if(cur)a.crossFadeFrom(cur,fade,false);cur=a;
@@ -114,7 +117,7 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
   const animate=(t,{swing=0,walking=false,hurt=false,dying=false,phase=0,action=null})=>{
     if(last===null&&acts.idle)acts.idle.time=(phase*.37)%acts.idle.getClip().duration;
     const dt=last===null?0:Math.min(.1,Math.max(0,t-last));last=t;
-    const fresh=action&&action!==lastAction;lastAction=action;
+    const fresh=action&&action!==lastAction;lastAction=action;lastWalking=walking;
     if(dying){if(!dead){dead=true;move=null;busy=acts.death;play('death',.1);}}
     else if(fresh&&moves[action.type])startMove(moves[action.type]);
     else if(!busy&&!walking&&acts.attack&&Math.abs(swing)>.05){busy=acts.attack;play('attack',.08);}
@@ -127,7 +130,9 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
   };
   // Momento (ms) en que suelta la flecha en cada acción: isometric.js lo usa para lanzar el proyectil a tiempo.
   const release=Object.fromEntries(Object.entries(moves).map(([k,m])=>[k,m.at]));
-  return {root,figure,legs:[],arms:[],head,animate,ownDeath:true,release};
+  // Acción en curso y segundo del clip: lo usan los constructores que mueven piezas por código (lanza de la Valkyria).
+  const current=()=>({move,time:busy?.time??0,dead,walking:lastWalking});
+  return {root,figure,legs:[],arms:[],head,animate,ownDeath:true,release,current};
 }
 
 /** Esqueleto de Meshy con la espada y el escudo del procedural (skeletonGear de models3d.js) en las manos. */
@@ -193,10 +198,95 @@ function meshyArcher(data,{bowGear,tint}={}){
       focus:cast,cast,support:cast}});
 }
 
-const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher};
+/** Valkyria de Meshy: lanza del procedural (spearGear) en la mano derecha, capa por código (valkyrieCape, con el color
+ *  del jugador) en la espalda, y un tramo de clip por pose de lanza de isometric.js (spearPose). `at` coincide con el
+ *  momento del golpe de cada pose en skillFx (THRUST, THROW, SLAM, SWEEP, RAISE, LEAP). Estocada, lanzamiento y guardia
+ *  son movimientos generados con texto en Meshy; el resto, del catálogo. */
+function meshyValkyrie(data,{spearGear,valkyrieCape,tint}={}){
+  // La lanza no va pegada al hueso: los clips no saben que lleva una y la girarían a ciegas. Sigue la posición de la mano
+  // derecha y su ángulo lo marca `aim` de cada acción (como spearPose: 0 = punta arriba, π/2 = al frente, π = abajo),
+  // con pares [segundo del clip, ángulo] interpolados.
+  const cape=valkyrieCape?.(tint);
+  const m=riggedCharacter(data,{size:1.3,head:1.3,
+    speeds:{walk:1.3,hit:1.6,death:2.3},
+    drift:{thrust:.12,throw:.2,slam:.3,sweep:.3,guard:.3,charge:0,leap:[0,.35],hit:.3},
+    moves:{
+      thrust:{clip:'thrust',from:.45,release:.95,to:1.85,at:200,grip:'two',aim:[[.45,1.2],[.95,1.57],[1.6,1.57],[1.85,.3]]},
+      throw:{clip:'throw',from:.7,release:1.5,to:2.3,at:250,aim:[[.7,1.25],[1.5,1.45],[2.3,.4]]},
+      slam:{clip:'slam',from:.9,release:1.75,to:2.6,at:320,aim:[[.9,.2],[1.5,.5],[1.75,2.5],[2.4,2.5],[2.6,.4]]},
+      sweep:{clip:'sweep',from:.15,release:1.1,to:1.9,at:260,aim:[[.15,1],[1.1,1.57],[1.7,1.5],[1.9,.4]]},
+      raise:{clip:'raise',from:.1,release:.56,to:1.2,at:290,aim:[[.1,.25],[.56,0],[1,0],[1.2,.25]]},
+      guard:{clip:'guard',from:0,release:.55,to:1.9,at:300,w:.88,aim:[[0,.6],[.55,1.15],[1.7,1.15],[1.9,.4]]},
+      leap:{clip:'leap',from:1.3,release:2.67,to:3.3,at:420,aim:[[1.3,.3],[2.1,-.2],[2.6,2.6],[3.1,2.4],[3.3,.4]]},
+      charge:{clip:'charge',from:0,release:.53,to:.53,at:330,aim:[[0,1.5],[.53,1.5]]}}});
+  if(cape){
+    // La capa no va pegada al hueso Spine (viene girado y la animación de reposo lo inclina hacia atrás: la capa salía
+    // como una cometa). Va en el espacio del personaje, sujeta a los hombros (posición del hueso) y copiando solo la mitad
+    // de lo que gira el torso respecto a la pose de reposo; la caída y el balanceo los pone valkyrieCape.
+    const spineB=m.figure.getObjectByName('Spine'),sp=new T.Vector3(),rq=new T.Quaternion(),now=new T.Quaternion(),
+      rel=new T.Quaternion(),id=new T.Quaternion(),off=new T.Vector3();
+    m.root.add(cape);m.root.updateMatrixWorld(true);
+    const rootQ=()=>m.root.getWorldQuaternion(rq).invert();
+    const bind=spineB.getWorldQuaternion(new T.Quaternion()).premultiply(rootQ()).invert();
+    const inner=m.animate;let lastC=null;
+    m.animate=(t,st)=>{
+      inner(t,st);const dt=lastC===null?0:Math.min(.1,Math.max(0,t-lastC));lastC=t;
+      m.root.updateMatrixWorld(true);
+      rel.copy(spineB.getWorldQuaternion(now).premultiply(rootQ())).multiply(bind);           // giro del torso desde el reposo
+      cape.quaternion.copy(id).slerp(rel,.5);
+      spineB.getWorldPosition(sp);m.root.worldToLocal(sp);
+      cape.position.copy(sp).add(off.set(0,.12,-.12).applyQuaternion(rel));
+      cape.userData.update(t,dt);
+    };
+  }
+  if(!spearGear)return m;
+  const spear=new T.Group(),hand=m.figure.getObjectByName('RightHand'),p=new T.Vector3();
+  const mesh=spearGear();mesh.scale.setScalar(.9);mesh.castShadow=true;spear.add(mesh);m.root.add(spear);
+  const curve=(keys,t)=>{
+    if(t<=keys[0][0])return keys[0][1];
+    for(let i=1;i<keys.length;i++)if(t<=keys[i][0]){const [t0,a0]=keys[i-1],[t1,a1]=keys[i];return a0+(a1-a0)*(t-t0)/(t1-t0);}
+    return keys[keys.length-1][1];
+  };
+  // Dirección final del asta: mezcla del eje del puño (Z del hueso de la mano, por donde pasaría un asta agarrada; así la
+  // lanza se inclina y balancea con la muñeca) con la dirección que pide la pose (`aim`), que manda más en los golpes.
+  // El agarre va en la palma, un poco hacia los dedos desde la muñeca.
+  // En las acciones con `grip:'two'` (estocada: las manos quedan a la distancia de un agarre) el asta pasa por
+  // las dos manos. `w` de cada acción: cuánto manda la pose sobre el puño (0,55 por defecto).
+  let aim=.3,last=null,w=.45,two=0;
+  const base=m.animate,q=new T.Quaternion(),rootQ=new T.Quaternion(),fist=new T.Vector3(),fingers=new T.Vector3(),
+    want3=new T.Vector3(),dir=new T.Vector3(),up=new T.Vector3(0,1,0),grip=new T.Vector3(),
+    other=m.figure.getObjectByName('LeftHand'),p2=new T.Vector3(),both=new T.Vector3();
+  m.animate=(t,st)=>{
+    base(t,st);
+    const dt=last===null?1:Math.min(.1,Math.max(0,t-last));last=t;
+    const {move,time,dead,walking}=m.current();
+    const want=dead?1.5:move?.aim?curve(move.aim,time):walking?.3:.18;
+    const k=Math.min(1,dt*(move?25:8));
+    aim+=(want-aim)*k;w+=((move?(move.w??.55):dead?.2:.72)-w)*k;two+=((move?.grip==='two'?1:0)-two)*k;
+    m.root.updateMatrixWorld(true);
+    hand.getWorldQuaternion(q);m.root.getWorldQuaternion(rootQ).invert();q.premultiply(rootQ);   // giro de la mano en root
+    fist.set(0,0,1).applyQuaternion(q);fingers.set(0,1,0).applyQuaternion(q);
+    want3.set(0,Math.cos(aim),Math.sin(aim));
+    if(fist.dot(want3)<0)fist.negate();                                                        // la punta, del lado de la pose
+    dir.copy(fist).multiplyScalar(1-w).addScaledVector(want3,w).normalize();
+    if(two>.01){
+      // A dos manos: el asta va de la mano derecha a la izquierda (pasa por los dos puños); la punta, hacia la pose.
+      hand.getWorldPosition(p);other.getWorldPosition(p2);m.root.worldToLocal(p);m.root.worldToLocal(p2);
+      both.copy(p2).sub(p).normalize();if(both.dot(want3)<0)both.negate();
+      dir.lerp(both,two).normalize();
+    }
+    hand.getWorldPosition(p);m.root.worldToLocal(p);
+    grip.copy(fingers).multiplyScalar(.045);
+    spear.position.copy(p).add(grip);spear.quaternion.setFromUnitVectors(up,dir);
+  };
+  return m;
+}
+
+const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie};
 preload('bat','./models/murcielago5/murcielago5.glb');
 preload('skeleton','./models/esqueleto/esqueleto.glb');
 preload('tirador','./models/arquero/arquero.glb');
+preload('guardia','./models/valkyria/valkyria.glb');
 
 /** Modelo GLB para ese tipo, o null si no hay (o aún no ha cargado). `helpers` trae piezas de models3d.js. */
 export function glbCreature(kind,helpers){

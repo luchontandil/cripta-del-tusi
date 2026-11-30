@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {glbCreature} from './glbmodels.js?v=240';
+import {glbCreature} from './glbmodels.js?v=241';
 
 const shapes={
   cube:new T.BoxGeometry(1,1,1),
@@ -701,7 +701,7 @@ function plant(kind){
   return {root,figure,legs:[],arms:[],head:(mother?1.15:1.05)*size,animate};
 }
 export function miniature(kind,tint=null) {
-  const glb=glbCreature(kind,{skeletonGear,bowGear,tint});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
+  const glb=glbCreature(kind,{skeletonGear,bowGear,spearGear,valkyrieCape,tint});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
   if(creatures[kind])return creatures[kind](kind);
   if(ps1Kits[kind])return ps1Hero(kind,tint);
   let [body,accent,dark,skin]=looks[kind]||looks.enemy;
@@ -1198,16 +1198,8 @@ const ps1Builders={
       lp(body,P.cone6,k.hair,[x*.122,.69,.11],[Math.PI,0,0],[.04,.06,.035]);
     }
     arms.forEach((arm,i)=>ps1Arm(arm,i?1:-1,k,{armored:true,slim:true}));
-    // ── Lanza alada en la mano derecha: asta larga, cubo de bronce, orejetas y hoja de laurel.
-    const wp=[];
-    lp(wp,P.prism6,'#5e4230',[0,.25,0],[0,0,0],[.028,1.5,.028]);
-    lp(wp,P.prism6,k.steelDark,[0,-.52,0],[0,0,0],[.036,.04,.036]);                   // regatón
-    lp(wp,P.prism6,k.leather,[0,0,0],[0,0,0],[.036,.12,.036]);                        // empuñadura
-    lp(wp,P.prism6,k.brass,[0,1.01,0],[0,0,0],[.04,.08,.04]);                         // cubo
-    for(const x of [-1,1])lp(wp,P.cone6,k.steel,[x*.05,1.07,0],[0,0,x*-1.9],[.03,.08,.014]); // orejetas
-    lp(wp,P.oct,k.steel,[0,1.26,0],[0,0,0],[.085,.42,.022]);                          // hoja
-    lp(wp,P.box,k.steelDark,[0,1.24,.004],[0,0,0],[.01,.3,.022]);                     // nervio
-    const holder=arms[0].getObjectByName('held');holder.add(fuse(wp,'spear'));holder.rotation.x=.08;
+    // ── Lanza alada en la mano derecha (valkyrieSpear).
+    const holder=arms[0].getObjectByName('held');holder.add(valkyrieSpear(k));holder.rotation.x=.08;
     const face=new T.Mesh(new T.PlaneGeometry(.16,.16),new T.MeshLambertMaterial({map:faceTexture(k.skin,k.hair,{female:true,eyes:'#6f9bb8'})}));
     face.position.set(0,1.18,.101);
     return {height:1.5,extras:[face],weather:true};
@@ -1439,6 +1431,83 @@ function archerBow(k){
 }
 /** Arco del Arquero para el modelo GLB de Meshy (glbmodels.js lo pega al hueso de la mano izquierda). */
 function bowGear(){return archerBow(ps1Kits.tirador);}
+/** Lanza alada de la Valkyria: asta larga, cubo de bronce, orejetas y hoja de laurel. Empuñadura en el origen y punta
+ *  hacia +Y. La usan la Valkyria procedural y la de Meshy (glbmodels.js). */
+function valkyrieSpear(k){
+  const wp=[];
+  lp(wp,P.prism6,'#5e4230',[0,.25,0],[0,0,0],[.028,1.5,.028]);
+  lp(wp,P.prism6,k.steelDark,[0,-.52,0],[0,0,0],[.036,.04,.036]);                   // regatón
+  lp(wp,P.prism6,k.leather,[0,0,0],[0,0,0],[.036,.12,.036]);                        // empuñadura
+  lp(wp,P.prism6,k.brass,[0,1.01,0],[0,0,0],[.04,.08,.04]);                         // cubo
+  for(const x of [-1,1])lp(wp,P.cone6,k.steel,[x*.05,1.07,0],[0,0,x*-1.9],[.03,.08,.014]); // orejetas
+  lp(wp,P.oct,k.steel,[0,1.26,0],[0,0,0],[.085,.42,.022]);                          // hoja
+  lp(wp,P.box,k.steelDark,[0,1.24,.004],[0,0,0],[.01,.3,.022]);                     // nervio
+  return fuse(wp,'spear');
+}
+/** Capa raída de la Valkyria de Meshy (Meshy no la generó). Tela de 9×7 vértices que nace estrecha entre los omóplatos
+ *  (si fuera ancha atravesaría los hombros), cae hacia la espalda (−Z) abriéndose, con pliegues verticales y el borde
+ *  de abajo rasgado. No es rígida: `userData.update(t,dt)` la recalcula cada fotograma colgando hacia la gravedad real
+ *  (aunque el torso se incline), con inercia al moverse y un leve ondeo; nunca se mete por delante de la espalda.
+ *  Cara exterior con el color del jugador (granate en solitario) y degradado hacia abajo; interior más oscuro. */
+function valkyrieCape(tint){
+  const top=new T.Color(tint?tint.hex:'#7a1626'),low=new T.Color(tint?tint.dark:'#3e0a14');
+  const cols=8,rows=6,len=.8,seg=len/rows,tear=[.05,.14,.03,.11,.0,.09,.16,.04,.08];  // desgarrones por columna
+  const n=(cols+1)*(rows+1),pos=new Float32Array(n*3),col=[],idx=[],c=new T.Color();
+  for(let r=0;r<=rows;r++)for(let i=0;i<=cols;i++){
+    const u=i/cols*2-1,v=r/rows;
+    c.copy(top).lerp(low,Math.min(1,v*.65+Math.abs(u)*.2));
+    if((i+r)%2)c.multiplyScalar(.9);                                               // facetas alternas, estilo PS1
+    col.push(c.r,c.g,c.b);
+  }
+  for(let r=0;r<rows;r++)for(let i=0;i<cols;i++){
+    const a=r*(cols+1)+i,b=a+1,d=a+cols+1,e=d+1;idx.push(a,b,d,b,e,d);
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);
+  const outer=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92,metalness:0,side:T.FrontSide}));
+  const inner=new T.Mesh(g,new T.MeshStandardMaterial({color:low.clone().multiplyScalar(.55),flatShading:true,roughness:1,side:T.BackSide}));
+  const cape=new T.Group();cape.name='cape';cape.add(outer,inner);outer.castShadow=true;
+  // Estado de la simulación: dirección de caída suavizada, inercia y posición anterior en el mundo.
+  const fall=new T.Vector3(0,-1,-.25).normalize(),sway=new T.Vector3(),prev=new T.Vector3(),now=new T.Vector3(),
+    q=new T.Quaternion(),gl=new T.Vector3(),vel=new T.Vector3(),d=new T.Vector3(),spine=[];
+  for(let r=0;r<=rows;r++)spine.push(new T.Vector3());
+  let first=true;
+  const build=t=>{
+    // Curva central: cada tramo cae más hacia la gravedad cuanto más abajo, más la inercia.
+    spine[0].set(0,0,0);
+    for(let r=1;r<=rows;r++){
+      const v=r/rows;
+      d.set(0,-1,-.2).normalize().lerp(fall,.3+.6*v).addScaledVector(sway,v*v).normalize();
+      spine[r].copy(spine[r-1]).addScaledVector(d,seg);
+      spine[r].z=Math.min(spine[r].z,-.03-.05*v);                                   // siempre detrás de la espalda
+    }
+    for(let r=0;r<=rows;r++)for(let i=0;i<=cols;i++){
+      const u=i/cols*2-1,v=r/rows,j=(r*(cols+1)+i)*3,s=spine[r];
+      const width=.085+.2*v-.03*v*v,wrap=(1-v)*(1-v);                             // estrecha arriba: nace entre los omóplatos
+      const fold=.028*Math.sin(u*Math.PI*2.5+.6)*(.3+.7*v)+.012*Math.sin(t*2.1+u*3+v*4)*v;
+      pos[j]=s.x+u*width;
+      pos[j+1]=s.y-.035*u*u*wrap-(r===rows?tear[i]:0);
+      pos[j+2]=s.z+fold-.04*(1-u*u)*(1-v*.5)+.03*u*u*wrap;
+    }
+    g.attributes.position.needsUpdate=true;g.computeBoundingSphere();
+  };
+  cape.userData.update=(t,dt)=>{
+    cape.updateWorldMatrix(true,false);
+    cape.getWorldPosition(now);cape.getWorldQuaternion(q).invert();
+    if(first){prev.copy(now);first=false;}
+    vel.copy(now).sub(prev).divideScalar(Math.max(dt,1/120)).applyQuaternion(q);prev.copy(now);
+    gl.set(0,-1,0).applyQuaternion(q);                                             // gravedad en el espacio de la capa
+    const k=Math.min(1,dt*6);
+    fall.lerp(gl,k).normalize();
+    // Al moverse la tela se queda atrás (contra la velocidad) y se levanta un poco; tope para que no salga volando.
+    d.copy(vel).multiplyScalar(-.35);d.z=Math.min(d.z,0)-Math.abs(vel.y)*.1;if(d.length()>1.1)d.setLength(1.1);
+    sway.lerp(d,Math.min(1,dt*4));
+    build(t);
+  };
+  build(0);
+  return cape;
+}
+function spearGear(){return valkyrieSpear(ps1Kits.guardia);}
 
 function skeletonGear(){
   const w=[];

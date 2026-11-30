@@ -61,10 +61,22 @@ function meshyBat({mesh,parts}){
   return {root,figure,legs:[],arms:[],head:.92*1.5,animate};
 }
 
+/** Copia del clip con menos desplazamiento horizontal de la cadera (Hips): quita el avance neto (acaba donde empezó)
+ *  y escala por `k` lo que queda, para que una animación de golpe no arrastre al bicho fuera de su casilla. */
+function tameRootMotion(clip,k){
+  const c=clip.clone(),tr=c.tracks.find(t=>t.name==='Hips.position');if(!tr)return c;
+  const v=tr.values,ts=tr.times,n=ts.length,T0=ts[0],T1=ts[n-1]||1;
+  for(const a of [0,2]){
+    const first=v[a],end=v[(n-1)*3+a]-first;
+    for(let i=0;i<n;i++){const f=(ts[i]-T0)/(T1-T0||1);v[i*3+a]=first+(v[i*3+a]-first-end*f)*k;}
+  }
+  return c;
+}
+
 /** Personaje riggeado de Meshy con clips idle/walk/attack/hit/death. Un AnimationMixer elige el clip según el estado
  *  que manda isometric.js ({walking, swing, hurt, dying}); las acciones de una vez vuelven solas al bucle al acabar.
  *  `gear` pega objetos a huesos: {hueso:[objeto, posición, rotación]} en el espacio del modelo (metros). */
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={}}={}){
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={}}={}){
   const root=new T.Group(),figure=new T.Group();root.add(figure);
   const model=cloneSkinned(scene);figure.add(model);
   figure.scale.setScalar(size/height);
@@ -77,7 +89,8 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     obj.position.set(...pos);obj.rotation.set(...rot);obj.castShadow=true;
   }
   const mixer=new T.AnimationMixer(model),acts={};
-  for(const c of clips){
+  for(let c of clips){
+    if(c.name in drift)c=tameRootMotion(c,drift[c.name]);
     const a=mixer.clipAction(c);a.timeScale=speeds[c.name]??1;
     if(c.name!=='idle'&&c.name!=='walk'){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true;}
     acts[c.name]=a;
@@ -107,7 +120,7 @@ function meshySkeleton(data,{skeletonGear}={}){
   const gear=skeletonGear?.();
   return riggedCharacter(data,{size:1.2,head:1.3,
     gear:gear?{RightHand:[gear.sword,[0,.07,.02],[Math.PI/2,0,.45]],LeftHand:[gear.shield,[.04,.06,0],[0,0,Math.PI/2]]}:{},
-    speeds:{walk:1.5,attack:2,hit:1.6,death:2.3}});
+    speeds:{walk:1.5,attack:2,hit:1.6,death:2.3},drift:{hit:.3}});
 }
 
 const builders={bat:meshyBat,skeleton:meshySkeleton};

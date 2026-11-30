@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {server} from './server.js';
-import {comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
+import {turnMp,comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
 
 const rng=()=>.3;
 function battle(...classes) {
@@ -2154,4 +2154,14 @@ test('Detonadora: al estallar no daña a los héroes cercanos',()=>{
   _test.detonate?.(s,foe);
   for(let i=0;i<20&&foe.effects.detonate;i++)timeout(s);
   assert.deepEqual([archer.hp,valk.hp],before);
+});
+
+test('los PM del enemigo en su turno coinciden con la previsualización (turnMp)',()=>{
+  const s=battle('tirador');
+  const foe=s.units.find(u=>u.enemy);
+  foe.effects.slow={value:3,turns:2};
+  s.turn=s.units.indexOf(foe);
+  _test.beginTurn(s);
+  assert.equal(s.mp,turnMp(foe));
+  assert.equal(s.mp,Math.max(0,(foe.range>1?3:4)+(foe.stats.movement||0)-3));
 });

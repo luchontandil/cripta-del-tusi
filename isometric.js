@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=237';
-import {teamTint} from './engine.js?v=237';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=238';
+import {teamTint} from './engine.js?v=238';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -370,8 +370,8 @@ export function createIso(mount,onCell){
       pixels.setSize(Math.max(1,Math.round(viewWidth*density)),Math.max(1,Math.round(viewHeight*density)));
       pixelMaterial.uniforms.resolution.value.set(pixels.width,pixels.height);
     }
-    // La cámara puede desplazarse media mesa sin zoom y hasta los bordes con zoom (rueda: arrastrar o acercar).
-    const room=Math.max(.5,clamp((magnification-.95)/.5,0,1));
+    // Con la rueda se puede llevar la cámara hasta los bordes del tablero a cualquier zoom (antes, sin zoom, solo media mesa).
+    const room=1;
     pan.x=clamp(pan.x,-state.width/2*room,state.width/2*room);
     pan.z=clamp(pan.z,-state.height/2*room,state.height/2*room);
     camera.position.set(17+pan.x,17.5,18+pan.z);
@@ -379,8 +379,10 @@ export function createIso(mount,onCell){
     camera.updateMatrixWorld();
     const halfW=state.width/2+.55,halfH=state.height/2+.55;
     let sizeX=0,sizeY=0;
+    // El encuadre se mide como si el tablero estuviera centrado: si no, al desplazar la cámara el tablero «se alejaba»
+    // y la vista se iba alejando sola mientras se arrastraba con la rueda.
     for(const x of [-halfW,halfW])for(const z of [-halfH,halfH])for(const y of [-.75,1.1]){
-      world.set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
+      world.set(x+pan.x,y,z+pan.z).applyMatrix4(camera.matrixWorldInverse);
       sizeX=Math.max(sizeX,Math.abs(world.x));
       sizeY=Math.max(sizeY,Math.abs(world.y));
     }
@@ -1168,17 +1170,18 @@ export function createIso(mount,onCell){
   renderer.domElement.addEventListener('pointerdown',e=>{
     if(e.button!==1||!active||!state)return;
     e.preventDefault();                       // sin el desplazamiento automático del navegador
-    const at=groundAt(e);
-    if(!at)return;
-    dragging={id:e.pointerId,at};
+    dragging={id:e.pointerId,x:e.clientX,y:e.clientY};
     renderer.domElement.setPointerCapture(e.pointerId);
     mount.classList.add('panning');
   });
   renderer.domElement.addEventListener('pointermove',e=>{
     if(!dragging||e.pointerId!==dragging.id)return;
-    const now=groundAt(e);
-    if(!now)return;
-    pan.x+=dragging.at.x-now.x;pan.z+=dragging.at.z-now.z;
+    // Se mide cuánto se ha movido el puntero desde el último evento con la MISMA cámara (antes de moverla): así el
+    // suelo sigue a la mano a ritmo constante (antes se usaba un punto fijo y el desplazamiento se aceleraba).
+    const before=groundAt({clientX:dragging.x,clientY:dragging.y}),now=groundAt(e);
+    dragging.x=e.clientX;dragging.y=e.clientY;
+    if(!before||!now)return;
+    pan.x+=before.x-now.x;pan.z+=before.z-now.z;
     fit();
   });
   const stopDrag=e=>{

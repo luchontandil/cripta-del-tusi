@@ -1220,6 +1220,11 @@ function makeLayout(s,rng){
 /** Daño esperado por turno de un héroe con su mejor habilidad ofensiva. */
 /** PA y PM base de todos los personajes. */
 export const BASE_AP=6,BASE_MP=3,ENEMY_MP=4;
+/**
+ * PM con los que empieza su turno una unidad: base (héroe 3, enemigo 4, enemigo a distancia 3) + equipo + extra
+ * − pérdidas de PM (ralentización, escarcha). La previsualización de movimiento del cliente usa la misma cuenta.
+ */
+export const turnMp=(u,extra=0)=>Math.max(0,(u.enemy?(archetypeOf(u)==='ranged'?ENEMY_MP-1:ENEMY_MP):BASE_MP)+(u.stats?.movement||0)+extra+(u.effects?.haste?.value||0)-(u.effects?.slow?.value||0)-(u.effects?.chill?.value||0));
 export function heroOffense(hero){
   const ap=BASE_AP+(hero.stats?.action||0);
   let best=0;
@@ -1734,7 +1739,7 @@ function beginTurn(s) {
   s.ap=Math.max(1,(u.enemy?4:BASE_AP)+(u.stats?.action||0)+(bonus.ap||0)-(u.effects.weak?.value||0));
   // Los enemigos tienen 4 PM de base (uno más que los héroes).
   // Los de distancia, 3 PM (si no, disparan y huyen sin que se les pueda alcanzar).
-  s.mp=Math.max(0,(u.enemy?(archetypeOf(u)==='ranged'?ENEMY_MP-1:ENEMY_MP):BASE_MP)+(u.stats?.movement||0)+(bonus.mp||0)+(u.effects.haste?.value||0)-(u.effects.slow?.value||0)-(u.effects.chill?.value||0));
+  s.mp=turnMp(u,bonus.mp||0);
   if(s.lab?.infinite&&!u.enemy){s.ap=99;s.mp=99;}
   s.turnStarted=Date.now();
   s.deadline=u.enemy?s.turnStarted+350:s.lab?null:s.turnStarted+60000;

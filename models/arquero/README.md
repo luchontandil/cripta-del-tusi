@@ -12,4 +12,5 @@
 - En el juego (`meshyArcher` en `glbmodels.js`): cada pose de `bowPoses` (isometric.js) reproduce un tramo de clip
   (draw → shoot, sky → shootBack, toss → toss, focus → cast) a la velocidad que hace coincidir la suelta con la flecha;
   al disparar gira la figura −90° porque el clip apunta a su izquierda. El arco es el del procedural (`bowGear`).
-- Pendiente: color del jugador en la capa en multijugador (ahora va siempre verde).
+- Color del jugador (solo multijugador): `tintTexture` en glbmodels.js recolorea en el navegador los píxeles verdes
+  (capucha, capa, faldones) con el tono oscuro→claro del jugador; caché por textura y color.

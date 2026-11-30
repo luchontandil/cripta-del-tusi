@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {glbCreature} from './glbmodels.js?v=238';
+import {glbCreature} from './glbmodels.js?v=239';
 
 const shapes={
   cube:new T.BoxGeometry(1,1,1),
@@ -701,7 +701,7 @@ function plant(kind){
   return {root,figure,legs:[],arms:[],head:(mother?1.15:1.05)*size,animate};
 }
 export function miniature(kind,tint=null) {
-  const glb=glbCreature(kind,{skeletonGear,bowGear});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
+  const glb=glbCreature(kind,{skeletonGear,bowGear,tint});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
   if(creatures[kind])return creatures[kind](kind);
   if(ps1Kits[kind])return ps1Hero(kind,tint);
   let [body,accent,dark,skin]=looks[kind]||looks.enemy;

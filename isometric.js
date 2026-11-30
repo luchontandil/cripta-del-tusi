@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=238';
-import {teamTint} from './engine.js?v=238';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=239';
+import {teamTint} from './engine.js?v=239';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1319,7 +1319,8 @@ export function createIso(mount,onCell){
     }
     model.root.position.copy(points[0]);
     // Empujones y cargas: deslizamiento rápido (sin pasos) con estela de polvo o de energía.
-    const rush=event.rush?{speed:event.style==='charge'?75:95,trail:event.style==='charge'?['#c9d6ff','#ffffff']:['#b8a890','#8a7d6a']}:{};
+    // Los empujones y retrocesos (no las cargas) no giran a la unidad: sigue mirando hacia donde miraba.
+    const rush=event.rush?{speed:event.style==='charge'?75:95,trail:event.style==='charge'?['#c9d6ff','#ffffff']:['#b8a890','#8a7d6a'],keepFacing:event.style!=='charge'}:{};
     return new Promise(resolve=>steps.set(event.unit,{points,elapsed:0,first:true,resolve,...rush}));
   }
 
@@ -2482,7 +2483,7 @@ void main(){
         const a=walk.points[i],b=walk.points[i+1];
         model.root.position.lerpVectors(a,b,ease(clamp(t-i,0,1)));
         if(walk.arc){model.root.position.y=Math.sin(clamp(t,0,1)*Math.PI)*walk.arc;}
-        else model.root.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);
+        else if(!walk.keepFacing)model.root.rotation.y=Math.atan2(b.x-a.x,b.z-a.z);
         gait=walk.speed?0:Math.sin(t*Math.PI*2);
         if(walk.trail&&!reduced&&now-(walk.lastTrail||0)>22){
           walk.lastTrail=now;const q=model.root.position;

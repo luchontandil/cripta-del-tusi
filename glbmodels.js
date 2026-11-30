@@ -79,9 +79,9 @@ function tameRootMotion(clip,k){
  *  `moves` asigna un tramo de clip a cada acción del juego (model.action.type: draw, sky, toss, focus, shoot…):
  *  {tipo:{clip, from, release, to, at, yaw}}. Reproduce el clip de `from` a `to` (segundos del clip) a la velocidad que
  *  hace coincidir `release` con `at` ms tras empezar (cuando sale la flecha) y gira la figura `yaw` mientras dura. */
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={}}={}){
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null}={}){
   const root=new T.Group(),figure=new T.Group();root.add(figure);
-  const model=cloneSkinned(scene);figure.add(model);
+  const model=cloneSkinned(scene);figure.add(model);applyTint(model,tint);
   figure.scale.setScalar(size/height);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
   figure.updateMatrixWorld(true);
@@ -138,13 +138,51 @@ function meshySkeleton(data,{skeletonGear}={}){
     speeds:{walk:1.5,attack:2,hit:1.6,death:2.3},drift:{hit:.3}});
 }
 
+/** Texturas recoloreadas ya hechas, por textura original y color de jugador. */
+const tintCache=new WeakMap();
+/** Copia de una textura con la tela verde (capa, capucha, faldones) pasada al color del jugador. Mantiene el sombreado
+ *  pintado: la luminosidad del píxel elige entre el tono oscuro y el claro del jugador. Solo toca píxeles de matiz verde
+ *  con algo de saturación, así el cuero, la piel y el metal quedan igual. */
+export function tintTexture(tex,tint){
+  let byTint=tintCache.get(tex);if(!byTint)tintCache.set(tex,byTint=new Map());
+  if(byTint.has(tint.id))return byTint.get(tint.id);
+  const img=tex.image,w=img.width,h=img.height;
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0);
+  const data=ctx.getImageData(0,0,w,h),px=data.data;
+  const lo=new T.Color(tint.dark),hi=new T.Color(tint.hex);
+  const step=(a,b,x)=>Math.max(0,Math.min(1,(x-a)/(b-a)));
+  for(let i=0;i<px.length;i+=4){
+    const r=px[i]/255,g=px[i+1]/255,b=px[i+2]/255,max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;
+    if(d<.04||max!==g)continue;                                        // gris o no dominante en verde
+    const hue=60*((b-r)/d+2),sat=d/max;                                // 120 = verde puro
+    const k=step(62,78,hue)*(1-step(165,185,hue))*step(.18,.32,sat);
+    if(k<=0)continue;
+    const v=step(.04,.62,max);                                        // claridad dentro de la tela
+    const tr=lo.r+(hi.r-lo.r)*v,tg=lo.g+(hi.g-lo.g)*v,tb=lo.b+(hi.b-lo.b)*v;
+    px[i]=(r+(tr-r)*k)*255;px[i+1]=(g+(tg-g)*k)*255;px[i+2]=(b+(tb-b)*k)*255;
+  }
+  ctx.putImageData(data,0,0);
+  // Fuente propia: tex.clone() comparte la imagen (source) con la original y cambiarla pisaría la de todos.
+  const out=tex.clone();out.source=new T.Source(canvas);out.needsUpdate=true;
+  byTint.set(tint.id,out);return out;
+}
+/** Pone el color del jugador en la ropa de un modelo ya clonado (materiales propios, textura recoloreada). */
+function applyTint(model,tint){
+  if(!tint)return;
+  model.traverse(o=>{
+    if(!o.isMesh||!o.material?.map)return;
+    o.material=o.material.clone();o.material.map=tintTexture(o.material.map,tint);
+  });
+}
+
 /** Arquero de Meshy: arco del procedural (bowGear de models3d.js) en la mano izquierda y un tramo de clip por pose
  *  de isometric.js (draw: disparo directo, sky: al cielo, toss: lanzar trampa, focus: concentrarse). El clip apunta
  *  hacia su izquierda, así que gira la figura −90° mientras dispara. */
-function meshyArcher(data,{bowGear}={}){
+function meshyArcher(data,{bowGear,tint}={}){
   const shot={clip:'shoot',from:2.3,release:4.0,to:4.8,at:600,yaw:-Math.PI/2};
   const cast={clip:'cast',from:0,release:1.9,to:2.67,at:700};
-  return riggedCharacter(data,{size:1.25,head:1.25,
+  return riggedCharacter(data,{size:1.25,head:1.25,tint,
     // Mano izquierda: su Y apunta por los dedos (al objetivo al disparar) y su Z hacia arriba. El arco va a lo largo de Z
     // con la curva (su +X) hacia el objetivo; la empuñadura (x≈.1 en el arco) queda en la palma.
     gear:bowGear?{LeftHand:[bowGear(),[0,-.02,0],[Math.PI/2,Math.PI/2,0]]}:{},

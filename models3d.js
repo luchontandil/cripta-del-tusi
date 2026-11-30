@@ -1231,7 +1231,8 @@ const ps1Builders={
       lp(bp,P.box,i===3?k.leather:'#7a5232',[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2,0],[0,0,Math.atan2(p1[0]-p0[0],p1[1]-p0[1])*-1],[.035,len+.01,.03]);
     }
     lp(bp,P.box,'#e8e2d0',[Math.cos(.8)*R-R*.75,0,0],[0,0,0],[.006,Math.sin(.8)*R*2,.006]);
-    const bow=fuse(bp,'bow');bow.rotation.y=Math.PI/2;bow.position.set(0,.05,.02);
+    // −π/2: la curva del arco mira al frente (al enemigo) y la cuerda queda hacia el arquero, también al disparar.
+    const bow=fuse(bp,'bow');bow.rotation.y=-Math.PI/2;bow.position.set(0,.05,.02);
     arms[0].getObjectByName('held').add(bow);
     return {height:1.36};
   },

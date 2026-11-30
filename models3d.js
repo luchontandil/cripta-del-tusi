@@ -1,4 +1,5 @@
 import * as T from './three.module.js';
+import {glbCreature} from './glbmodels.js?v=234';
 
 const shapes={
   cube:new T.BoxGeometry(1,1,1),
@@ -700,6 +701,7 @@ function plant(kind){
   return {root,figure,legs:[],arms:[],head:(mother?1.15:1.05)*size,animate};
 }
 export function miniature(kind,tint=null) {
+  const glb=glbCreature(kind);if(glb)return glb;          // modelo de Meshy si ya cargó (glbmodels.js)
   if(creatures[kind])return creatures[kind](kind);
   if(ps1Kits[kind])return ps1Hero(kind,tint);
   let [body,accent,dark,skin]=looks[kind]||looks.enemy;
@@ -1647,21 +1649,55 @@ function monsterAnimate(m,{float=0,wingsList=null,flap=0}={}){
   };
 }
 // ── Acto II ──
+const batIco=new T.IcosahedronGeometry(.5,1);
+/** Tramo recto entre dos puntos del plano XY (huesos y bordes de las alas). */
+function batSeg(list,[ax,ay],[bx,by],th,color,z=0){
+  return lp(list,P.box,color,[(ax+bx)/2,(ay+by)/2,z],[0,0,Math.atan2(by-ay,bx-ax)],[Math.hypot(bx-ax,by-ay)+th*.6,th,th]);
+}
+/** Murciélago (img2threejs sobre .img2threejs/ref_bat.jpg): cabeza grande con orejas de interior rosa, ojos magenta
+ *  que brillan, hocico chato y colmillos; alas de tres dedos con borde festoneado y filo cian brillante (dark synth). */
 function ps1Bat(){
   const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
-  const b=[];
-  lp(b,P.ico0,'#5a3a72',[0,0,0],[0,0,0],[.32,.3,.28]);
-  lp(b,P.ico0,'#6a4a82',[0,.17,.06],[0,0,0],[.24,.21,.22]);
-  for(const s of [-1,1]){lp(b,P.cone6,'#5a3a72',[s*.08,.32,.04],[0,0,s*-.3],[.07,.15,.05]);lp(b,P.box,'#ff3a3a',[s*.05,.19,.16],[0,0,0],[.035,.03,.01]);lp(b,P.cone6,'#f2ead2',[s*.03,.11,.16],[Math.PI,0,0],[.02,.05,.02]);}
+  const fur='#3b3240',bone='#2a2230',b=[],eyes=[];
+  lp(b,batIco,fur,[0,-.08,-.01],[0,0,0],[.31,.31,.28]);                                  // torso
+  lp(b,batIco,'#41364a',[0,.15,.05],[0,0,0],[.31,.26,.27]);                          // cabeza
+  lp(b,batIco,'#4a3a48',[0,.105,.18],[0,0,0],[.1,.065,.07]);                          // hocico
+  for(const s of [-1,1]){
+    lp(b,P.cone6,fur,[s*.105,.35,.03],[0,0,-s*.36],[.15,.26,.06]);                     // oreja
+    lp(b,P.cone6,'#d494a8',[s*.103,.335,.062],[0,0,-s*.36],[.1,.19,.02]);              // interior rosa
+    lp(b,P.box,'#1a1218',[s*.018,.11,.215],[0,0,0],[.014,.012,.01]);                 // fosa nasal
+    lp(b,P.cone6,'#efe6d6',[s*.035,.055,.17],[Math.PI,0,0],[.022,.05,.022]);         // colmillo
+    lp(b,P.prism6,'#2f2834',[s*.07,-.27,.02],[0,0,0],[.04,.08,.04]);                 // pata
+    for(const k of [-1,0,1])lp(b,P.cone6,bone,[s*.07+k*.016,-.33,.03+Math.abs(k)*-.01],[Math.PI,0,0],[.012,.04,.012]);
+    lp(eyes,P.oct,'#ff40ff',[s*.075,.165,.175],[0,0,s*.3],[.06,.045,.03]);           // ojo
+  }
   body.add(fuse(b,'body'));
-  const w=[-1,1].map(s=>{const g=new T.Group();g.position.set(s*.12,.04,0);body.add(g);const p=[];lp(p,wingGeo(.55,.32),'#8a5ab0',[0,0,0],[0,0,0],[s,1,1]);lp(p,P.box,'#3a2448',[s*.27,.09,0],[0,0,s*.3],[.55,.025,.025]);g.add(fuse(p,'wing'));return g;});
+  const glow=fuse(eyes,'eyes');glow.material=glowMat('#ff40ff');glow.castShadow=false;body.add(glow);
+  // Ala derecha en +X (la izquierda es su reflejo): hombro, muñeca, punta y tres dedos hasta el borde festoneado.
+  const W={wrist:[.185,.157],tip:[.478,.036],f1:[.321,-.1],n1:[.285,-.064],f2:[.143,-.178],n2:[.107,-.135],f3:[.01,-.128]};
+  const membrane=new T.Shape();
+  membrane.moveTo(0,0);for(const k of ['wrist','tip','f1','n1','f2','n2','f3'])membrane.lineTo(...W[k]);membrane.lineTo(0,-.057);membrane.closePath();
+  const membraneGeo=new T.ExtrudeGeometry(membrane,{depth:.012,bevelEnabled:false});
+  const w=[-1,1].map(s=>{
+    const g=new T.Group();g.position.set(s*.13,.09,0);body.add(g);
+    const m=v=>[v[0]*s,v[1]],p=[],rim=[];
+    lp(p,membraneGeo,'#6c4878',[0,0,0],[0,0,0],[s,1,1]);
+    batSeg(p,[0,0],m(W.wrist),.024,bone,.008);batSeg(p,m(W.wrist),m(W.tip),.02,bone,.008);
+    for(const f of ['f1','f2','f3'])batSeg(p,m(W.wrist),m(W[f]),.014,bone,.008);
+    lp(p,P.cone6,bone,[W.wrist[0]*s,W.wrist[1]+.03,.008],[0,0,-s*.2],[.025,.06,.025]);  // garra de la muñeca
+    const edge=['tip','f1','n1','f2','n2','f3'];
+    for(let i=1;i<edge.length;i++)batSeg(rim,m(W[edge[i-1]]),m(W[edge[i]]),.011,'#5fd8ff',.007);
+    g.add(fuse(p,'wing'));
+    const r=fuse(rim,'wingRim');r.material=glowMat('#5fd8ff');r.castShadow=false;g.add(r);
+    return g;
+  });
   body.position.y=.72;figure.scale.setScalar(1.5);
   const animate=(t,{swing,walking,phase})=>{
     const flap=Math.sin(t*(walking?20:13)+phase);
     w[0].rotation.y=flap*.9;w[1].rotation.y=-flap*.9;
     body.position.y=.72+Math.sin(t*4+phase)*.07-swing*.3;body.position.z=swing*.35;body.rotation.x=walking?.35:swing*.6;body.rotation.z=Math.sin(t*2.2+phase)*.12;
   };
-  return {root,figure,legs:[],arms:[],head:1.05*1.5,animate};
+  return {root,figure,legs:[],arms:[],head:.92*1.5,animate};
 }
 function ps1Slug(){
   const root=new T.Group(),figure=new T.Group();root.add(figure);

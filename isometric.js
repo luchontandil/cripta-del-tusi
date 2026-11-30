@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=225';
-import {teamTint} from './engine.js?v=225';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=226';
+import {teamTint} from './engine.js?v=226';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -854,6 +854,7 @@ export function createIso(mount,onCell){
     if(id!==stageKey){
       stageKey=id;
       rebuild();
+      warmFx();
     }
     const snareSig=JSON.stringify(state.snares||[]);
     if(snareSig!==snareSignature){
@@ -1686,8 +1687,10 @@ void main(){
   const crystalGeo=(()=>{const g=new T.CylinderGeometry(0,.5,1,5,1);g.translate(0,.5,0);return g.toNonIndexed();})();
   const shardGeo=new T.OctahedronGeometry(.5,0);
   /** Material de cristal de hielo: brillante, facetado y algo translúcido (lo iluminan las luces de la escena). */
-  const iceMaterial=(opacity=.88)=>new T.MeshStandardMaterial({color:'#bfeaff',emissive:'#2a7fb0',emissiveIntensity:.55,
-    roughness:.12,metalness:.25,flatShading:true,transparent:true,opacity,depthWrite:true});
+  // Lambert y no Standard: con las antorchas con sombra, el shader Standard tardaba tanto en compilarse que congelaba
+  // el juego la primera vez que salía un cristal (sobre todo en Windows).
+  const iceMaterial=(opacity=.88)=>new T.MeshLambertMaterial({color:'#bfeaff',emissive:'#2a7fb0',emissiveIntensity:.6,
+    flatShading:true,transparent:true,opacity,depthWrite:true});
   /** Textura de escarcha (ramas de cristal desde el centro), generada una vez. */
   const frostTex=(()=>{
     const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
@@ -1705,7 +1708,7 @@ void main(){
   /** Cristal de hielo que brota en `p` (con un pequeño rebote), aguanta y se hunde resquebrajándose. */
   function iceCrystal(p,{start=performance.now(),h=.8,w=.24,tilt=0,yaw=Math.random()*6,dur=900}={}){
     const m=iceMaterial();const mesh=new T.Mesh(crystalGeo,m);
-    mesh.position.set(p.x,0,p.z);mesh.rotation.set(0,yaw,tilt);mesh.scale.set(w,.01,w);mesh.visible=false;mesh.castShadow=true;transient.add(mesh);
+    mesh.position.set(p.x,0,p.z);mesh.rotation.set(0,yaw,tilt);mesh.scale.set(w,.01,w);mesh.visible=false;transient.add(mesh);
     const core=glowPiece('cone','#e8fbff',p.x,0,p.z,w*.35,.01,w*.35,.5);core.rotation.copy(mesh.rotation);
     effects.push({mesh,start,duration:dur,update:t=>{
       const k=t<.16?1.15*Math.sin(t/.16*Math.PI/2):t<.24?1.15-(t-.16)/.08*.15:t<.72?1:1-(t-.72)/.28;
@@ -1774,6 +1777,28 @@ void main(){
         puff(x,yy,z,'#cfeeff',.3,{start:now,dur:600,smoke:true,opacity:0,update:(u,_n,s,m)=>{s.scale.setScalar(.3*(1+u*1.5));m.opacity=.22*Math.sin(u*Math.PI);}});}
     },end:()=>{tm.dispose();glow.material.dispose();}});
     return {land:start+dur,light};
+  }
+  let fxSamples=null;
+  /**
+   * Precompila en segundo plano los materiales de los efectos (cristal de hielo, escarcha, fuego, chispas y humo)
+   * con las luces del escenario recién montado: así el primer hechizo no congela el juego mientras el navegador
+   * compila su shader. Las muestras no se añaden a la escena.
+   */
+  function warmFx(){
+    try{
+      if(!fxSamples){
+        fxSamples=new T.Group();
+        fxSamples.add(new T.Mesh(crystalGeo,iceMaterial()),new T.Mesh(shardGeo,iceMaterial(.95)),new T.Mesh(fireBallGeo,fireMaterial()));
+        const frost=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:frostTex,transparent:true,opacity:.5,depthWrite:false}));
+        fxSamples.add(frost);
+        for(const blending of [T.AdditiveBlending,T.NormalBlending])
+          fxSamples.add(new T.Sprite(new T.SpriteMaterial({map:softTex,transparent:true,opacity:.5,depthWrite:false,blending})));
+      }
+      renderer.setRenderTarget(pixels);
+      const job=renderer.compileAsync?renderer.compileAsync(fxSamples,camera,scene):Promise.resolve(renderer.compile(fxSamples,camera,scene));
+      renderer.setRenderTarget(null);
+      job.catch(()=>{});
+    }catch{}
   }
   // ── Veneno de verdad (Arquero): gas tóxico con volumen, burbujas, salpicaduras ácidas y luz verde enfermiza. ──
   /** Nube de gas tóxico en `p`: capas que giran despacio, se ensanchan y se arrastran; con un brillo verde dentro. */

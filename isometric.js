@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=245';
-import {teamTint} from './engine.js?v=245';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=246';
+import {teamTint} from './engine.js?v=246';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -2152,16 +2152,15 @@ void main(){
       return hold(time,hit);
     },
     'Shuriken':({from,target,time})=>{
-      // Estrella de acero que gira en vuelo con un destello que la sigue; al clavarse, chispas y sangre.
+      // Estrella de acero que gira en vuelo soltando destellos pequeños; al clavarse, chispas y sangre.
       const A=from.clone(),B=target.clone();A.y=B.y=.65;
-      const dur=Math.max(160,A.distanceTo(B)*55),go=time+120;
+      const dur=Math.max(260,A.distanceTo(B)*95),go=time+120;
       const star=new T.Group();star.visible=false;transient.add(star);
       for(let i=0;i<4;i++){const blade=piece(star,'cone','#dfe6f2',0,0,0,.07,.22,.03);blade.rotation.z=i*Math.PI/2;blade.position.set(Math.sin(i*Math.PI/2)*.1,Math.cos(i*Math.PI/2)*.1,0);}
       piece(star,'disc','#6c7486',0,0,0,.08,.03,.08).rotation.x=Math.PI/2;
       let last=0;
       effects.push({mesh:star,start:go,duration:dur,update:(t,now)=>{star.position.lerpVectors(A,B,t);star.rotation.set(Math.PI/2,0,t*30);
         if(!reduced&&now-last>30){last=now;const q=star.position.clone();puff(q.x,q.y,q.z,'#e8eef8',.16,{start:now,dur:220,update:(u,_n,sp,m)=>{sp.scale.setScalar(.16*(1-u));m.opacity=.6*(1-u);}});}}});
-      thrustTrail(from,target,{start:go,dur:dur+80,color:'#c8d2e6',core:'#ffffff',width:.06,y:.65,tail:.35,air:false});
       sparks(target,['#ffffff','#c8d2e6'],{start:go+dur,n:8,size:.07,y:.6});blood(target,{start:go+dur,n:8});
       return hold(time,go+dur);
     },

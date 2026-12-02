@@ -318,7 +318,7 @@ const skillArt=(()=>{
     'Estocada':c=>{const p=P(c);p.bg('#c8642d','#3a160e');
       for(const [y,l] of [[11,8],[17,11],[23,7]])p.line('#ffd28a99',1.6,[3,y+6],[3+l,y]);
       p.spear(4,28,27,5,'#fff1cf');p.flame(25,9,3.2,fire);},
-    'Lanza del lago':c=>{const p=P(c);p.bg('#3f86c9','#0e2440');
+    'Lanza del lago':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
       p.ring('#9fd8ff',1.6,16,27,10,Math.PI*1.1,Math.PI*1.9);p.ring('#d7f1ff88',1.2,16,29,6,Math.PI*1.1,Math.PI*1.9);
       p.line(ink,4,[16,28],[16,12]);p.line(wood,2,[16,28],[16,12]);
       p.line(ink,4.4,[9,13],[23,13]);p.line(gold,2.4,[9,13],[23,13]);
@@ -330,6 +330,41 @@ const skillArt=(()=>{
       p.poly(steelLo,[16,7],[24,10],[23,18],[16,26],[9,18],[8,10]);
       p.poly(steel,[16,7],[24,10],[23,18],[16,26]);
       p.line(gold,2,[16,8],[16,25]);p.line(gold,2,[10,14],[22,14]);},
+    // ── Mago (hoja nueva) ── fondo por elemento: hielo azul, rayo amarillo, fuego naranja, arcano violeta.
+    'Témpano':c=>{const p=P(c);p.bg('#3a7ab8','#0a1830');
+      p.poly('#0a1830',[27,5],[9,21],[5,27],[11,23]);p.poly('#d8f2ff',[26,6],[10,20.5],[7,25],[11.5,21.5]);p.line('#ffffff',1,[25,7],[11,19.5]);
+      for(const [x,y] of [[22,22],[26,17],[18,26]])p.dot('#bfe8ff',x,y,1.2);},
+    'Chispa':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
+      p.dot('#fff6a8',16,16,5);p.dot('#ffffff',16,16,2.6);
+      for(let i=0;i<6;i++){const a=i*Math.PI/3+.3;const pts=[[16+Math.cos(a)*6,16+Math.sin(a)*6],[16+Math.cos(a+.25)*10,16+Math.sin(a+.25)*10],[16+Math.cos(a)*13,16+Math.sin(a)*13]];p.line('#2e2408',3,...pts);p.line('#ffffff',1.4,...pts);}},
+    'Llamilla':c=>{const p=P(c);p.bg('#b8541f','#2a0e04');
+      p.poly('#ff7a2a',[16,4],[23,15],[22,23],[16,27],[10,23],[9,15]);p.poly('#ffc24a',[16,10],[20,17],[19,23],[16,25],[13,23],[12,17]);p.dot('#fff1b0',16,21,2.4);},
+    'Carga mágica':c=>{const p=P(c);p.bg('#5a3a9a','#120826');
+      p.ring('#c9a6ff',1.4,16,16,11);for(let i=0;i<3;i++){const a=-Math.PI/2+i*Math.PI*2/3;p.dot('#e8d8ff',16+Math.cos(a)*7,16+Math.sin(a)*7,2.6);p.dot('#9a6aff',16+Math.cos(a)*7,16+Math.sin(a)*7,1.4);}
+      p.dot('#ffffff',16,16,2);},
+    'Glaciación':c=>{const p=P(c);p.bg('#3a7ab8','#0a1830');
+      for(const [x,y] of [[16,8],[8,16],[24,16],[16,24]])p.poly('#bfe8ff',[x,y-4],[x+3,y],[x,y+4],[x-3,y]);
+      p.poly('#0a1830',[16,2],[20,16],[16,30],[12,16]);p.poly('#e8f8ff',[16,4],[18.5,16],[16,28],[13.5,16]);},
+    'Invierno gélido':c=>{const p=P(c);p.bg('#2a5a8a','#06101e');
+      for(let i=0;i<6;i++){const a=i*Math.PI/3;p.line('#e8f8ff',1.8,[16,16],[16+Math.cos(a)*12,16+Math.sin(a)*12]);p.line('#bfe8ff',1.2,[16+Math.cos(a)*7,16+Math.sin(a)*7],[16+Math.cos(a+.5)*9,16+Math.sin(a+.5)*9]);p.line('#bfe8ff',1.2,[16+Math.cos(a)*7,16+Math.sin(a)*7],[16+Math.cos(a-.5)*9,16+Math.sin(a-.5)*9]);}
+      p.dot('#ffffff',16,16,2.2);},
+    'Trueno':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
+      for(const [x,y,r] of [[10,7,5],[17,5,6],[24,8,4.5]])p.dot('#5a6488',x,y,r);
+      p.poly('#120e20',[17,8],[10,20],[15,20],[12,30],[23,15],[17,15],[21,8]);p.poly('#fff36b',[18,9],[12,19],[16.5,19],[14,27],[21.5,16],[16,16],[19.5,9]);},
+    'Rayo en cadena':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
+      const pts=[[5,8],[14,14],[9,22],[20,20],[27,27]];
+      p.line('#fff36b',2.4,...pts);p.line('#ffffff',1,...pts);
+      for(const [x,y] of [[5,8],[9,22],[27,27]])p.dot('#2a2440',x,y,3);},
+    'Tormenta':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
+      p.dot('#4a5280',9,7,5);p.dot('#4a5280',17,5,6);p.dot('#4a5280',25,8,5);p.poly('#4a5280',[4,9],[29,9],[29,12],[4,12]);
+      for(const x of [8,16,24]){p.line('#2e2408',3.2,[x,13],[x-2,19],[x+1,19],[x-1,27]);p.line('#ffffff',1.6,[x,13],[x-2,19],[x+1,19],[x-1,27]);}},
+    'Meteorito':c=>{const p=P(c);p.bg('#b8541f','#2a0e04');
+      for(const [d,w] of [[0,4],[3,3],[6,2]])p.line('#ffc24a99',w,[4+d,4],[17+d,17]);
+      p.dot('#5a3a2a',21,21,7);p.dot('#8a5a3a',19.5,19.5,4);p.dot('#ff7a2a',24,24,2.4);p.dot('#ffc24a',23,18,1.4);},
+    'Tierra quemada':c=>{const p=P(c);p.bg('#7a2a0e','#1a0602');
+      p.poly('#3a1a0a',[2,24],[30,24],[30,30],[2,30]);
+      for(const x of [7,16,25]){p.poly('#ff7a2a',[x,9],[x+4,18],[x+3,24],[x-3,24],[x-4,18]);p.poly('#ffc24a',[x,14],[x+2,20],[x,24],[x-2,20]);}
+      p.line('#ff5a1a',1.2,[3,26],[10,27],[18,25],[29,27]);},
     // ── Ninja ── fondo según elemento: físico rojo sangre, rayo amarillo/azul, sin elemento violeta oscuro.
     'Viscerar':c=>{const p=P(c);p.bg('#8e2a36','#1e0a0e');dagger(p,6,26,24,8);
       p.line('#ff3b4e',2,[20,6],[27,13]);p.line('#ff3b4e',1.6,[23,4],[29,10]);p.dot('#c8203a',9,9,2.2);p.dot('#c8203a',13,6,1.4);},
@@ -354,15 +389,15 @@ const skillArt=(()=>{
     'Danza de las hojas':c=>{const p=P(c);p.bg('#3f7a3a','#0c1e0a');
       p.ring('#9be05a',1.8,16,16,11,0,Math.PI*1.5);p.ring('#c8ff9a',1.4,16,16,7,Math.PI,Math.PI*2.6);
       for(const [x,y,r] of [[6,9,.6],[25,8,2.2],[26,24,4],[8,25,1.2],[16,16,0]]){c.save();c.translate(x,y);c.rotate(r);p.poly('#7fd45a',[0,-3.5],[2,0],[0,3.5],[-2,0]);p.line('#2a5a1a',.8,[0,-3],[0,3]);c.restore();}},
-    'Kunai voltaico':c=>{const p=P(c);p.bg('#c9a62a','#1a2a40');
+    'Kunai voltaico':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
       p.line(ink,3.6,[6,26],[19,13]);p.line('#3a3a4a',2,[6,26],[19,13]);p.ring(ink,1.6,5,27,2.4);
       p.poly(ink,[27,5],[17,12],[20,15]);p.poly(steel,[26,6],[18,12],[20,14]);
       p.line('#fff36b',1.8,[22,16],[26,19],[23,21],[28,26]);p.line('#ffffff',.9,[22,16],[26,19],[23,21],[28,26]);},
-    'Raikiri':c=>{const p=P(c);p.bg('#3a6ab0','#0a1428');
+    'Raikiri':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
       p.dot('#ffffff',13,19,6);p.dot('#bfe6ff',13,19,4);
-      for(const [a,l] of [[-2.4,11],[-1.4,13],[-.3,12],[.7,10],[2.2,11]]){const x=13+Math.cos(a)*l,y=19+Math.sin(a)*l;p.line('#fff36b',1.6,[13,19],[(13+x)/2+2,(19+y)/2-1],[x,y]);}
+      for(const [a,l] of [[-2.4,11],[-1.4,13],[-.3,12],[.7,10],[2.2,11]]){const x=13+Math.cos(a)*l,y=19+Math.sin(a)*l;p.line('#2e2408',3,[13,19],[(13+x)/2+2,(19+y)/2-1],[x,y]);p.line('#ffffff',1.4,[13,19],[(13+x)/2+2,(19+y)/2-1],[x,y]);}
       p.line(ink,3,[19,13],[28,4]);p.line(steel,1.6,[19,13],[28,4]);},
-    'Impacto Trueno':c=>{const p=P(c);p.bg('#c9a62a','#1a2a40');
+    'Impacto Trueno':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
       for(const [y,l] of [[10,6],[16,9],[22,5]])p.line('#ffffff66',1.4,[2,y],[2+l,y]);
       p.poly(ink,[17,2],[9,17],[15,17],[11,30],[24,12],[17,12],[22,2]);p.poly('#fff36b',[18,3.5],[11,16],[16.5,16],[13.5,26],[22,13],[16,13],[20.5,3.5]);},
     'Desarme':c=>{const p=P(c);p.bg('#5a5f70','#14161c');
@@ -402,7 +437,7 @@ const skillArt=(()=>{
       p.poly(steel,[13,7],[19,7],[19,20],[26,23],[26,26],[12,26]);p.line(gold,1.6,[13,19],[19,19]);
       p.poly('#ffffff',[19,9],[29,4],[27,9],[30,10],[25,14],[19,14]);
       p.line('#c9ced6',1,[21,10],[27,7]);p.line('#c9ced6',1,[21,12],[27,11]);},
-    'Balestra':c=>{const p=P(c);p.bg('#4a6fc4','#121a3e');
+    'Balestra':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
       p.dot(ink,20,14,5.5);p.dot('#3a3f58',20,14,4.5);
       c.setLineDash([2,2.5]);p.ring('#fffbe0',1.6,20,14,9,Math.PI*.55,Math.PI*1.95);c.setLineDash([]);
       p.poly('#fffbe0',[29,13],[27,18],[24,15]);
@@ -412,7 +447,7 @@ const skillArt=(()=>{
       p.ring('#ffd28a',2,22,25,8,Math.PI*1.08,Math.PI*1.92);
       p.line(ink,4,[17,7],[23,24]);p.line(wood,2,[17,7],[22,21]);p.poly(ink,[24,29],[20,21],[26,20]);p.poly(steel,[24,27],[21,21],[25,21]);
       p.flame(13,27,2.6,fire);p.flame(29,27,2.4,fire);},
-    'Carga heroica':c=>{const p=P(c);p.bg('#5a63c8','#151436');
+    'Carga heroica':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
       for(const [y,l] of [[9,7],[14,11],[20,9],[25,6]])p.line('#e2e6ff99',1.6,[2,y],[2+l,y]);
       p.line(ink,4,[6,17],[24,17]);p.line(wood,2,[6,17],[23,17]);
       p.poly(ink,[31,17],[23,12],[21,17],[23,22]);p.poly(steel,[30,17],[23,13.5],[22,17],[23,20.5]);p.line(gold,2.4,[21,12],[21,22]);
@@ -423,7 +458,7 @@ const skillArt=(()=>{
       p.line(ink,4,[16,30],[16,9]);p.line(wood,2,[16,30],[16,11]);
       p.poly(ink,[16,1],[20,9],[16,12],[12,9]);p.poly(ice[2],[16,2],[19,9],[16,11],[13,9]);p.line(gold,2.4,[12,12],[20,12]);
       p.flake(6,6,2.6,ice[2]);p.flake(26,6,2.6,ice[2]);},
-    'Lanza cargada':c=>{const p=P(c);p.bg('#c4a53a','#2e2408');
+    'Lanza cargada':c=>{const p=P(c);p.bg('#c9a62a','#2e2408');
       p.spear(4,28,26,6,'#fffbe0');
       for(const [x,y] of [[8,9],[13,6],[18,4]]){p.dot(ink,x-4,y+1,2.8);p.dot(bolt[0],x-4,y+1,1.9);}
       p.zap(20,15,.8,bolt[1]);p.zap(10,17,.6,bolt[0]);},
@@ -631,7 +666,7 @@ function gemIcon(c,kind,quality){
  * material, que coincide con la rareza (madera/cuero/hueso → bronce/cobre → hierro/plata → acero/oro).
  * Cada icono lleva un halo del color de su rareza, que además tapa el borde claro del recorte.
  */
-const gearAtlas=new Image();gearAtlas.src='tiles/equipables.png?v=246';
+const gearAtlas=new Image();gearAtlas.src='tiles/equipables.png?v=247';
 const gearCol={'Cetro':0,'Báculo':0,'Arco':1,'Dagas':2,'Daga':2,'Maza':3,'Lanza':4,'Yelmo':5,'Coraza':6,'Guantes':7,'Cinturón':8,'Botas':9,'Anillo':10,'Amuleto':11};
 const gearSlotCol={weapon:4,helmet:5,armor:6,gloves:7,belt:8,boots:9,ring:10,amulet:11};
 const gearRow={madera:0,cuero:0,hueso:0,bronce:1,cobre:1,hierro:2,plata:2,acero:3,oro:3};

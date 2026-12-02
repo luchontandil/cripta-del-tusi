@@ -30,3 +30,8 @@ Estado: ✅ implementado · ⏳ pendiente.
 ## Ajustes de equilibrio (22-11-2026)
 - Lanza cargada 1–9 → 1–6 (mismo alcance). Punzón 3–4 → 4–6. Abrir las aguas 4 PA → 3 PA. Furia +10 % → +20 %. Estocada 5–7 → 4–6. Carga heroica: +1 turno de recarga.
 - Pendiente: repasar las recargas de todas las habilidades.
+
+## Escalado (02-12-2026)
+Con la simulación (`tools/balance/sim.mjs`) se quedaba atrás al subir: piso 10, 45 de daño por turno contra 60-68 del
+resto. Sus rangos dan ahora un **25 % más** de daño (`rankBonus:1.25` en la clase). Resultado a un enemigo / a un grupo
+de 3: piso 10 51/112, piso 20 231/350, piso 30 357/540. El piso 1 no cambia.

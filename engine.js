@@ -6,7 +6,8 @@
  */
 export const classes = {
   // Valkyria (antes Guardián/Lancero). Las tres primeras son las de inicio. Física: escala con daño físico + su elemento.
-  guardia: {name:'Valkyria', hp:58, initiative:10, skills:[
+  // Valkyria: sus rangos dan un 25 % más de daño (cuerpo a cuerpo y pocos golpes repetibles; se quedaba atrás al subir).
+  guardia: {name:'Valkyria', hp:58, initiative:10, rankBonus:1.25, skills:[
     ['Estocada',3,2,4,6,'push','➶',1,{element:'fire',inLine:true,burnChance:0,area:'line',size:2,push:2,los:false,casts:2,modifiable:false}],
     ['Lanza del lago',3,5,2,7,'pull','↢',1,{element:'lightning',area:'trident',inLine:true,pull:1,casts:1,cooldown:1,modifiable:true}],
     ['En guardia!',3,0,2,2,'guard','⛨',0,{area:'circle',size:2,los:false,casts:1,cooldown:2,modifiable:false,perRank:0,endsTurn:true}],
@@ -25,15 +26,15 @@ export const classes = {
   ]},
   // Arquero: hoja nueva (docs/skills-arquero.md). «Veneno» = escala con daño caótico.
   tirador: {name:'Arquero', hp:36, initiative:14, skills:[
-    ['Flecha helada',2,8,3,4,'slow','❄',2,{element:'ice',value:1,slowBonus:{chance:25,value:2},casts:2,modifiable:true}],
+    ['Flecha helada',2,8,3,4,'slow','❄',2,{element:'ice',value:1,slowBonus:{chance:25,value:2},casts:2,modifiable:true,perRank:1}],
     ['Flecha Flamígera',3,9,5,7,'damage','➵',1,{element:'fire',burnChance:0,area:'line',size:3,inLine:true,friendly:true,recoil:1,casts:1,modifiable:false}],
     ['Detonadora',2,8,3,5,'detonate','✺',1,{element:'fire',burnChance:0,detonate:[2,3],perTarget:1,casts:2,modifiable:true}],
     ['Flecha Repelente',3,6,2,4,'push','➶',1,{element:'physical',push:2,perTarget:1,casts:2,modifiable:false}],
     ['Ojo de águila',2,0,0,0,'reach','◉',0,{value:3,turns:2,los:false,casts:1,cooldown:3,modifiable:false}],
     ['Flecha venenosa',2,8,1,4,'curse','☠',1,{element:'chaos',value:1,casts:2,modifiable:true}],
-    ['Dardo pestilente',2,8,2,4,'corrode','✣',1,{element:'chaos',value:25,poison:2,perTarget:1,casts:2,modifiable:true}],
+    ['Dardo pestilente',2,8,2,4,'corrode','✣',1,{element:'chaos',value:25,poison:2,perTarget:1,casts:2,modifiable:true,perRank:1}],
     ['Congelación prematura',4,8,4,6,'damage','✳',1,{element:'ice',area:'cross',size:1,freeze:true,casts:1,cooldown:1,modifiable:false}],
-    ['Ramo helado',3,8,3,5,'damage','❆',1,{element:'ice',area:'cone',size:2,inLine:true,casts:1,modifiable:false}],
+    ['Ramo helado',3,8,3,5,'damage','❆',1,{element:'ice',area:'cone',size:2,inLine:true,casts:1,modifiable:false,perRank:1}],
     ['Tramposa',4,8,5,8,'snare','⌗',1,{element:'ice',area:'cross',size:1,trigger:1,blast:3,freeze:true,casts:1,cooldown:4,modifiable:false}],
     ['Expansión de dominio',2,0,0,0,'domain','◎',0,{value:1,turns:2,los:false,casts:1,cooldown:3,modifiable:false}],
     ['Contagio',5,8,5,7,'contagion','☣',1,{element:'chaos',value:2,feeble:25,poison:2,poisonTurns:2,spread:2,casts:1,cooldown:3,modifiable:true}],
@@ -53,10 +54,22 @@ export const classes = {
   ]},
   // Mago (rework): tres hechizos de inicio. Daños base bajos a propósito: escalan con el daño mágico
   // y su elemento (el Misil, con mágico y físico). Cada rango suma +1.
-  mago: {name:'Mago', hp:30, initiative:13, skills:[
+  mago: {name:'Mago', hp:33, initiative:13, skills:[
+    // Hoja del usuario (02-12-2026, docs/skills-mago.md). Poco alcance, buena área, sin defensas. Efectos de relleno.
+    ['Témpano',2,6,2,4,'slow','❅',1,{element:'ice',value:1,slowChance:30,casts:2,perRank:1}],
+    ['Chispa',2,6,2,5,'damage','ϟ',1,{element:'lightning',shock:20,casts:2}],
+    ['Llamilla',2,6,3,6,'damage','✹',1,{element:'fire',burnChance:20,casts:2}],
     ['Misil mágico',2,5,2,4,'damage','✦',1,{element:'magic',inLine:true,casts:2,scales:['magic','physical'],perRank:2,max:{crit:10}}],
+    ['Carga mágica',1,0,0,0,'arcane','✧',0,{value:10,max:3,casts:3,lateCooldown:2,los:false,modifiable:false}],
+    ['Escarcha',3,1,2,5,'slow','❄',1,{element:'ice',area:'wave',size:4,width:3,value:1,slowChance:50,casts:1,perRank:1,modifiable:false,max:{slowChance:25}}],
+    ['Glaciación',4,5,4,6,'slow','✳',1,{element:'ice',area:'cross',size:2,value:1,slowChance:50,casts:1}],
+    ['Invierno gélido',5,0,0,0,'storm','❆',0,{element:'ice',pct:[4,4],repeat:true,casts:1,cooldown:5,los:false,modifiable:false}],
+    ['Trueno',3,7,3,11,'damage','ϟ',1,{element:'lightning',casts:1}],
+    ['Rayo en cadena',4,6,2,9,'damage','ϟ',1,{element:'lightning',bounce:{count:2,radius:3,pct:75,chain:true},casts:1,cooldown:1}],
+    ['Tormenta',5,0,0,0,'storm','☈',0,{element:'lightning',pct:[2,6],casts:1,cooldown:5,los:false,modifiable:false}],
     ['Bola de fuego',3,5,4,5,'blast','✹',2,{element:'fire',area:'cross',burnChance:20,casts:1,perRank:1,max:{burnChance:20}}],
-    ['Escarcha',3,1,2,5,'slow','❄',1,{element:'ice',area:'wave',size:4,width:3,value:1,slowChance:50,casts:1,perRank:1,max:{slowChance:25}}]
+    ['Meteorito',4,6,4,8,'blast','☄',1,{element:'fire',area:'circle',size:3,burnChance:60,casts:1,cooldown:1,modifiable:false}],
+    ['Tierra quemada',5,6,8,10,'blast','♨',1,{element:'fire',area:'circle',size:2,scorch:2,burnChance:0,casts:1,cooldown:5,los:false,modifiable:false}]
   ]},
   sombra: {name:'Ninja', hp:35, initiative:15, skills:[
     // Hoja del usuario (29-11-2026, docs/skills-ninja.md). Puntos de combo (máx. 5), sangrado e invisibilidad.
@@ -107,7 +120,8 @@ export function skillFor(unit,index,preview=false){
   // Cada rango suma +1 de daño por PA que cuesta (2 PA → +2, 4 PA → +4); en las de área, la mitad (redondeando hacia
   // arriba), que ya golpean a varios. Antes era +2 fijo y las baratas de 2 PA escalaban de más.
   const perRank=opts.perRank??(isAreaDamage(base)?Math.ceil(base[1]/2):base[1]);
-  if(rank>1&&skill[5]!=='dash'&&skill[4]>0){skill[3]+=(rank-1)*perRank;skill[4]+=(rank-1)*perRank;}
+  const bonus=Math.round((rank-1)*perRank*(classes[unit.classId]?.rankBonus||1));
+  if(rank>1&&skill[5]!=='dash'&&skill[4]>0){skill[3]+=bonus;skill[4]+=bonus;}
   if(rank>1&&skill[5]==='dash')skill[2]+=rank-1;
   // Cargas (Lanza cargada): +N de daño base por carga activa.
   const stacks=opts.stack?unit.stacks?.[base[0]]?.length||0:0;
@@ -199,7 +213,7 @@ const armorType=(unit,skill)=>{
 };
 export const modifiableRange=skill=>skillOptions(skill).modifiable??(skill[2]>1&&!['dash','swap'].includes(skill[5]));
 /** Tipos de habilidad que se lanzan sobre aliados. */
-export const supportKinds=['heal','cleanse','shield','haste','sprint','fury','eclipse','reach','domain','cloak','focus'];
+export const supportKinds=['heal','cleanse','shield','haste','sprint','fury','eclipse','reach','domain','cloak','focus','arcane'];
 /** Veneno de los héroes: daño base (2) que escala con el % de daño caótico de quien lo aplica. */
 export const poisonValue=(unit,base=2)=>Math.max(1,Math.round(base*(1+(unit.stats?.chaos||0)/100)));
 /** Sangrado (Ninja): como el veneno, pero escala con el % de daño físico. No lo frenan armadura ni resistencias. */
@@ -228,7 +242,7 @@ export const skillCost=(s,unit,skill)=>skillOptions(skill).freeRepeat&&(s.casts?
 /** Alcance extra para hechizos de alcance modificable: equipo + Ojo de águila. */
 export const reachBonus=unit=>(unit.stats?.reach||0)+(unit.effects?.reach?.value||0);
 /** ¿Se apunta a una casilla (área, teletransporte) en lugar de a una unidad? */
-export const castsOnCell=skill=>!!skillOptions(skill).area||['dash','blast','snare','smoke'].includes(skill[5]);
+export const castsOnCell=skill=>!!skillOptions(skill).area||['dash','blast','snare','smoke','storm'].includes(skill[5]);
 /** Tipos de objeto de equipo (el talismán ya no existe). */
 export const slots = {weapon:'Arma',helmet:'Casco',armor:'Peto',gloves:'Guantes',belt:'Cinturón',boots:'Botas',ring:'Anillo',amulet:'Amuleto'};
 /** Ranuras del personaje: como el tipo de objeto, pero con dos anillos. */
@@ -635,8 +649,8 @@ const legacyStat={arcane:'magic',shadow:'chaos'};
 /** Estadísticas de un héroe a partir de su equipo, su pasiva y su nivel (también fuera de combate). */
 export function heroStats(p,level=p.level||1){
   const stats=sumStats(p.equipment);
-  // Cada nivel: +8 % de daño de todos los tipos.
-  for(const key of damageKeys)stats[key]+=LEVEL_DAMAGE*(level-1);
+  // Cada nivel: +8 % de daño de todos los tipos (la Valkyria, +10 %: `levelDamage` de su clase).
+  for(const key of damageKeys)stats[key]+=(classes[p.classId]?.levelDamage??LEVEL_DAMAGE)*(level-1);
   // Pasiva del mazo.
   const pe=passiveEffects(p);
   stats.critical+=pe.critical||0;stats.ward+=pe.ward||0;stats.reach+=pe.reach||0;stats.movement+=pe.movement||0;
@@ -1720,6 +1734,18 @@ function move(s,unit,path,voluntary=true,blink=false,style=null) {
     if(trap&&alive(unit))triggerTrap(s,trap,unit);
     if(s.guardZones?.length&&guardZoneCheck(s,unit,previous))break;
     if(s.snares?.length&&snareCheck(s,unit))break;
+    scorchCheck(s,unit);
+  }
+}
+/** Suelo ardiendo (Tierra quemada): un enemigo del lanzador que lo pisa o empieza su turno en él se quema. */
+function scorchCheck(s,unit){
+  if(!s.scorches?.length||!alive(unit))return;
+  for(const z of s.scorches){
+    const owner=s.units.find(u=>u.id===z.owner);
+    if(!z.cells.includes(unit.pos)||!owner||!!owner.enemy===!!unit.enemy)continue;
+    const had=!!unit.effects.burn;
+    effect(unit,'burn',z.value,2);
+    if(!had)note(s,unit.name+' pisa el suelo en llamas y arde.');
   }
 }
 function beginTurn(s) {
@@ -1729,6 +1755,8 @@ function beginTurn(s) {
   if(s.guardZones?.length)s.guardZones=s.guardZones.filter(z=>z.owner!==u.id);
   // Bomba de humo: se disipa al empezar el siguiente turno de quien la lanzó.
   if(s.smokes?.length)s.smokes=s.smokes.filter(z=>z.owner!==u.id);
+  // Tierra quemada: se apaga tras N turnos de quien la lanzó.
+  if(s.scorches?.length){for(const z of s.scorches)if(z.owner===u.id)z.turns--;s.scorches=s.scorches.filter(z=>z.turns>0);}
   if(u.effects.barrier?.untilOwnTurn)delete u.effects.barrier;
   // Efectos que duran «hasta el próximo turno del lanzador» (Dardo pestilente).
   // Expansión de dominio: «skips» alarga esos efectos un turno más del lanzador.
@@ -1746,6 +1774,10 @@ function beginTurn(s) {
   if(u.effects.poison)hit(s,{name:'Veneno',pos:u.pos},u,u.effects.poison.value,'poison',false,'chaos');
   if(u.effects.burn&&alive(u))hit(s,{name:'Quemadura',pos:u.pos},u,u.effects.burn.value,'burn',false,'fire');
   if(u.effects.bleed&&alive(u))hit(s,{name:'Sangrado',pos:u.pos},u,u.effects.bleed.value,'bleed',false,'neutral');
+  // Invierno gélido: segundo golpe al empezar su turno.
+  if(u.effects.winter&&alive(u)){const w=u.effects.winter;delete u.effects.winter;hit(s,{name:'Invierno gélido',pos:u.pos},u,w.value,'damage',false,w.element||'ice');}
+  // Tierra quemada: empezar el turno sobre el suelo ardiendo quema.
+  scorchCheck(s,u);
   applyGlyphs(s,u,-1);
 }
 /** Congelamiento: dura 2 turnos del lanzador (uno más con Expansión de dominio). */
@@ -2860,6 +2892,25 @@ export function areaFalloff(s,center,pos,skill){
   if(!isAreaDamage(skill)||center==null||pos==null)return 1;
   return Math.max(.6,1-.2*distance(s,center,pos));
 }
+/** Carga mágica: la gasta la primera habilidad que hace daño (área incluida) tras lanzarla. */
+function spendCharges(s,unit,skill){
+  if(unit.effects?.arcane&&skill[4]>0&&skill[5]!=='arcane'){delete unit.effects.arcane;note(s,unit.name+' descarga su magia acumulada.');}
+}
+/**
+ * Invierno gélido y Tormenta: golpean a todos los enemigos del mapa con un % de su vida máxima (jefes, la mitad).
+ * Cuenta la resistencia del elemento, no los bonus de daño. Invierno gélido repite el golpe al empezar el turno de cada uno.
+ */
+function storm(s,unit,skill,rng){
+  const o=skillOptions(skill),[lo,hi]=o.pct;
+  for(const foe of s.units.filter(u=>alive(u)&&!!u.enemy!==!!unit.enemy)){
+    const pct=lo+rng()*(hi-lo);
+    const amount=Math.max(1,Math.round(foe.max*pct/100*(foe.boss?.5:1)));
+    emit(s,{kind:'spell',effect:'chain',actor:unit.id,from:foe.pos,pos:foe.pos,name:skill[0],element:o.element,trigger:true});
+    hit(s,unit,foe,amount,'damage',false,o.element,false);
+    if(o.repeat&&alive(foe))foe.effects.winter={value:amount,turns:99,element:o.element};
+  }
+  note(s,unit.name+' desata '+skill[0]+'.');
+}
 /** Ejecución (Golpe de gracia): el objetivo muere en el acto. */
 function execute(s,unit,target){
   const amount=target.hp;
@@ -2870,7 +2921,22 @@ function execute(s,unit,target){
 }
 /** Kunai voltaico: el rayo salta a los enemigos cercanos al objetivo, cada uno una vez. */
 function bounce(s,unit,target,skill,rng){
-  const {count=5,radius=2,pct=50}=skillOptions(skill).bounce;
+  const {count=5,radius=2,pct=50,chain=false}=skillOptions(skill).bounce;
+  // Rayo en cadena: salta de enemigo en enemigo (≤radio del anterior, sin repetir) y pierde un % en cada salto.
+  if(chain){
+    const hitSet=new Set([target]);let from=target,factor=1;
+    for(let i=0;i<count;i++){
+      const next=s.units.filter(u=>alive(u)&&!hitSet.has(u)&&!!u.enemy===!!target.enemy&&distance(s,u.pos,from.pos)<=radius)
+        .sort((a,b)=>distance(s,a.pos,from.pos)-distance(s,b.pos,from.pos))[0];
+      if(!next)break;
+      factor*=pct/100;hitSet.add(next);
+      emit(s,{kind:'spell',effect:'chain',actor:unit.id,from:from.pos,pos:next.pos,name:skill[0],element:skillOptions(skill).element,trigger:true});
+      hit(s,unit,next,scaledDamage(unit,skill,roll(skill[3],skill[4],rng),factor),'damage',false,armorType(unit,skill),false);
+      from=next;
+    }
+    if(hitSet.size>1)note(s,'El rayo salta a '+(hitSet.size-1)+(hitSet.size===2?' enemigo más.':' enemigos más.'));
+    return;
+  }
   const near=s.units.filter(u=>alive(u)&&u!==target&&!!u.enemy===!!target.enemy&&distance(s,u.pos,target.pos)<=radius)
     .sort((a,b)=>distance(s,a.pos,target.pos)-distance(s,b.pos,target.pos)).slice(0,count);
   let from=target.pos;
@@ -2912,6 +2978,14 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
       return;
     }
     if(kind==='focus'){addCombo(s,target,opts.gainCombo||2);return;}
+    if(kind==='arcane'){
+      // Carga mágica: +N % de daño a la siguiente habilidad que haga daño (máx. 3 cargas; se pierden al acabar el turno).
+      const charges=Math.min(opts.max||3,(target.effects.arcane?.value||0)+1);
+      target.effects.arcane={value:charges,turns:1,pct:value||10};
+      emit(s,{kind:'buff',tone:'fury',unit:target.id,pos:target.pos,text:'Carga '+charges});
+      note(s,target.name+' acumula '+charges+(charges===1?' carga mágica.':' cargas mágicas.'));
+      return;
+    }
     if(kind==='sprint'){s.mp+=value||2;note(s,name+': +'+(value||2)+' PM este turno.');emit(s,{kind:'mp',gain:true,unit:target.id,pos:target.pos,amount:value||2});return;}
     if(kind==='fury'){effect(target,'fury',value||10,opts.turns||2);note(s,name+': +'+(value||10)+' % de daño final (más con daño de fuego) durante 2 turnos.');emit(s,{kind:'buff',tone:'fury',unit:target.id,pos:target.pos,text:'+'+Math.round((furyBonus(target)-1)*100)+' % daño'});return;}
     if(kind==='haste'){effect(target,'haste',value||2,target===unit?2:1);note(s,name+' → '+target.name+': +'+(value||2)+' PM en su próximo turno.');emit(s,{kind:'buff',tone:'mp',unit:target.id,pos:target.pos,text:'+'+(value||2)+' PM'});return;}
@@ -2952,7 +3026,11 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
     const cold=frozenHit(target,element);
     // Golpe mortal: +N % si el objetivo tiene la mitad de la vida o menos.
     const finisher=opts.lowHpBonus&&target.hp<=target.max/2?1+opts.lowHpBonus/100:1;
-    hit(s,unit,target,scaledDamage(unit,skill,roll(min,max,rng),scale*melee*cold*finisher),'damage',critical,armorType(unit,skill),burns);
+    // Carga mágica del lanzador (se gasta al acabar el lanzamiento, ver act) y Chispa: +20 % al siguiente golpe del Mago.
+    const charged=unit.effects?.arcane?1+unit.effects.arcane.value*(unit.effects.arcane.pct||10)/100:1;
+    const shocked=target.effects?.shock&&target.effects.shock.source===unit.id?1+target.effects.shock.value/100:1;
+    if(shocked>1){delete target.effects.shock;note(s,'La chispa potencia el golpe a '+target.name+'.');}
+    hit(s,unit,target,scaledDamage(unit,skill,roll(min,max,rng),scale*melee*cold*finisher*charged*shocked),'damage',critical,armorType(unit,skill),burns);
     frozenAfter(s,target);
     if(burns)ignite(s,target,before-target.hp,element);
     // Robo de vida de la habilidad (Punzón): un % del daño hecho de verdad.
@@ -2968,6 +3046,8 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
     if(opts.execute&&alive(target)&&target.hp<=target.max*(target.boss?opts.executeBoss??opts.execute:opts.execute)/100)execute(s,unit,target);
     // Kunai voltaico: rebota a los enemigos a ≤N casillas del objetivo (hasta M), con un % del daño.
     if(opts.bounce&&scale===1)bounce(s,unit,target,skill,rng);
+    // Chispa: electrifica; el siguiente golpe de este lanzador a este enemigo hace +N % (hasta el final de su próximo turno).
+    if(alive(target)&&opts.shock){target.effects.shock={value:opts.shock,turns:99,source:unit.id,untilTurnOf:unit.id,skips:1};note(s,target.name+' queda electrificado.');}
     if(alive(target)&&opts.bleed){effect(target,'bleed',bleedValue(unit,opts.bleedBase||2),2);note(s,target.name+' sangra.');}
     if(alive(target)&&opts.poison&&kind==='damage'){effect(target,'poison',poisonValue(unit,opts.poison),2);note(s,target.name+' queda envenenado.');}
     // Huida magistral: si lo mata, invisible y +PM.
@@ -3275,6 +3355,7 @@ export function act(s,id,a,rng=Math.random) {
       note(s,unit.name+(o.visible?' coloca una trampa.':' coloca una trampa oculta.'));
     }
     else if(kind==='guard')guard(s,unit,skill);
+    else if(kind==='storm')storm(s,unit,skill,rng);
     else if(kind==='smoke'){
       // Bomba de humo: los héroes dentro son invisibles hasta el próximo turno del lanzador.
       s.smokes=(s.smokes||[]).filter(z=>z.owner!==unit.id);
@@ -3286,7 +3367,15 @@ export function act(s,id,a,rng=Math.random) {
       // Danza de las hojas: si mata a alguien, devuelve PA (una vez por lanzamiento).
       const refund=skillOptions(skill).refundOnKill;
       if(refund&&hits.some(u=>!alive(u))&&alive(unit)){s.ap+=refund;emit(s,{kind:'buff',tone:'mp',unit:unit.id,pos:unit.pos,text:'+'+refund+' PA'});note(s,unit.name+' recupera '+refund+' PA.');}
+      // Tierra quemada: el suelo arde N turnos del lanzador; quien entre o empiece su turno ahí, se quema.
+      const scorch=skillOptions(skill).scorch;
+      if(scorch){
+        s.scorches=(s.scorches||[]).filter(z=>z.owner!==unit.id);
+        s.scorches.push({owner:unit.id,cells:area,turns:scorch,value:Math.max(1,Math.round(scaledDamage(unit,skill,(skill[3]+skill[4])/2)/4))});
+        note(s,'El suelo arde.');
+      }
     }
+    spendCharges(s,unit,skill);
     // Retroceso del lanzador (Flecha Flamígera): se aleja de la casilla elegida; si choca, se hace daño.
     if(skillOptions(skill).recoil&&alive(unit))shove(s,unit,unit,skillOptions(skill).recoil,false,a.pos);
     finish(s,rng);
@@ -3298,6 +3387,7 @@ export function act(s,id,a,rng=Math.random) {
   s.ap-=cost;countCast(s,unit,skill,target);
   spellCue(s,unit,target.pos,kind,undefined,skill);
   applySkill(s,unit,target,skill,rng);
+  spendCharges(s,unit,skill);
   finish(s,rng);
   if(s.phase==='combat'&&!alive(unit))advance(s,rng);
 }

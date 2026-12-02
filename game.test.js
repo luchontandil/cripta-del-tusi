@@ -220,7 +220,9 @@ test('el Mago puede lanzar a una casilla vacía y dañar a dos enemigos en cruz'
   const mage=s.units.find(u=>u.id==='p0');
   const ally=s.units.find(u=>u.id==='p1');
   const [first,second]=s.units.filter(u=>u.enemy);
-  const skill=classes.mago.skills[1];
+  const k=classes.mago.skills.findIndex(x=>x[0]==='Bola de fuego');
+  mage.skillRanks[k]=1;
+  const skill=classes.mago.skills[k];
   s.walls=[];
   mage.pos=29;
   ally.pos=45;
@@ -230,7 +232,7 @@ test('el Mago puede lanzar a una casilla vacía y dañar a dos enemigos en cruz'
   assert.equal(inRange(s,mage,center,skill),true);
   assert.ok(spellArea(s,center,skill).includes(first.pos));
   assert.ok(spellArea(s,center,skill).includes(second.pos));
-  act(s,'p0',{type:'skill',skill:1,pos:center},rng);
+  act(s,'p0',{type:'skill',skill:k,pos:center},rng);
   assert.equal(s.ap,3);
   // Bola de fuego 4–5, y los dos están a una casilla del centro: 80 % del daño.
   assert.equal(first.max-first.hp,3);
@@ -616,8 +618,8 @@ test('colores fijos por puesto y mazo de cartas aplicado a la partida',()=>{
   assert.equal(a.max,Math.round(b.max*.85));
   assert.equal(a.color,'red');
   // Un mazo con cartas que no se tienen se limpia: quedan las de inicio.
-  assert.deepEqual(cleanLoadout('mago',{actives:['mago.misil-magico'],passives:['mago.furia-magica']},[]),{actives:['mago.misil-magico'],passives:[]});
-  assert.deepEqual(cleanLoadout('mago',{actives:['mago.misil-magico'],passive:'mago.furia-magica'},['mago.furia-magica']).passives,['mago.furia-magica'],'formato antiguo');
+  assert.deepEqual(cleanLoadout('mago',{actives:['mago.tempano'],passives:['mago.furia-magica']},[]),{actives:['mago.tempano'],passives:[]});
+  assert.deepEqual(cleanLoadout('mago',{actives:['mago.tempano'],passive:'mago.furia-magica'},['mago.furia-magica']).passives,['mago.furia-magica'],'formato antiguo');
   assert.deepEqual(cleanLoadout('mago',{actives:[]},[]),defaultLoadout('mago'));
   assert.equal(cleanLoadout('guardia',{actives:Object.values(cards).filter(c=>c.classId==='guardia'&&c.kind==='active').map(c=>c.id)},null).actives.length,3,'sin cuenta: solo las de inicio, hasta 3');
 });
@@ -707,7 +709,8 @@ test('habilidades estilo Dofus: Ninja con shuriken, cono, línea, empuje con cho
   const w=s.width;
   // Escarcha del Mago: rectángulo de 3 de ancho por 4 de largo delante de él.
   m.pos=4*w+8;
-  const wave=spellArea(s,4*w+7,skillFor({...m,skillRanks:[1,1,1]},2),m);
+  const fk=classes.mago.skills.findIndex(k=>k[0]==='Escarcha');
+  const wave=spellArea(s,4*w+7,skillFor({...m,skillRanks:classes.mago.skills.map(()=>1)},fk),m);
   assert.deepEqual(new Set(wave),new Set([4*w+7,3*w+7,5*w+7,4*w+6,3*w+6,5*w+6,4*w+5,3*w+5,5*w+5,4*w+4,3*w+4,5*w+4]));
   assert.equal(skillFor({classId:'mistico',skillRanks:[1,1,1,1,1,1,1,3]},7)[1],2);
 });
@@ -1244,7 +1247,8 @@ test('gemas: tipo y calidad según el nivel; el daño en área cae lejos del cen
   assert.ok(gem&&gem.gem&&gem.quality>=1&&gem.quality<=2);
   // Caída en área: pleno en el centro, menos al lado
   const b=battle('mago');b.walls=[];
-  const fire=skillFor(b.units.find(u=>!u.enemy),classes.mago.skills.findIndex(k=>k[0]==='Bola de fuego'));
+  const bm=b.units.find(u=>!u.enemy),bk=classes.mago.skills.findIndex(k=>k[0]==='Bola de fuego');bm.skillRanks[bk]=1;
+  const fire=skillFor(bm,bk);
   const w=b.width;
   assert.equal(E.areaFalloff(b,3*w+5,3*w+5,fire),1);
   assert.equal(E.areaFalloff(b,3*w+5,3*w+6,fire),.8);
@@ -1327,25 +1331,28 @@ test('Mago nuevo: misil en línea 2 veces por turno, bola con alcance mínimo y 
   for(const u of foes)u.hp=0;
   const foe=foes[0];Object.assign(foe,{hp:300,max:300,resist:{},effects:{}});foe.stats.ward=0;
   mage.pos=4*w+8;s.turn=s.units.indexOf(mage);s.ap=6;s.casts={};
-  const [missile,fire,frost]=[0,1,2].map(i=>skillFor(mage,i));
+  const ids=['Misil mágico','Bola de fuego','Escarcha'].map(n=>classes.mago.skills.findIndex(k=>k[0]===n));
+  for(const i of ids)mage.skillRanks[i]=1;
+  const [missile,fire,frost]=ids.map(i=>skillFor(mage,i));
+  const [M,,F]=ids;
   assert.deepEqual([missile[0],fire[0],frost[0]],['Misil mágico','Bola de fuego','Escarcha']);
   // En línea: misma fila o columna; en diagonal no.
   foe.pos=4*w+5;assert.ok(inRange(s,mage,foe.pos,missile));
   assert.equal(inRange(s,mage,3*w+6,missile),false,'diagonal no');
-  act(s,'p0',{type:'skill',skill:0,pos:foe.pos},rng);
-  act(s,'p0',{type:'skill',skill:0,pos:foe.pos},rng);
+  act(s,'p0',{type:'skill',skill:M,pos:foe.pos},rng);
+  act(s,'p0',{type:'skill',skill:M,pos:foe.pos},rng);
   assert.equal(s.ap,2);
-  assert.throws(()=>act(s,'p0',{type:'skill',skill:0,pos:foe.pos},rng),/todas las veces|puntos de acción/);
+  assert.throws(()=>act(s,'p0',{type:'skill',skill:M,pos:foe.pos},rng),/todas las veces|puntos de acción/);
   // Bola de fuego: alcance mínimo 2.
   s.ap=6;
   assert.equal(inRange(s,mage,4*w+7,fire),false,'pegado no');
   assert.ok(inRange(s,mage,4*w+6,fire));
   // Escarcha: con tirada alta no ralentiza; con baja, sí.
   foe.pos=4*w+6;foe.effects={};
-  act(s,'p0',{type:'skill',skill:2,pos:4*w+7},()=>.9);
+  act(s,'p0',{type:'skill',skill:F,pos:4*w+7},()=>.9);
   assert.ok(!foe.effects.slow);
   s.turn=s.units.indexOf(mage);s.ap=6;s.casts={};
-  act(s,'p0',{type:'skill',skill:2,pos:4*w+7},()=>.1);
+  act(s,'p0',{type:'skill',skill:F,pos:4*w+7},()=>.1);
   assert.equal(foe.effects.slow?.value,1);
 });
 test('sala: «nada nuevo» si el estado no cambió y respuestas comprimidas',{timeout:10000},async t=>{
@@ -1497,8 +1504,9 @@ test('recompensas: tras un combate normal, 3 mejoras; tras un jefe, 3 habilidade
   const fresh=trainingOffer(boss.players[0]);
   assert.equal(fresh.length,3);
   assert.ok(fresh.every(c=>c.rank===0),'solo habilidades nuevas');
-  // Si no quedan habilidades nuevas (el mago tiene 3), se ofrecen mejoras.
+  // Si no quedan habilidades nuevas (aquí, el mago ya las tiene todas), se ofrecen mejoras.
   const mage=battle('mago');
+  mage.players[0].skillRanks=classes.mago.skills.map(()=>1);
   mage.node={kind:'boss'};
   for(const u of mage.units)if(u.enemy)u.hp=0;
   const hero=mage.units.find(u=>!u.enemy);mage.turn=mage.units.indexOf(hero);
@@ -2164,4 +2172,77 @@ test('los PM del enemigo en su turno coinciden con la previsualización (turnMp)
   _test.beginTurn(s);
   assert.equal(s.mp,turnMp(foe));
   assert.equal(s.mp,Math.max(0,(foe.range>1?3:4)+(foe.stats.movement||0)-3));
+});
+
+test('Mago: kit nuevo (14), iniciales, carga mágica, chispa, rayo en cadena, invierno, tormenta y tierra quemada',()=>{
+  const names=classes.mago.skills.map(k=>k[0]);
+  assert.equal(names.length,14);
+  assert.deepEqual(names.slice(0,3),['Témpano','Chispa','Llamilla'],'una básica de cada elemento');
+  const idx=name=>names.indexOf(name);
+  const setup=()=>{
+    const s=battle('mago');
+    s.walls=[];s.water=[];s.traps=[];
+    const m=s.units.find(u=>!u.enemy);
+    m.skillRanks=names.map(()=>1);
+    const first=s.units.find(u=>u.enemy);
+    while(s.units.filter(u=>u.enemy).length<3)s.units.push({...structuredClone(first),id:'extra'+s.units.length});
+    const foes=s.units.filter(u=>u.enemy);
+    for(const f of foes){f.pos=-99;f.hp=f.max=300;f.stats.ward=0;f.resist={};f.boss=false;f.effects={};}
+    s.turn=s.units.indexOf(m);s.ap=30;s.mp=3;s.casts={};
+    m.pos=4*s.width+8;m.stats.magic=0;m.stats.fire=0;m.stats.ice=0;m.stats.lightning=0;m.stats.critical=-100;m.passives=[];
+    return {s,m,foes,w:s.width};
+  };
+  const cast=(s,m,name,pos,r=()=>.5)=>act(s,m.id,{type:'skill',skill:idx(name),pos},r);
+  // Chispa: electrifica; el siguiente golpe del Mago a ese enemigo hace +20 % y lo gasta.
+  {const {s,m,foes}=setup();
+    foes[0].pos=m.pos-3;
+    cast(s,m,'Chispa',foes[0].pos);
+    assert.ok(foes[0].effects.shock);
+    const hp=foes[0].hp;
+    cast(s,m,'Trueno',foes[0].pos);
+    assert.equal(hp-foes[0].hp,Math.floor(7*1.2));
+    assert.ok(!foes[0].effects.shock);}
+  // Carga mágica: +10 % por carga (máx. 3) a la siguiente habilidad con daño; luego se pierde. Recarga al acabar el turno.
+  {const {s,m,foes}=setup();
+    foes[0].pos=m.pos-3;
+    for(let i=0;i<3;i++)cast(s,m,'Carga mágica',m.pos);
+    assert.equal(m.effects.arcane.value,3);
+    assert.throws(()=>cast(s,m,'Carga mágica',m.pos));
+    cast(s,m,'Trueno',foes[0].pos);
+    assert.equal(300-foes[0].hp,Math.floor(7*1.3));
+    assert.ok(!m.effects.arcane);
+    act(s,m.id,{type:'end'},rng);
+    assert.ok(m.cooldowns['Carga mágica']>0);}
+  // Rayo en cadena: 2 saltos a ≤3 del anterior, −25 % cada salto.
+  {const {s,m,foes,w}=setup();
+    foes[0].pos=m.pos-4;foes[1].pos=foes[0].pos-2;foes[2].pos=foes[1].pos-3*w;
+    cast(s,m,'Rayo en cadena',foes[0].pos);
+    const [a,b,c]=foes.map(f=>300-f.hp);
+    assert.equal(a,6,'2-9 con tirada media');
+    assert.ok(b<a&&b>0&&c<b&&c>0,'cada salto pega menos: '+[a,b,c]);}
+  // Tormenta: a todos los enemigos un % de su vida máxima (jefes, la mitad). Invierno gélido repite al empezar su turno.
+  {const {s,m,foes}=setup();
+    foes.forEach((f,i)=>f.pos=10+i*2);foes[2].boss=true;
+    cast(s,m,'Tormenta',m.pos);
+    assert.equal(300-foes[0].hp,12,'4 % (tirada media de 2-6 %)');
+    assert.equal(300-foes[2].hp,6,'jefe: la mitad');}
+  {const {s,m,foes}=setup();
+    foes.forEach((f,i)=>f.pos=10+i*2);
+    cast(s,m,'Invierno gélido',m.pos);
+    assert.equal(300-foes[0].hp,12);
+    s.turn=s.units.indexOf(foes[0]);_test.beginTurn(s);
+    assert.equal(300-foes[0].hp,24,'segundo golpe al empezar su turno');}
+  // Tierra quemada: daño al caer y suelo ardiendo: quien empiece su turno o entre ahí, arde.
+  {const {s,m,foes}=setup();
+    const center=m.pos-4;foes[0].pos=center;
+    cast(s,m,'Tierra quemada',center);
+    assert.ok(foes[0].hp<300);
+    delete foes[0].effects.burn;
+    s.turn=s.units.indexOf(foes[0]);_test.beginTurn(s);
+    assert.ok(foes[0].effects.burn,'empieza su turno en el fuego');}
+  // Témpano: 30 % de quitar 1 PM.
+  {const {s,m,foes}=setup();
+    foes[0].pos=m.pos-5;
+    cast(s,m,'Témpano',foes[0].pos,()=>.1);
+    assert.equal(foes[0].effects.slow?.value,1);}
 });

@@ -58,3 +58,7 @@ Simulación (`tools/balance/sim.mjs`): al principio pegaba como la Valkyria pero
 - Flecha helada 2-3 → **3-4**; Detonadora (golpe directo) 2-4 → **3-5**.
 - General (todas las clases): rangos +1 por PA (antes +2 fijo; sus habilidades de 2 PA escalaban de más) y sin
   armadura de especie en los pisos 1–8.
+
+## Menos daño al final (02-12-2026)
+Con la simulación, el Arquero pegaba igual o más que la Valkyria a partir del piso 10 pese a su alcance.
+Flecha helada, Dardo pestilente y Ramo helado pasan a **+1 de daño por rango** (antes +2/+2/+2).

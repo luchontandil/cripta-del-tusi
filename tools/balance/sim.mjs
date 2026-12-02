@@ -24,7 +24,7 @@ if(before){
   set('Flecha helada',2,3);set('Detonadora',2,4);
 }
 const FLOORS=[1,10,20,30];
-const CLASSES=['guardia','tirador','sombra'];
+const CLASSES=['guardia','tirador','sombra','mago'];
 let seed=1;const rng=()=>((seed=(seed*16807)%2147483647)/2147483647);
 
 function gearFor(p,floor){
@@ -49,6 +49,8 @@ const areaHits={circle:2.6,cross:2.6,cone:2.4,line:2.4,trident:2.4,wave:2.4,tee:
 /** Daño esperado de un lanzamiento contra un objetivo (con críticos) y contra un grupo de 3. */
 function castValue(hero,skill,target){
   const o=skillOptions(skill),kind=skill[5];
+  // Invierno gélido / Tormenta: % de la vida máxima de cada enemigo (Invierno, dos veces).
+  if(kind==='storm'){const v=target.max*(o.pct[0]+o.pct[1])/200*(o.repeat?2:1);return {one:v,pack:v*3};}
   const pv=damagePreview(hero,target,skill);
   let one=0;
   if(pv){
@@ -63,23 +65,24 @@ function castValue(hero,skill,target){
   let pack=one+dot;
   const hits=o.area?areaHits[o.area]||2.4:1;
   if(o.area)pack=(one+dot)*hits;
-  if(o.bounce)pack+=one*(o.bounce.pct/100)*2;
+  if(o.bounce)pack+=o.bounce.chain?one*(o.bounce.pct/100+(o.bounce.pct/100)**2):one*(o.bounce.pct/100)*2;
+  if(o.shock){one*=1;pack+=one*o.shock/100;}
   if(kind==='detonate'){const [lo,hi]=o.detonate||[3,5];const blast=Math.max(1,(lo+hi)/2*(1+((hero.stats.fire||0))/100));pack+=blast*2;}
   if(kind==='contagion')pack+=dot*2;
-  return {one:one+dot,pack};
+  return {one:one+dot+(o.shock?one*o.shock/100:0),pack};
 }
 function bestTurn(hero,skills,target,mode){
   const ap=6+(hero.stats.action||0);
-  let best=0;
-  const used={};
+  let best=0,bestPath=[];
+  const used={},path=[];
   function dfs(left,total,combo){
-    if(total>best)best=total;
+    if(total>best){best=total;bestPath=[...path];}
     for(const [k,skill0] of skills){
       hero.effects.combo=combo?{value:combo,turns:999}:undefined;
       const skill=skillFor(hero,k);
       const o=skillOptions(skill);
       const cost=skill[1];if(cost>left)continue;
-      const limit=o.cooldown?1:(o.casts||3);
+      const limit=o.cooldown?1:(mode==='one'&&o.perTarget)?o.perTarget:(o.casts||3);
       if((used[k]||0)>=limit)continue;
       const v=castValue(hero,skill,target);
       let gain=mode==='pack'?v.pack:v.one;
@@ -88,13 +91,14 @@ function bestTurn(hero,skills,target,mode){
       if(o.gainCombo)next=Math.min(5,combo+o.gainCombo);
       if(o.combo?.spend)next=0;
       if(!(gain>0)&&!o.gainCombo)continue;
-      used[k]=(used[k]||0)+1;
+      used[k]=(used[k]||0)+1;path.push(skill[0]);
       dfs(left-cost,total+gain,next);
-      used[k]--;
+      used[k]--;path.pop();
     }
   }
   dfs(ap,0,0);
   hero.effects.combo=undefined;
+  if(process.argv.includes('--combos'))(globalThis.__combos||=new Map()).set(hero.classId+' '+hero.level+' '+mode,bestPath.join(' + '));
   return best;
 }
 const rows=[];
@@ -119,6 +123,8 @@ for(const floor of FLOORS){
     rows.push({floor,classId,one,pack,maxHp,foeHp,foeArmor:foe.stats.ward,foeDmg:foe.damage});
   }
 }
-const name={guardia:'Valkyria',tirador:'Arquero',sombra:'Ninja'};
+const name={guardia:'Valkyria',tirador:'Arquero',sombra:'Ninja',mago:'Mago'};
 console.log('Piso | Clase | Vida | Daño/turno 1 obj. | Turnos para matar 1 | Daño/turno grupo de 3 | Turnos para matar 3 | Golpes que aguanta | Enemigo (vida, armadura, daño)');
 for(const r of rows)console.log([r.floor,name[r.classId],Math.round(r.maxHp),r.one.toFixed(1),(r.foeHp/r.one).toFixed(1),r.pack.toFixed(1),(3*r.foeHp/r.pack).toFixed(1),(r.maxHp/r.foeDmg).toFixed(1),`${r.foeHp} PV · ${r.foeArmor} arm. · ${r.foeDmg} daño`].join(' | '));
+
+if(process.argv.includes('--combos'))for(const [k,v] of globalThis.__combos||[])console.log(k,':',v);

@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=246';
-import {teamTint} from './engine.js?v=246';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=247';
+import {teamTint} from './engine.js?v=247';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -336,6 +336,10 @@ export function createIso(mount,onCell){
   const smokeGroup=new T.Group();
   stage.add(smokeGroup);
   const smokePlane=new T.PlaneGeometry(1,1);
+  // Tierra quemada (Mago): marcas de relleno, naranjas y planas, sobre el suelo que arde (el efecto bueno lo hace otro chat).
+  const scorchGroup=new T.Group();
+  stage.add(scorchGroup);
+  let scorchSignature='';
   let smokeTex=null;
   /** Textura de nube (manchas blancas difusas con borde que se desvanece), hecha una sola vez por código. */
   function smokeTexture(){
@@ -673,6 +677,7 @@ export function createIso(mount,onCell){
     guardGroup.clear();guardSignature='';stage.add(guardGroup);
     snareGroup.clear();stage.add(snareGroup);snareSignature='';
     smokeGroup.clear();stage.add(smokeGroup);smokeSignature='';
+    scorchGroup.clear();stage.add(scorchGroup);scorchSignature='';
     overlays.length=0;
     torches.length=0;
     torchLights.length=0;
@@ -872,6 +877,18 @@ export function createIso(mount,onCell){
         for(let i=0;i<(ice?8:6);i++){const a=i/(ice?8:6)*Math.PI*2,r=ice?.24:.14;piece(mark,'cone',ice?'#e6fbff':'#c8cdd5',Math.cos(a)*r,.08,Math.sin(a)*r,.05,.14,.05,ice);}
         piece(mark,'gem',col,0,.16,0,.09,.09,.09,true);
         snareGroup.add(mark);
+      }
+    }
+    const scorchSig=JSON.stringify((state.scorches||[]).map(z=>z.cells));
+    if(scorchSig!==scorchSignature){
+      scorchSignature=scorchSig;
+      scorchGroup.clear();
+      for(const zone of state.scorches||[])for(const cell of zone.cells){
+        const p=logical(state,cell);
+        const mat=new T.MeshBasicMaterial({map:smokeTexture(),color:'#ff6a24',transparent:true,opacity:.38,depthWrite:false,blending:T.AdditiveBlending});
+        const sheet=new T.Mesh(smokePlane,mat);
+        sheet.rotation.x=-Math.PI/2;sheet.position.set(p.x,.06,p.z);sheet.scale.setScalar(1.15);
+        scorchGroup.add(sheet);
       }
     }
     const smokeSig=JSON.stringify(state.smokes||[]);

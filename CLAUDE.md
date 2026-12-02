@@ -105,6 +105,7 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
   item.base)`; el arte por tipo y material lo pone otro agente.
 - **Rangos de habilidad**: cada rango suma +1 de daño por PA que cuesta (las de área, la mitad, redondeando hacia arriba);
   `perRank` en las opciones lo fija a mano. Antes era +2 fijo y las baratas de 2 PA escalaban de más.
+  La Valkyria tiene `rankBonus:1.25` en su clase (sus rangos dan un 25 % más): sin él se quedaba atrás al subir.
 - **Armadura enemiga**: en los pisos 1–8 no cuenta la de su especie (élites +2 igualmente); desde el 9, la de su
   especie + élite + 2 cada 8 pisos.
 - **Simulación de equilibrio**: `node tools/balance/sim.mjs` (daño por turno de cada clase en los pisos 1/10/20/30;
@@ -140,11 +141,11 @@ Referencias: ~1,6–2,6 de daño por PA a un objetivo; área/control ~1,2–1,6.
 |---|---|---|
 | `guardia` | Valkyria | 15 habilidades nuevas, iconos, animaciones y poses de lanza. Equilibrada (referencia). |
 | `tirador` | Arquero | 15 habilidades nuevas, iconos, animaciones y poses de arco. Ajustado contra la Valkyria. |
-| `mago` | Mago | Solo 3 habilidades; pendiente de su hoja nueva. |
+| `mago` | Mago | 14 habilidades nuevas (fuego, hielo y rayo; Furia mágica es carta pasiva). Efectos de relleno: los hace otro chat. |
 | `mistico` | Paladín (antes Clérigo) | Kit antiguo (8). Pendiente; su ilustración es de paladín. |
 | `sombra` | Ninja | 15 habilidades nuevas (combo, sangrado, invisibilidad), iconos y efectos. Equilibrado sobre el papel; falta probarlo. |
 
-Backlog conocido: habilidades nuevas de Mago/Paladín; nuevo poder para el **Oráculo de Ceniza** (sin glifos
+Backlog conocido: habilidades nuevas del Paladín; efectos de las habilidades del Mago; nuevo poder para el **Oráculo de Ceniza** (sin glifos
 se quedó solo con su ataque); repasar recargas de todas las habilidades; tilesets de jungla, raíces y huesos;
 Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 

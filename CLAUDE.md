@@ -141,11 +141,11 @@ Referencias: ~1,6–2,6 de daño por PA a un objetivo; área/control ~1,2–1,6.
 |---|---|---|
 | `guardia` | Valkyria | 15 habilidades nuevas, iconos, animaciones y poses de lanza. Equilibrada (referencia). |
 | `tirador` | Arquero | 15 habilidades nuevas, iconos, animaciones y poses de arco. Ajustado contra la Valkyria. |
-| `mago` | Mago | 14 habilidades nuevas (fuego, hielo y rayo; Furia mágica es carta pasiva). Efectos de relleno: los hace otro chat. |
+| `mago` | Mago | 14 habilidades nuevas (fuego, hielo y rayo; Furia mágica es carta pasiva) con sus efectos. Las animaciones de lanzamiento son de relleno: deben soltar el hechizo a los `M_CAST` (260 ms) de isometric.js. |
 | `mistico` | Paladín (antes Clérigo) | Kit antiguo (8). Pendiente; su ilustración es de paladín. |
 | `sombra` | Ninja | 15 habilidades nuevas (combo, sangrado, invisibilidad), iconos y efectos. Equilibrado sobre el papel; falta probarlo. |
 
-Backlog conocido: habilidades nuevas del Paladín; efectos de las habilidades del Mago; nuevo poder para el **Oráculo de Ceniza** (sin glifos
+Backlog conocido: habilidades nuevas del Paladín; animaciones de lanzamiento del Mago; nuevo poder para el **Oráculo de Ceniza** (sin glifos
 se quedó solo con su ataque); repasar recargas de todas las habilidades; tilesets de jungla, raíces y huesos;
 Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 

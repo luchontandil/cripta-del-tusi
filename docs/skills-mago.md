@@ -1,7 +1,7 @@
 # Skills del Mago (id de clase: `mago`) — hoja nueva
 
 Hoja del usuario, tal cual llegó (02-12-2026, versión corregida). Sustituye a las 3 habilidades antiguas.
-Animaciones y efectos: **de relleno** (los hace otro chat con su skill). Estado: ⏳ pendiente · ✅ implementada.
+Efectos: **hechos** (isometric.js, `skillFx`). Animaciones de lanzamiento: **de relleno**; las nuevas deben soltar el hechizo a los `M_CAST` (260 ms). Estado: ⏳ pendiente · ✅ implementada.
 
 | Estado | Nombre del skill | Tipo | Elementos | Coste | Daño Base | Lanzamiento/ Área | Alcance | ¿Modificable? | ¿Línea de visión? | Usos / Cooldown | Efecto secundario | Descripción |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -35,7 +35,8 @@ Animaciones y efectos: **de relleno** (los hace otro chat con su skill). Estado:
 - **Llamilla**: 1-6, 20 % de quemar. **Meteorito**: círculo de radio 3, 60 % de quemar, no daña aliados.
 - **Tierra quemada**: círculo de radio 2; 8-10 al caer y el suelo arde 2 turnos del Mago: quien entre o empiece su
   turno ahí arde (¼ del golpe medio, 2 turnos).
-- Animaciones y efectos: de relleno (los hace otro chat).
+- Efectos hechos (03-12-2026): piezas propias por elemento (círculos rúnicos, misil arcano, carámbano, ventisca y polvo de hielo,
+  nubes de tormenta, llamita, meteorito, suelo en brasas). Animaciones de lanzamiento: de relleno; soltar a los `M_CAST` (260 ms).
 
 ## Equilibrio (02-12-2026, `tools/balance/sim.mjs`)
 Objetivo: el Mago, el mejor en área pero con poco alcance y sin defensas; la Valkyria, más aguante; el Arquero, mucho

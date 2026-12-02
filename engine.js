@@ -1775,7 +1775,10 @@ function beginTurn(s) {
   if(u.effects.burn&&alive(u))hit(s,{name:'Quemadura',pos:u.pos},u,u.effects.burn.value,'burn',false,'fire');
   if(u.effects.bleed&&alive(u))hit(s,{name:'Sangrado',pos:u.pos},u,u.effects.bleed.value,'bleed',false,'neutral');
   // Invierno gélido: segundo golpe al empezar su turno.
-  if(u.effects.winter&&alive(u)){const w=u.effects.winter;delete u.effects.winter;hit(s,{name:'Invierno gélido',pos:u.pos},u,w.value,'damage',false,w.element||'ice');}
+  // Antes del golpe, un aviso visual (sin lanzador ni pose) para que el render dibuje el polvo de hielo sobre él.
+  if(u.effects.winter&&alive(u)){const w=u.effects.winter;delete u.effects.winter;
+    emit(s,{kind:'spell',effect:'chain',name:'Invierno gélido',from:u.pos,pos:u.pos,element:w.element||'ice',trigger:true,tick:true});
+    hit(s,{name:'Invierno gélido',pos:u.pos},u,w.value,'damage',false,w.element||'ice');}
   // Tierra quemada: empezar el turno sobre el suelo ardiendo quema.
   scorchCheck(s,u);
   applyGlyphs(s,u,-1);

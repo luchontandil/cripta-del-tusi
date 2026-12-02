@@ -83,6 +83,8 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
 
 ### Reglas de combate (resumen)
 - 6 PA y 3 PM base. Crítico base 12 % (×1,5), tope 100 %.
+- **Orden de turnos intercalado** (`turnOrder`): cada bando por iniciativa y se alternan héroe y enemigo, empezando
+  por el bando con la iniciativa más alta (empate: héroes); los que sobran van al final. Las invocaciones, al final.
 - **Armadura en puntos (estilo Terraria), siempre pares**: cada 2 puntos quitan 1 a cada golpe **físico** (mínimo 1 de
   daño), después de los multiplicadores (`armorPoints`/`armorReduction`).
 - **Golpes de arma con elemento** (escuela física + `element`, p. ej. Detonadora, Estocada): tipo `physical:<elemento>`

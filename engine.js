@@ -1233,6 +1233,17 @@ function makeLayout(s,rng){
 }
 /** Daño esperado por turno de un héroe con su mejor habilidad ofensiva. */
 /** PA y PM base de todos los personajes. */
+/**
+ * Orden de turnos intercalado (estilo Dofus): cada bando se ordena por iniciativa y se alternan héroe y enemigo,
+ * empezando por el bando con la iniciativa más alta (empate: héroes). Los que sobran del bando más numeroso van al final.
+ */
+export function turnOrder(heroes,foes){
+  const byInit=list=>[...list].sort((a,b)=>b.initiative-a.initiative);
+  const h=byInit(heroes),f=byInit(foes),out=[];
+  let first=(f[0]?.initiative??-Infinity)>(h[0]?.initiative??-Infinity)?f:h,second=first===h?f:h;
+  for(let i=0;i<Math.max(h.length,f.length);i++){if(first[i])out.push(first[i]);if(second[i])out.push(second[i]);}
+  return out;
+}
 export const BASE_AP=6,BASE_MP=3,ENEMY_MP=4;
 /**
  * PM con los que empieza su turno una unidad: base (héroe 3, enemigo 4, enemigo a distancia 3) + equipo + extra
@@ -1500,7 +1511,7 @@ function openFloor(s,rng,elite=false,boss=null) {
     const hp=Math.max(1,Math.round(u.hp*(s.mods.enemyHp||1)*scale.hp));
     return {...u,hp,max:hp,damage:Math.max(1,Math.round(u.damage*scale.damage)),pos};
   });
-  s.units=[...heroes,...foes].sort((a,b)=>b.initiative-a.initiative);
+  s.units=turnOrder(heroes,foes);
   s.turn=0;
   note(s,'Piso '+s.floor+' · '+s.layoutName+' · '+(s.roomFormName||'Sala').toLowerCase()+(s.voids.length&&!s.customMap?' · '+s.shape.toUpperCase():'')+(boss?' · '+bosses[boss].name:elite?' · Combate de élite':''));
   if(Math.abs(scale.hp-1)>=.05||Math.abs(scale.damage-1)>=.05)

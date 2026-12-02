@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {server} from './server.js';
-import {turnMp,comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
+import {turnOrder,turnMp,comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
 
 const rng=()=>.3;
 function battle(...classes) {
@@ -75,7 +75,8 @@ test('la vulnerabilidad se aplica a otro atacante y el clérigo cura a un aliado
   archer.hp=16;
   // Vulnerable (+3 a todos los atacantes), como deja el Sello de fragilidad.
   enemy.effects.expose={value:3,turns:2};
-  act(s,'p0',{type:'end'},rng);
+  // Turnos intercalados: se pasa directamente al turno del clérigo.
+  s.turn=s.units.indexOf(cleric);s.ap=6;s.casts={};
   const hp=enemy.hp;
   act(s,'p1',{type:'skill',skill:0,pos:34},rng);
   assert.equal(hp-enemy.hp,9);
@@ -347,7 +348,9 @@ test('dos clientes reciben la misma trayectoria completa y el cambio de turno', 
   assert.ok(!JSON.stringify(next).includes(host.key));
   assert.equal((await request(path+'/action',{type:'end'},host.key)).status,200);
   const active=await request(path,null,peer.key);
-  assert.equal(active.state.units[active.state.turn].id,peer.id);
+  // Turnos intercalados: tras el anfitrión va quien le sigue en el orden (un enemigo, si lo hay).
+  const order=active.state.units.map(u=>u.id),after=order[(order.indexOf(host.id)+1)%order.length];
+  assert.equal(active.state.units[active.state.turn].id,after);
 });
 
 test('actos de 8, 10 y 12 pisos: jefes en 4/8, 5/10 y 6/12, sin élites al principio y todos los nodos alcanzables',()=>{
@@ -2245,4 +2248,14 @@ test('Mago: kit nuevo (14), iniciales, carga mágica, chispa, rayo en cadena, in
     foes[0].pos=m.pos-5;
     cast(s,m,'Témpano',foes[0].pos,()=>.1);
     assert.equal(foes[0].effects.slow?.value,1);}
+});
+
+test('turnos intercalados: héroe, enemigo, héroe, enemigo… empezando por el bando con más iniciativa',()=>{
+  const H=(id,i)=>({id,initiative:i,enemy:false}),F=(id,i)=>({id,initiative:i,enemy:true});
+  assert.deepEqual(turnOrder([H('a',10),H('b',15)],[F('x',7),F('y',12),F('z',5)]).map(u=>u.id),['b','y','a','x','z']);
+  assert.deepEqual(turnOrder([H('a',10)],[F('x',18),F('y',6)]).map(u=>u.id),['x','a','y'],'empieza el enemigo más rápido');
+  assert.deepEqual(turnOrder([H('a',10),H('b',9),H('c',8)],[F('x',10)]).map(u=>u.id),['a','x','b','c'],'empate: héroes');
+  const s=battle('guardia','tirador');
+  const sides=s.units.map(u=>!!u.enemy);
+  for(let i=1;i<Math.min(4,sides.length);i++)assert.notEqual(sides[i],sides[i-1],'se alternan los bandos');
 });

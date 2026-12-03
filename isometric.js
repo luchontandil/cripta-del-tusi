@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=252';
-import {teamTint} from './engine.js?v=252';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=253';
+import {teamTint} from './engine.js?v=253';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1954,6 +1954,41 @@ void main(){
     puff(p.x,y,p.z,'#cfeeff',.7*size,{start,dur:700,smoke:true,opacity:0,update:(u,_n,s,m)=>{s.scale.setScalar(.7*size*(1+u*.8));s.position.y=y+u*.2;m.opacity=.35*Math.sin(u*Math.PI);}});
     snowfall(p,{start,radius:.45*size,n:6,dur:700,wind:.05,size:.08});
   }
+  /**
+   * Carga en la punta del báculo (`p`): partículas que llegan en espiral desde fuera y se juntan en un núcleo que crece
+   * y late hasta `start+dur` (cuando sale el hechizo). Sirve para cualquier elemento cambiando los colores.
+   */
+  function gatherAt(p,{start=performance.now(),dur=260,colors=['#ff7a2e','#ffd36b'],core='#ffe2b0',radius=.7,n=14,size=.32}={}){
+    for(let i=0;i<(reduced?Math.ceil(n/3):n);i++){const a0=i/n*Math.PI*2,h0=(Math.random()-.5)*.6,s0=.08+Math.random()*.06,t0=Math.random()*dur*.45;
+      puff(p.x,p.y,p.z,colors[i%colors.length],s0,{start:start+t0,dur:dur-t0,update:(u,_n,sp,m)=>{const e=u*u,a=a0+u*4,r=radius*(1-e);
+        sp.position.set(p.x+Math.cos(a)*r,p.y+h0*(1-e),p.z+Math.sin(a)*r);m.opacity=.4+.6*u;}});}
+    puff(p.x,p.y,p.z,core,size,{start,dur,update:(u,now,sp,m)=>{sp.scale.setScalar(size*(.2+.8*u)*(1+.12*Math.sin(now*.06)));m.opacity=.5+.5*u;}});
+    puff(p.x,p.y,p.z,colors[0],size*2.2,{start,dur,update:(u,_n,sp,m)=>{sp.scale.setScalar(size*2.2*(.3+.7*u));m.opacity=.35*u;}});
+  }
+  /** Lenguas de fuego que salen del centro y recorren cada casilla del área (la cruz de la Bola de fuego). */
+  function fireJets(center,area,{start=performance.now(),speed=.006}={}){
+    for(const p of area){const d=p.distanceTo(center);if(d<.1)continue;const dur=d/speed;
+      for(let k=0;k<(reduced?2:6);k++){const s0=.34-k*.035,lag=k*22;
+        puff(center.x,.35,center.z,k%2?'#ffd36b':'#ff6a1a',s0,{start:start+lag,dur,update:(u,_n,sp,m)=>{
+          sp.position.lerpVectors(center,p,u);sp.position.y=.35+Math.sin(u*Math.PI)*.18;sp.scale.setScalar(s0*(1-u*.3));m.opacity=.95*(1-u*.4);}});}
+      fireBurst(p,{start:start+dur,scale:.34,smoke:2});embers(p,{start:start+dur,n:6,spread:.5,high:.9});}
+  }
+  /** Quemadura temporal en el suelo: mancha carbonizada con grietas incandescentes que se apagan poco a poco. */
+  function scorchMark(p,{start=performance.now(),dur=2200,size=1.6}={}){
+    const charred=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:softTex,color:'#140a06',transparent:true,opacity:0,depthWrite:false}));
+    const cracks=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:emberCrackTex(),color:'#ff6a1a',transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
+    for(const [m,y] of [[charred,.05],[cracks,.058]]){m.rotation.set(-Math.PI/2,0,Math.random()*6.3);m.position.set(p.x,y,p.z);m.scale.setScalar(size);m.visible=false;transient.add(m);}
+    add(charred,start,dur,t=>{charred.material.opacity=.7*(t<.05?t/.05:1-Math.max(0,(t-.6)/.4));});
+    effects.push({mesh:cracks,start,duration:dur*.85,update:(t,now)=>{cracks.material.opacity=(1-t)*(.75+.25*Math.sin(now*.02));},end:()=>{charred.geometry.dispose();cracks.geometry.dispose();}});
+  }
+  /** Trozos grandes de hielo (el carámbano roto) que saltan girando, rebotan en el suelo y se deshacen. */
+  function iceBreak(p,{start=performance.now(),n=7,spread=1.1,y=.6}={}){
+    for(let i=0;i<(reduced?3:n);i++){const a=Math.random()*Math.PI*2,v=spread*(.4+Math.random()*.6),up=.5+Math.random()*.6,s=.08+Math.random()*.08;
+      const m=new T.Mesh(shardGeo,iceMaterial(.9));m.scale.set(s,s*2.2,s);m.visible=false;transient.add(m);const sx=Math.random()*12,sz=Math.random()*12;
+      add(m,start+Math.random()*30,900+Math.random()*300,u=>{const t=u*1.35,h=y+up*t*2-3*t*t;
+        m.position.set(p.x+Math.cos(a)*v*Math.min(1,u*1.4),Math.max(.05,h>0?h:.05+Math.abs(Math.sin(u*14))*.04*(1-u)),p.z+Math.sin(a)*v*Math.min(1,u*1.4));
+        m.rotation.set(u*sx,0,u*sz);m.scale.setScalar(1);m.scale.set(s*(1-Math.max(0,u-.7)/.3),s*2.2*(1-Math.max(0,u-.7)/.3),s);});}
+  }
   /** Copos de nieve que caen sobre `c` en un radio, girando y a la deriva (ventisca). */
   function snowfall(c,{start=performance.now(),radius=4,n=60,dur=1600,wind=.6,size=.14}={}){
     for(let i=0;i<(reduced?Math.ceil(n/4):n);i++){
@@ -1985,17 +2020,6 @@ void main(){
         const k=Math.min(1,u*2.5);s.position.set(p.x+Math.cos(a)*r*(1.8-.8*k),h+Math.sin(u*9+i)*.05,p.z+Math.sin(a)*r*(1.8-.8*k));s.scale.setScalar(s0*(.6+.4*k));
         m.opacity=.85*(u<.3?u/.3:1-Math.pow((u-.3)/.7,3));}});}
     if(flashes&&!reduced)for(let k=0;k<4;k++)puff(p.x+(Math.random()-.5)*.6*size,h,p.z+(Math.random()-.5)*.6*size,'#bcd8ff',1.1*size,{start:start+dur*(.25+k*.18),dur:120,update:(u,_n,s,m)=>{m.opacity=.7*(1-u);}});
-  }
-  /** Llamita: lengua de fuego que serpentea hasta el objetivo dejando chispas; devuelve cuándo llega. */
-  function flameWisp(a,b,{start=performance.now(),speed=.011,size=1}={}){
-    const A=a.clone(),B=b.clone();A.y=.75;B.y=.6;const len=A.distanceTo(B),dur=Math.max(160,len/speed);
-    const side=new T.Vector3(B.z-A.z,0,A.x-B.x).normalize();const q=new T.Vector3();let last=0;
-    const at=t=>q.lerpVectors(A,B,t).addScaledVector(side,Math.sin(t*Math.PI*3)*.25*(1-t)).setY(A.y+(B.y-A.y)*t+Math.sin(t*Math.PI)*.2);
-    for(const [col,s0,op] of [['#ffd36b',.22,1],['#ff7a2e',.42,.8],['#ff3a10',.6,.35]])
-      puff(A.x,A.y,A.z,col,s0*size,{start,dur,update:(t,now,s,m)=>{s.position.copy(at(t));s.scale.setScalar(s0*size*(1+.15*Math.sin(now*.05)));m.opacity=op;}});
-    effects.push({mesh:new T.Object3D(),start,duration:dur,update:(t,now)=>{if(reduced||now-last<25)return;last=now;const p=at(t).clone();
-      puff(p.x,p.y,p.z,Math.random()<.5?'#ff7a2e':'#ffb347',.2*size,{start:now,dur:300,update:(u,_n,s,m)=>{s.position.y=p.y+u*.25;s.scale.setScalar(.2*size*(1-u));m.opacity=.9*(1-u);}});}});
-    return start+dur;
   }
   /** Meteorito: roca en llamas que baja en diagonal desde el cielo con estela de fuego y humo; devuelve cuándo cae. */
   function meteor(p,{start=performance.now(),dur=520,size=1}={}){
@@ -2442,11 +2466,21 @@ void main(){
       return 0;
     },
     'Témpano':({from,target,time})=>{
-      // Estalactita que vuela girando y revienta en esquirlas, escarcha y copos.
+      // El carámbano se forma en la punta del báculo (escarcha que se junta), sale girando entre niebla y copos y, al
+      // clavarse, se rompe en trozos grandes que saltan; brotan cristales, polvo de hielo y un golpe seco.
+      const dir=target.clone().sub(from).setY(0).normalize(),tip=from.clone().addScaledVector(dir,.3);tip.y=1.05;
+      runeCircle(from,{start:time,size:1.2,color:'#8fe3ff',dur:M_CAST+300,opacity:.5});
+      gatherAt(tip,{start:time+40,dur:M_CAST-40,colors:['#8fe3ff','#ffffff','#bfeaff'],core:'#e8fbff',radius:.6,n:16,size:.26});
+      const grow=new T.Mesh(crystalGeo,iceMaterial(.92));grow.visible=false;transient.add(grow);
+      grow.position.copy(tip);grow.lookAt(target.x,.6,target.z);grow.rotateX(Math.PI/2);
+      add(grow,time+80,M_CAST-80,u=>{grow.scale.set(.13*u,.55*u,.13*u);});
       const land=icicleShot(from,target,{start:time+M_CAST});
-      iceShards(target,{start:land,n:10,spread:.8,high:.7});frostPatch(target,{start:land,size:1.1,dur:1300});
-      coldMist(target,{start:land,n:3,spread:.6});snowfall(target,{start:land-300,radius:.5,n:8,dur:700,wind:.1,size:.1});
-      const light=takeFxLight('#9fdcff',3.5);flash(light,target,{start:land,power:12,dur:450});
+      iceBreak(target,{start:land});iceDust(target,{start:land,n:20,size:.9,y:.6});
+      for(let k=0;k<3;k++){const a=k/3*Math.PI*2+Math.random(),q=new T.Vector3(target.x+Math.cos(a)*.2,0,target.z+Math.sin(a)*.2);
+        iceCrystal(q,{start:land+k*30,h:.35+Math.random()*.2,w:.14,tilt:.45,yaw:a,dur:1100});}
+      frostPatch(target,{start:land,size:1.3,dur:1500});coldMist(target,{start:land,n:3,spread:.6});
+      const light=takeFxLight('#9fdcff',4);flash(light,target,{start:land,power:20,dur:500});
+      later(land,()=>quake(.05,180));
       return hold(time,land);
     },
     'Escarcha':({from,target,area,time})=>{
@@ -2537,10 +2571,15 @@ void main(){
       return M_CAST+260;
     },
     'Llamilla':({from,target,time})=>{
-      // Una llamita serpentea hasta el enemigo y prende con un chispazo de fuego.
-      const land=flameWisp(from,target,{start:time+M_CAST});
-      fireBurst(target,{start:land,scale:.35,smoke:2});embers(target,{start:land,n:8,spread:.5,high:.7});
-      const light=takeFxLight('#ff8a3a',3.5);flash(light,target,{start:land,power:25,dur:400});
+      // Bola de fuego pequeña (el mismo fuego vivo, sin cruz): una llama se junta en la punta del báculo, sale y
+      // estalla solo en el objetivo con brasas, unas rocas y una quemadura pequeña en el suelo.
+      const dir=target.clone().sub(from).setY(0).normalize(),tip=from.clone().addScaledVector(dir,.15);tip.y=1.05;
+      gatherAt(tip,{start:time+60,dur:M_CAST-60,colors:['#ff7a2e','#ffd36b'],core:'#ffe2b0',radius:.45,n:10,size:.22});
+      const {land,light}=fireball(from,target,{start:time+M_CAST,size:.22,speed:.012});
+      fireBurst(target,{start:land,scale:.42,smoke:3});embers(target,{start:land,n:10,spread:.6,high:.9});
+      rockDebris(target,{start:land,n:4,spread:.7,high:.7});scorchMark(target,{start:land+40,size:1});
+      flash(light,target,{start:land,power:30,dur:450});
+      later(land,()=>quake(.05,180));
       return hold(time,land);
     },
     'Meteorito':({from,target,area,time})=>{
@@ -2563,7 +2602,7 @@ void main(){
     },
     'Bola de fuego':({from,target,area,time})=>{
       const {land,light}=fireball(from,target,{start:time+M_CAST});
-      fireImpact(target,area,{start:land,light});
+      later(land,()=>fireImpact(target,area,{light}));
       return hold(time,land);
     },
     'Estocada':({from,target,area,time})=>{

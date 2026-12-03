@@ -2229,6 +2229,11 @@ test('Mago: kit nuevo (14), iniciales, carga mágica, chispa, rayo en cadena, in
     cast(s,m,'Tormenta',m.pos);
     assert.equal(300-foes[0].hp,12,'4 % (tirada media de 2-6 %)');
     assert.equal(300-foes[2].hp,6,'jefe: la mitad');}
+  // Escalan con el % de daño mágico + el de su elemento: +30 % mágico y +20 % rayo → ×1,5.
+  {const {s,m,foes}=setup();
+    foes.forEach((f,i)=>f.pos=10+i*2);m.stats.magic=30;m.stats.lightning=20;
+    cast(s,m,'Tormenta',m.pos);
+    assert.equal(300-foes[0].hp,18,'4 % de 300 × 1,5');}
   {const {s,m,foes}=setup();
     foes.forEach((f,i)=>f.pos=10+i*2);
     cast(s,m,'Invierno gélido',m.pos);

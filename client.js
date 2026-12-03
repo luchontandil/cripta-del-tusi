@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=251';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=251';
-import {setupSfx} from './music.js?v=251';
-import {icon} from './icons.js?v=251';
-import {openMapEditor} from './mapeditor.js?v=251';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=252';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=252';
+import {setupSfx} from './music.js?v=252';
+import {icon} from './icons.js?v=252';
+import {openMapEditor} from './mapeditor.js?v=252';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=251').then(({createIso})=>{
+import('./isometric.js?v=252').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -682,7 +682,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=251',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=252',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1123,7 +1123,7 @@ function skillEffectText(skill){
     cloak:'Invisible durante '+((o.turns||3)-1)+' turnos (los enemigos no pueden elegirte como objetivo; te dejas ver al hacer daño) y +'+(o.value||2)+' PM este turno',
     focus:'+'+(o.gainCombo||2)+' puntos de combo (máximo 5)',
     arcane:'+1 carga mágica (máximo '+(o.max||3)+'): tu siguiente habilidad de daño hace +'+(o.value||10)+' % por carga y las gasta. Se pierden al acabar el turno. Recarga de '+(o.lateCooldown||2)+' turnos al acabar el turno',
-    storm:o.pct?(o.pct[0]===o.pct[1]?o.pct[0]+' %':o.pct[0]+'-'+o.pct[1]+' %')+' de la vida máxima de cada enemigo del mapa (jefes: la mitad; no lo suben tus bonus de daño)'+(o.repeat?'. Repite el golpe al empezar su turno':''):'',
+    storm:o.pct?(o.pct[0]===o.pct[1]?o.pct[0]+' %':o.pct[0]+'-'+o.pct[1]+' %')+' de la vida máxima de cada enemigo del mapa, más tu % de daño mágico y '+(elements[o.element]||'').toLowerCase()+' (jefes: la mitad)'+(o.repeat?'. Repite el golpe al empezar su turno':''):'',
     disarm:'−'+(o.value||40)+' % de daño del objetivo hasta tu próximo turno',
     smoke:'Nube de humo hasta tu próximo turno: tus aliados y tú sois invisibles mientras estéis dentro (los enemigos no)',
     lunge:'Corres en línea recta hasta el objetivo, lo golpeas y apareces detrás de él (si esa casilla está ocupada, te quedas pegado). A un aliado no le hace daño. Sin nada en medio de la recta',

@@ -29,7 +29,8 @@ Efectos: **hechos** (isometric.js, `skillFx`). Animaciones de lanzamiento: **de 
 - **Témpano**: 1-6, 30 % de −1 PM. **Escarcha**: área 3×4 desde la casilla de delante, alcance fijo.
 - **Glaciación**: cruz de 2 por brazo (9 casillas) a 1-5, 50 % de −1 PM.
 - **Invierno gélido**: a todos los enemigos del mapa, 4 % de su vida máxima ahora y otra vez al empezar su turno.
-  **Tormenta**: a todos, 2-6 % (tirada por enemigo). Ambas: jefes la mitad; cuenta la resistencia, no los bonus de daño.
+  **Tormenta**: a todos, 2-6 % (tirada por enemigo). Ambas: jefes la mitad; **escalan con el % de daño mágico y de
+  su elemento** del Mago (nivel incluido) y después cuenta la resistencia del enemigo (03-12-2026).
 - **Chispa**: electrifica; el siguiente golpe del Mago a ese enemigo hace +20 % (hasta el final de su próximo turno).
 - **Rayo en cadena**: 2 saltos (3 objetivos), cada uno a ≤3 casillas del anterior, sin repetir, −25 % por salto.
 - **Llamilla**: 1-6, 20 % de quemar. **Meteorito**: círculo de radio 3, 60 % de quemar, no daña aliados.

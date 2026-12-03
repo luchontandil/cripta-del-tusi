@@ -2910,15 +2910,22 @@ export function areaFalloff(s,center,pos,skill){
 function spendCharges(s,unit,skill){
   if(unit.effects?.arcane&&skill[4]>0&&skill[5]!=='arcane'){delete unit.effects.arcane;note(s,unit.name+' descarga su magia acumulada.');}
 }
+/** Multiplicador de daño de una habilidad sin el daño plano: % de daño (mágico + su elemento, nivel incluido), pasivas y Furia. */
+export const percentScale=(unit,skill)=>{
+  const pe=passiveEffects(unit);
+  const dealt=(pe.dealtAll||0)+(skillSchool(unit,skill)==='magic'?pe.dealtMagic||0:0);
+  return (1+damagePercent(unit,skill)/100)*(1+dealt/100)*furyBonus(unit);
+};
 /**
- * Invierno gélido y Tormenta: golpean a todos los enemigos del mapa con un % de su vida máxima (jefes, la mitad).
- * Cuenta la resistencia del elemento, no los bonus de daño. Invierno gélido repite el golpe al empezar el turno de cada uno.
+ * Invierno gélido y Tormenta: golpean a todos los enemigos del mapa con un % de su vida máxima (jefes, la mitad),
+ * escalado por el % de daño mágico y de su elemento del lanzador; luego cuenta la resistencia del enemigo.
+ * Invierno gélido repite el golpe al empezar el turno de cada uno.
  */
 function storm(s,unit,skill,rng){
-  const o=skillOptions(skill),[lo,hi]=o.pct;
+  const o=skillOptions(skill),[lo,hi]=o.pct,mult=percentScale(unit,skill);
   for(const foe of s.units.filter(u=>alive(u)&&!!u.enemy!==!!unit.enemy)){
     const pct=lo+rng()*(hi-lo);
-    const amount=Math.max(1,Math.round(foe.max*pct/100*(foe.boss?.5:1)));
+    const amount=Math.max(1,Math.round(foe.max*pct/100*(foe.boss?.5:1)*mult));
     emit(s,{kind:'spell',effect:'chain',actor:unit.id,from:foe.pos,pos:foe.pos,name:skill[0],element:o.element,trigger:true});
     hit(s,unit,foe,amount,'damage',false,o.element,false);
     if(o.repeat&&alive(foe))foe.effects.winter={value:amount,turns:99,element:o.element};

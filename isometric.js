@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=251';
-import {teamTint} from './engine.js?v=251';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=252';
+import {teamTint} from './engine.js?v=252';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);

@@ -11,7 +11,7 @@
 //    Las que tienen recarga cuentan su daño repartido entre sus turnos (1/(recarga+1)).
 //    Venenos y sangrados: su daño de 2 turnos se suma al golpe. Golpe mortal: ×1,375 (media).
 //  · Grupo de 3 enemigos juntos: las áreas golpean ~2,2–2,6 «enemigos completos» (con la caída por distancia).
-import {classes,skillFor,heroStats,rollItem,encounter,damagePreview,skillOptions,create,slots,adoptWeapon,poisonValue,bleedValue} from '../../engine.js';
+import {percentScale,classes,skillFor,heroStats,rollItem,encounter,damagePreview,skillOptions,create,slots,adoptWeapon,poisonValue,bleedValue} from '../../engine.js';
 
 const before=process.argv.includes('--antes');
 // Variantes para H: --nivel=N (% de daño por nivel, hoy 8) y --vida=K (vida enemiga ×(1+K·(piso−1)), hoy 0).
@@ -50,7 +50,7 @@ const areaHits={circle:2.6,cross:2.6,cone:2.4,line:2.4,trident:2.4,wave:2.4,tee:
 function castValue(hero,skill,target){
   const o=skillOptions(skill),kind=skill[5];
   // Invierno gélido / Tormenta: % de la vida máxima de cada enemigo (Invierno, dos veces).
-  if(kind==='storm'){const v=target.max*(o.pct[0]+o.pct[1])/200*(o.repeat?2:1);return {one:v,pack:v*3};}
+  if(kind==='storm'){const v=target.max*(o.pct[0]+o.pct[1])/200*(o.repeat?2:1)*percentScale(hero,skill);return {one:v,pack:v*3};}
   const pv=damagePreview(hero,target,skill);
   let one=0;
   if(pv){

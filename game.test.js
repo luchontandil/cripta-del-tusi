@@ -2275,3 +2275,10 @@ test('el Rey Osario ya no gana armadura por sus invocaciones',()=>{
   for(let i=0;i<6&&s.phase==='combat';i++)timeout(s);
   assert.equal(boss.stats.ward,4);
 });
+
+test('iconos pintados: cada habilidad de Valkyria, Arquero, Ninja y Mago tiene su PNG en tiles/icons', async()=>{
+  const {existsSync}=await import('node:fs');
+  const slug=n=>n.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  for(const id of ['guardia','tirador','sombra','mago'])for(const [name] of classes[id].skills)
+    assert.ok(existsSync(new URL(`./tiles/icons/${id}/${slug(name)}.png`,import.meta.url)),`${id}: falta el icono de «${name}»`);
+});

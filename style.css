@@ -355,6 +355,7 @@ summary{cursor:var(--cursor-hot)}
 }
 .spell-icon canvas{width:72%;height:72%;image-rendering:auto}
 .spell-icon.custom{overflow:hidden}.spell-icon.custom canvas,.ability .spell-icon.custom canvas{width:100%;height:100%}
+.spell-icon.painted img{width:100%;height:100%;display:block;object-fit:cover;image-rendering:auto}
 .spell-icon.heal,.spell-icon.cleanse{background:radial-gradient(circle at 30% 25%,#7fbf62,#22402a 75%)}
 .spell-icon.slow{background:radial-gradient(circle at 30% 25%,#58a9cf,#1b3a4c 75%)}
 .spell-icon.expose{background:radial-gradient(circle at 30% 25%,#b583d1,#3d2350 75%)}

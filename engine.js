@@ -818,7 +818,7 @@ const fauna=[
 export const bosses={
   cerberus:{name:'Cancerbero',act:2,range:1,initiative:18,hp:1.05,powers:'Embestida sobre el héroe más lejano y aullido que resta PM a todo el grupo.'},
   oracle:{name:'Oráculo de Ceniza',act:3,range:4,initiative:16,hp:1,element:'fire',powers:'Mirada ardiente a distancia.'},
-  skeletonking:{name:'Rey Osario',act:1,range:1,initiative:12,hp:1.1,powers:'Invoca esqueletos y se protege con un escudo de huesos mientras viven.'},
+  skeletonking:{name:'Rey Osario',act:1,range:1,initiative:12,hp:1.1,powers:'Invoca esqueletos.'},
   umbralking:{name:'Rey del Umbral',act:1,range:4,initiative:16,hp:1,element:'magic',powers:'Cadena que arrastra a un héroe hacia él.'},
   sporemother:{name:'Madre Espora',act:2,range:3,initiative:14,hp:1.1,powers:'Hace brotar plantas escupidoras a su alrededor.'},
   firedemon:{name:'Demonio de Fuego',act:3,range:2,initiative:15,hp:1.1,element:'fire',powers:'Nova de fuego a su alrededor.'},
@@ -2650,8 +2650,6 @@ function bossPower(s,boss,heroes,rng){
     const minions=s.units.filter(u=>alive(u)&&u.minion===boss.id);
     // Invoca cada 3 ciclos (antes cada 2).
     if(cycle%3===0&&minions.length<4)minions.push(...summon(s,boss,'skeleton',2));
-    boss.stats.ward=4+2*minions.length;
-    if(minions.length)note(s,'Escudo de huesos: el Rey Osario tiene '+boss.stats.ward+' de armadura.');
     return false;
   }
   if(boss.look==='umbralking'&&cycle%2===1){

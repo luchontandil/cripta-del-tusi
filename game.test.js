@@ -2264,3 +2264,14 @@ test('turnos intercalados: héroe, enemigo, héroe, enemigo… empezando por el 
   const sides=s.units.map(u=>!!u.enemy);
   for(let i=1;i<Math.min(4,sides.length);i++)assert.notEqual(sides[i],sides[i-1],'se alternan los bandos');
 });
+
+test('el Rey Osario ya no gana armadura por sus invocaciones',()=>{
+  const s=battle('guardia');
+  const boss=s.units.find(u=>u.enemy);
+  Object.assign(boss,{boss:true,look:'skeletonking',name:'Rey Osario',damage:10,cycle:0,hp:500,max:500});
+  boss.stats.ward=4;
+  _test.summon(s,boss,'skeleton',2);
+  s.turn=s.units.indexOf(boss);
+  for(let i=0;i<6&&s.phase==='combat';i++)timeout(s);
+  assert.equal(boss.stats.ward,4);
+});

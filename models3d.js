@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {glbCreature} from './glbmodels.js?v=250';
+import {glbCreature} from './glbmodels.js?v=251';
 
 const shapes={
   cube:new T.BoxGeometry(1,1,1),
@@ -701,7 +701,7 @@ function plant(kind){
   return {root,figure,legs:[],arms:[],head:(mother?1.15:1.05)*size,animate};
 }
 export function miniature(kind,tint=null) {
-  const glb=glbCreature(kind,{skeletonGear,bowGear,spearGear,valkyrieCape,daggerGear,tint});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
+  const glb=glbCreature(kind,{skeletonGear,bowGear,spearGear,valkyrieCape,daggerGear,staffGear,tint});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
   if(creatures[kind])return creatures[kind](kind);
   if(ps1Kits[kind])return ps1Hero(kind,tint);
   let [body,accent,dark,skin]=looks[kind]||looks.enemy;
@@ -1312,24 +1312,8 @@ const ps1Builders={
       lp(p,P.box,k.skin,[0,-.45,.01],[0,0,0],[.075,.08,.075]);                      // mano
       arm.add(fuse(p,'sleeve'));
     });
-    // ── Bastón de madera retorcida en la derecha, con garras que sujetan un cristal claro.
-    const sp=[];
-    const wood=['#5a3c26','#4a3020','#634329'];
-    let x=0,z=0;
-    for(let i=0;i<9;i++){
-      const y=-.45+i*.16,nx=Math.sin(i*1.7)*.018,nz=Math.cos(i*2.3)*.015;
-      lp(sp,P.prism6,wood[i%3],[(x+nx)/2,y+.08,(z+nz)/2],[(nz-z)*4,0,-(nx-x)*4],[.045-i*.001,.17,.045-i*.001]);
-      if(i%3===1)lp(sp,P.oct,wood[(i+1)%3],[nx+.02,y+.1,nz],[0,0,0],[.04,.05,.04]);    // nudos
-      x=nx;z=nz;
-    }
-    for(const a of [0,2.1,4.2]){
-      lp(sp,P.box,'#5a3c26',[Math.sin(a)*.05,1.05,Math.cos(a)*.05],[Math.cos(a)*.45,0,-Math.sin(a)*.45],[.025,.18,.025]);
-      lp(sp,P.cone6,'#4a3020',[Math.sin(a)*.065,1.17,Math.cos(a)*.065],[-Math.cos(a)*.5,0,Math.sin(a)*.5],[.022,.08,.022]);
-    }
-    const staff=fuse(sp,'staff');
-    const crystal=new T.Mesh(P.oct,new T.MeshStandardMaterial({color:k.glow,emissive:k.glow,emissiveIntensity:.9,flatShading:true,roughness:.3}));
-    crystal.position.set(0,1.14,0);crystal.scale.set(.1,.2,.1);crystal.name='crystal';
-    staff.add(crystal);
+    // ── Bastón de madera retorcida en la derecha (mageStaff).
+    const staff=mageStaff(k);
     staff.position.y=.05;
     arms[0].getObjectByName('held').add(staff);
     // Cara curvada: un trozo de cilindro que envuelve el frente de la cabeza redonda (no una placa plana).
@@ -1513,6 +1497,29 @@ function ninjaDagger(k){
   return fuse(dp,'dagger');
 }
 function daggerGear(){return ninjaDagger(ps1Kits.sombra);}
+/** Bastón del Mago: madera retorcida con nudos y tres garras que sujetan un cristal claro que brilla. Empuñadura en el
+ *  origen, punta hacia +Y. Lo usan el Mago procedural y el de Meshy (glbmodels.js). */
+function mageStaff(k){
+  const sp=[];
+  const wood=['#5a3c26','#4a3020','#634329'];
+  let x=0,z=0;
+  for(let i=0;i<9;i++){
+    const y=-.45+i*.16,nx=Math.sin(i*1.7)*.018,nz=Math.cos(i*2.3)*.015;
+    lp(sp,P.prism6,wood[i%3],[(x+nx)/2,y+.08,(z+nz)/2],[(nz-z)*4,0,-(nx-x)*4],[.045-i*.001,.17,.045-i*.001]);
+    if(i%3===1)lp(sp,P.oct,wood[(i+1)%3],[nx+.02,y+.1,nz],[0,0,0],[.04,.05,.04]);    // nudos
+    x=nx;z=nz;
+  }
+  for(const a of [0,2.1,4.2]){
+    lp(sp,P.box,'#5a3c26',[Math.sin(a)*.05,1.05,Math.cos(a)*.05],[Math.cos(a)*.45,0,-Math.sin(a)*.45],[.025,.18,.025]);
+    lp(sp,P.cone6,'#4a3020',[Math.sin(a)*.065,1.17,Math.cos(a)*.065],[-Math.cos(a)*.5,0,Math.sin(a)*.5],[.022,.08,.022]);
+  }
+  const staff=fuse(sp,'staff');
+  const crystal=new T.Mesh(P.oct,new T.MeshStandardMaterial({color:k.glow,emissive:k.glow,emissiveIntensity:.9,flatShading:true,roughness:.3}));
+  crystal.position.set(0,1.14,0);crystal.scale.set(.1,.2,.1);crystal.name='crystal';
+  staff.add(crystal);
+  return staff;
+}
+function staffGear(){return mageStaff(ps1Kits.mago);}
 
 function skeletonGear(){
   const w=[];

@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=250';
-import {teamTint} from './engine.js?v=250';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=251';
+import {teamTint} from './engine.js?v=251';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -2937,8 +2937,12 @@ void main(){
   const ninjaPoses={'Viscerar':'combo','Huida magistral':'combo','Desarme':'combo','Dagazo':'stab','Golpe de gracia':'stab',
     'Golpe mortal':'heavy','Raikiri':'heavy','Danza de las hojas':'spin','Shuriken':'throw','Kunai voltaico':'throw',
     'Bomba de humo':'bomb','Concentración':'kneel','Capa de invisibilidad':'kneel','Paso Kinkou':'dash','Impacto Trueno':'dash'};
+  /** Poses del Mago de Meshy (glbmodels.js, meshyMage): rayo con un brazo, empujar, alzar y descargar, tormenta y carga (gather). */
+  const magePoses={'Témpano':'bolt','Chispa':'bolt','Llamilla':'bolt','Misil mágico':'bolt','Escarcha':'wave',
+    'Glaciación':'area','Trueno':'area','Rayo en cadena':'area','Bola de fuego':'area','Meteorito':'area','Tierra quemada':'area',
+    'Invierno gélido':'storm','Tormenta':'storm','Carga mágica':'gather'};
   const poseLength={draw:620,sky:680,toss:460,focus:760,thrust:480,throw:560,slam:620,sweep:560,raise:820,guard:760,hop:420,
-    combo:480,stab:520,heavy:560,spin:700,bomb:460,kneel:800,dash:420};
+    combo:480,stab:520,heavy:560,spin:700,bomb:460,kneel:800,dash:420,bolt:620,wave:760,area:620,storm:820,gather:760};
   /** Qué animación hace el que actúa, según el efecto y quién es. */
   function actionFor(unit,effect){
     if(['heal','cleanse'].includes(effect))return 'support';
@@ -2979,7 +2983,8 @@ void main(){
     if(model&&!event.trigger){
       model.strike=time;
       // El Ninja solo tiene poses propias con el modelo de Meshy (model.release las trae); el procedural usa melee/dash.
-      const ninja=model.unit.classId==='sombra'&&ninjaPoses[event.name];
+      // Lo mismo con el Mago (magePoses): el procedural sigue con su pose 'cast'.
+      const ninja=model.unit.classId==='sombra'&&ninjaPoses[event.name]||model.unit.classId==='mago'&&magePoses[event.name];
       const pose=model.unit.classId==='guardia'&&spearPoses[event.name]||model.unit.classId==='tirador'&&bowPoses[event.name]||
         (ninja&&model.release?.[ninja]!=null?ninja:null);
       model.action={type:pose||actionFor(model.unit,event.effect),start:time,

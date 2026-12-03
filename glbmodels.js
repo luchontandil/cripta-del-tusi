@@ -207,9 +207,7 @@ function meshyArcher(data,{bowGear,tint}={}){
  *  momento del golpe de cada pose en skillFx (THRUST, THROW, SLAM, SWEEP, RAISE, LEAP = despegue + vuelo). Estocada, lanzamiento y guardia
  *  son movimientos generados con texto en Meshy; el resto, del catálogo. */
 function meshyValkyrie(data,{spearGear,valkyrieCape,tint}={}){
-  // La lanza no va pegada al hueso: los clips no saben que lleva una y la girarían a ciegas. Sigue la posición de la mano
-  // derecha y su ángulo lo marca `aim` de cada acción (como spearPose: 0 = punta arriba, π/2 = al frente, π = abajo),
-  // con pares [segundo del clip, ángulo] interpolados.
+  // La lanza la lleva holdPole; su ángulo en cada acción lo marca `aim` (como spearPose).
   const cape=valkyrieCape?.(tint);
   const m=riggedCharacter(data,{size:1.3,head:1.3,
     speeds:{walk:1.3,hit:1.6,death:2.3},
@@ -243,30 +241,52 @@ function meshyValkyrie(data,{spearGear,valkyrieCape,tint}={}){
       cape.userData.update(t,dt);
     };
   }
-  if(!spearGear)return m;
-  const spear=new T.Group(),hand=m.figure.getObjectByName('RightHand'),p=new T.Vector3();
-  const mesh=spearGear();mesh.scale.setScalar(.9);mesh.castShadow=true;spear.add(mesh);m.root.add(spear);
+  if(spearGear){const mesh=spearGear();mesh.scale.setScalar(.9);holdPole(m,mesh);}
+  return m;
+}
+
+/** Arma larga (lanza de la Valkyria, báculo del Mago) en la mano derecha de un personaje de Meshy. No va pegada al
+ *  hueso: los clips no saben que la lleva y la girarían a ciegas. Sigue la posición de la mano y su dirección mezcla el eje
+ *  del puño (Z del hueso de la mano, por donde pasaría un asta agarrada: se inclina y balancea con la muñeca) con la que
+ *  pide la pose: `aim` de cada acción, pares [segundo del clip, ángulo] interpolados (0 = punta arriba, π/2 = al frente,
+ *  π = abajo). `w` de cada acción dice cuánto manda la pose sobre el puño (0,55 por defecto); con `grip:'two'` el asta pasa
+ *  por las dos manos. `idle`/`walk`: ángulo en reposo y al caminar. El agarre va en la palma, un poco hacia los dedos.
+ *  Opcionales: `ground` = altura (negativa) de la punta de abajo respecto al agarre: fuera de las acciones el asta se
+ *  desliza dentro del puño hasta apoyarse en el suelo, como un bastón. `fist` = color de piel: los rigs de Meshy no
+ *  tienen dedos y la mano queda abierta, así que encoge el hueso de la mano (los dedos se esconden en la muñeca) y pone
+ *  un puño cerrado de pocos polígonos alrededor del asta. */
+function holdPole(m,mesh,{idle=.18,walk=.3,rest=.72,ground=null,fist:skin=null}={}){
+  const pole=new T.Group(),hand=m.figure.getObjectByName('RightHand'),p=new T.Vector3();
+  mesh.castShadow=true;pole.add(mesh);m.root.add(pole);
+  let fistMesh=null;
+  if(skin){
+    // Puño: dedos cerrados (bloque achaflanado) que rodean el asta, nudillos un poco más oscuros y el pulgar encima.
+    const mat=new T.MeshStandardMaterial({color:skin,flatShading:true,roughness:.85});
+    const dark=new T.MeshStandardMaterial({color:new T.Color(skin).multiplyScalar(.8),flatShading:true,roughness:.85});
+    fistMesh=new T.Group();
+    const fingersM=new T.Mesh(new T.CylinderGeometry(.03,.03,.058,6),mat);fingersM.rotation.y=Math.PI/6;
+    const knuckles=new T.Mesh(new T.BoxGeometry(.018,.056,.04),dark);knuckles.position.set(.026,0,0);
+    const thumb=new T.Mesh(new T.BoxGeometry(.022,.026,.024),mat);thumb.position.set(-.006,.036,.012);thumb.rotation.z=.4;
+    fistMesh.add(fingersM,knuckles,thumb);fistMesh.traverse(o=>{if(o.isMesh)o.castShadow=true;});m.root.add(fistMesh);
+  }
+  let slide=0;
   const curve=(keys,t)=>{
     if(t<=keys[0][0])return keys[0][1];
     for(let i=1;i<keys.length;i++)if(t<=keys[i][0]){const [t0,a0]=keys[i-1],[t1,a1]=keys[i];return a0+(a1-a0)*(t-t0)/(t1-t0);}
     return keys[keys.length-1][1];
   };
-  // Dirección final del asta: mezcla del eje del puño (Z del hueso de la mano, por donde pasaría un asta agarrada; así la
-  // lanza se inclina y balancea con la muñeca) con la dirección que pide la pose (`aim`), que manda más en los golpes.
-  // El agarre va en la palma, un poco hacia los dedos desde la muñeca.
-  // En las acciones con `grip:'two'` (estocada: las manos quedan a la distancia de un agarre) el asta pasa por
-  // las dos manos. `w` de cada acción: cuánto manda la pose sobre el puño (0,55 por defecto).
   let aim=.3,last=null,w=.45,two=0;
   const base=m.animate,q=new T.Quaternion(),rootQ=new T.Quaternion(),fist=new T.Vector3(),fingers=new T.Vector3(),
     want3=new T.Vector3(),dir=new T.Vector3(),up=new T.Vector3(0,1,0),grip=new T.Vector3(),
     other=m.figure.getObjectByName('LeftHand'),p2=new T.Vector3(),both=new T.Vector3();
   m.animate=(t,st)=>{
     base(t,st);
+    if(skin)hand.scale.setScalar(.3);                                     // después del mixer: dedos abiertos escondidos
     const dt=last===null?1:Math.min(.1,Math.max(0,t-last));last=t;
     const {move,time,dead,walking}=m.current();
-    const want=dead?1.5:move?.aim?curve(move.aim,time):walking?.3:.18;
+    const want=dead?1.5:move?.aim?curve(move.aim,time):walking?walk:idle;
     const k=Math.min(1,dt*(move?25:8));
-    aim+=(want-aim)*k;w+=((move?(move.w??.55):dead?.2:.72)-w)*k;two+=((move?.grip==='two'?1:0)-two)*k;
+    aim+=(want-aim)*k;w+=((move?(move.w??.55):dead?.2:rest)-w)*k;two+=((move?.grip==='two'?1:0)-two)*k;
     m.root.updateMatrixWorld(true);
     hand.getWorldQuaternion(q);m.root.getWorldQuaternion(rootQ).invert();q.premultiply(rootQ);   // giro de la mano en root
     fist.set(0,0,1).applyQuaternion(q);fingers.set(0,1,0).applyQuaternion(q);
@@ -280,10 +300,15 @@ function meshyValkyrie(data,{spearGear,valkyrieCape,tint}={}){
       dir.lerp(both,two).normalize();
     }
     hand.getWorldPosition(p);m.root.worldToLocal(p);
-    grip.copy(fingers).multiplyScalar(.045);
-    spear.position.copy(p).add(grip);spear.quaternion.setFromUnitVectors(up,dir);
+    grip.copy(fingers).multiplyScalar(skin?.03:.045);p.add(grip);
+    if(fistMesh){fistMesh.position.copy(p);fistMesh.quaternion.setFromUnitVectors(up,dir);}
+    // Bastón: desliza el asta por el puño para que la punta de abajo toque el suelo (y = 0 en root), con tope.
+    let want2=0;
+    if(ground!==null&&!move&&!dead&&dir.y>.5)want2=Math.max(-.45,Math.min(.55,-p.y/dir.y-ground));
+    slide+=(want2-slide)*Math.min(1,dt*(move?20:10));
+    pole.position.copy(p).addScaledVector(dir,slide);pole.quaternion.setFromUnitVectors(up,dir);
   };
-  return m;
+  return pole;
 }
 
 /** Ninja de Meshy: una daga del procedural (daggerGear) en cada mano y un tramo de clip por pose de isometric.js
@@ -308,12 +333,33 @@ function meshyNinja(data,{daggerGear,tint}={}){
       dash:{clip:'dash',from:.5,release:.9,to:1.5,at:60}}});
 }
 
-const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja};
+/** Sombrero del Mago en solitario: el azul pizarra de siempre (en la textura es verde para poder teñirlo aparte). */
+const MAGE_HAT={id:'mago',hex:'#6a7fae',dark:'#2c3650'};
+/** Mago de Meshy: báculo del procedural (staffGear) en la derecha llevado por holdPole, y un tramo de clip del catálogo
+ *  por pose de isometric.js (magePoses): rayo con un brazo, empujar, alzar y descargar, tormenta y carga. Todas sueltan
+ *  en M_CAST (260 ms) salvo la carga, que estalla a los 520 ms como su efecto. El sombrero toma el color del jugador. */
+function meshyMage(data,{staffGear,tint}={}){
+  const m=riggedCharacter(data,{size:1.25,head:1.3,tint:tint||MAGE_HAT,tintBand:TINT_GREEN,
+    speeds:{walk:1.2,hit:1.6,death:2.3},
+    drift:{bolt:.2,wave:.2,area:.2,storm:.2,charge:.2,hit:.3},
+    moves:{
+      bolt:{clip:'bolt',from:.3,release:.89,to:1.9,at:260,aim:[[.3,.2],[.89,.9],[1.6,.9],[1.9,.2]]},
+      wave:{clip:'wave',from:.6,release:1.11,to:2.75,at:260,aim:[[.6,.3],[1.11,1.2],[2.4,1.2],[2.75,.2]]},
+      area:{clip:'area',from:.5,release:1.45,to:2,at:260,aim:[[.5,.2],[1.1,-.1],[1.45,1.3],[1.9,.3]]},
+      storm:{clip:'storm',from:.3,release:1,to:2.1,at:260,aim:[[.3,.1],[1,0],[1.4,0],[2.1,.15]]},
+      gather:{clip:'charge',from:.6,release:2.07,to:2.6,at:520,aim:[[.6,.6],[1.5,.5],[2.07,0],[2.6,.1]]}}});
+  // Punta de abajo del báculo: y = −0,455 en mageStaff, por la escala.
+  if(staffGear){const s=staffGear(),k=.8;s.scale.setScalar(k);holdPole(m,s,{idle:.1,walk:.18,rest:.85,ground:-.455*k,fist:'#86604c'});}
+  return m;
+}
+
+const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja,mago:meshyMage};
 preload('bat','./models/murcielago5/murcielago5.glb');
 preload('skeleton','./models/esqueleto/esqueleto.glb');
 preload('tirador','./models/arquero/arquero.glb');
 preload('guardia','./models/valkyria/valkyria.glb');
 preload('sombra','./models/ninja/ninja.glb');
+preload('mago','./models/mago/mago.glb');
 
 /** Modelo GLB para ese tipo, o null si no hay (o aún no ha cargado). `helpers` trae piezas de models3d.js. */
 export function glbCreature(kind,helpers){

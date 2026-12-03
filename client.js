@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=253';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=253';
-import {setupSfx} from './music.js?v=253';
-import {icon} from './icons.js?v=253';
-import {openMapEditor} from './mapeditor.js?v=253';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=254';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=254';
+import {setupSfx} from './music.js?v=254';
+import {icon} from './icons.js?v=254';
+import {openMapEditor} from './mapeditor.js?v=254';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=253').then(({createIso})=>{
+import('./isometric.js?v=254').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -682,7 +682,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=253',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=254',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -696,18 +696,24 @@ function classPreview(){
   el('class-preview').replaceChildren(...heroSheetNodes(kind));
 }
 el('class').onchange=classPreview;
+/** Clases aún no jugables: salen en gris con «Coming soon» en el inicio y en la sala, y no se pueden elegir. */
+const comingSoon=new Set(['mistico']);
+for(const option of el('class').options)if(comingSoon.has(option.value))option.disabled=true;
+if(comingSoon.has(el('class').value))el('class').value='guardia';
 el('class-cards').replaceChildren(...Object.entries(classes).map(([kind,cls])=>{
   // Tarjeta vertical con la ilustración del personaje (tiles/card_<clase>.jpg); si no carga, el retrato pequeño.
-  const card=h('button','class-card',h('span','class-art',classIllustration(kind)),h('span','class-name',cls.name),h('small',null,roles[kind]));
+  const soon=comingSoon.has(kind);
+  const card=h('button','class-card'+(soon?' soon':''),h('span','class-art',classIllustration(kind)),h('span','class-name',cls.name),h('small',null,soon?'Coming soon':roles[kind]));
   card.type='button';
   card.dataset.kind=kind;
   card.setAttribute('role','radio');
+  if(soon){card.disabled=true;card.setAttribute('aria-disabled','true');card.title=cls.name+' · Coming soon';card.append(h('span','soon-tag','Coming soon'));return card;}
   card.onclick=()=>{el('class').value=kind;classPreview();};
   card.onkeydown=event=>{
     const keys={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1};
     if(!(event.key in keys))return;
     event.preventDefault();
-    const list=[...el('class-cards').children];
+    const list=[...el('class-cards').children].filter(c=>!c.disabled);
     const next=list[(list.indexOf(card)+keys[event.key]+list.length)%list.length];
     next.click();next.focus();
   };
@@ -2111,8 +2117,10 @@ function renderLobby(box){
   const setup=[];
   if(me){
     const picks=h('div','lobby-classes',...Object.keys(classes).map(kind=>{
-      const b=h('button','lobby-class'+(me.classId===kind?' on':''),h('span','lobby-class-art',classIllustration(kind)),h('span','lobby-class-name',classes[kind].name));
-      b.type='button';b.title=classes[kind].name+' · '+roles[kind];
+      const soon=comingSoon.has(kind);
+      const b=h('button','lobby-class'+(me.classId===kind?' on':'')+(soon?' soon':''),h('span','lobby-class-art',classIllustration(kind)),h('span','lobby-class-name',classes[kind].name));
+      b.type='button';b.title=classes[kind].name+' · '+(soon?'Coming soon':roles[kind]);
+      if(soon){b.disabled=true;b.setAttribute('aria-disabled','true');b.append(h('span','soon-tag','Coming soon'));return b;}
       b.setAttribute('aria-pressed',String(me.classId===kind));
       b.onclick=()=>{if(me.classId===kind)return;send({type:'class',classId:kind});const select=el('class');if(select){select.value=kind;classPreview();}};
       return b;

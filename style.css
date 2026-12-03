@@ -1777,3 +1777,21 @@ button:disabled{cursor:var(--cursor)}
 .profile-stack .profile-pips{flex:none}
 .profile-sword .icon{color:#ff9a7a}.profile-ward .icon{color:#b9c8dc}.profile-range .icon{color:#f3b5d0}
 .profile-slow .icon{color:#9fc3ff}.profile-heal .icon{color:#9bf2a5}
+/* Clases aún no jugables (Paladín): en gris, con «Coming soon», sin poder elegirse. */
+.class-card.soon,.lobby-class.soon{position:relative;cursor:var(--cursor);color:#8a8494;opacity:1}
+.class-card.soon .class-art,.lobby-class.soon .lobby-class-art{filter:grayscale(1) brightness(.5)}
+.class-card.soon:hover,.lobby-class.soon:hover{transform:none}
+.soon-tag{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%) rotate(-8deg);padding:4px 10px;border:1px solid #d8d0e4;border-radius:4px;
+  background:#120e18e6;color:#f2ecfa;font-weight:800;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;pointer-events:none;filter:grayscale(0)}
+.lobby-class.soon .soon-tag{font-size:.62rem;padding:2px 6px}
+/* Héroe elegido en la página de inicio: siempre destacado (sube, borde dorado con halo). Pasar el ratón por otro solo
+   lo aviva un poco, sin llegar al aspecto del elegido: antes el de encima parecía el seleccionado. */
+.class-card{transition:transform .25s,box-shadow .25s,border-color .25s}
+.class-cards .class-card[aria-checked=true]{transform:translateY(-6px);border:2px solid var(--gold);
+  box-shadow:0 0 0 2px #f2cd8a55,0 0 26px #f2cd8a66,0 12px 26px #000a;animation:chosen-glow 2.2s ease-in-out infinite;z-index:1}
+@keyframes chosen-glow{50%{box-shadow:0 0 0 2px #f2cd8a88,0 0 40px #f2cd8a99,0 12px 26px #000a}}
+.class-cards .class-card[aria-checked=true] .class-name{color:var(--gold);text-shadow:0 0 10px #f2cd8a88}
+.class-cards .class-card:not([aria-checked=true]):not(.soon) .class-art img{filter:saturate(.45) brightness(.6)}
+.class-cards .class-card:not([aria-checked=true]):not(.soon):hover .class-art img{filter:saturate(.6) brightness(.75)}
+.class-cards .class-card:not([aria-checked=true]):not(.soon):hover{border-color:#f2cd8a55}
+@media (prefers-reduced-motion:reduce){.class-cards .class-card[aria-checked=true]{animation:none}}

@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=256';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=256';
-import {setupSfx} from './music.js?v=256';
-import {icon} from './icons.js?v=256';
-import {openMapEditor} from './mapeditor.js?v=256';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=257';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=257';
+import {setupSfx} from './music.js?v=257';
+import {icon} from './icons.js?v=257';
+import {openMapEditor} from './mapeditor.js?v=257';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=256').then(({createIso})=>{
+import('./isometric.js?v=257').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -682,7 +682,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=256',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=257',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1862,15 +1862,20 @@ function showTrainingCompare(player,unit,index,rank){
   const amount=f=>f?f.low+'–'+f.high:null;
   const reach=f=>f?(f.minRange?f.minRange+'–':'')+f.maxRange:null;
   const rows=[line('ap','Coste',b?b.cost+' PA':null,a.cost+' PA')];
-  if(kind==='dash')rows.push(line('dash','Distancia',b?reach(b)+' cas.':null,reach(a)+' cas.'));
-  else{
+  if(kind==='dash'){
+    rows.push(line('dash','Distancia',b?reach(b)+' cas.':null,reach(a)+' cas.'));
+    // Saltos que además dañan (Impacto Trueno): también su daño.
+    if(!a.utility)rows.push(line('attack','Daño',amount(b),amount(a)));
+  }else{
     if(!a.healing)rows.push(line(a.element,'Elemento',b?elements[b.element]:null,elements[a.element]));
     rows.push(line(a.healing?'heal':'attack',a.healing?'Curación':'Daño',amount(b),amount(a)));
     rows.push(line('range','Alcance',b?reach(b):null,reach(a)));
   }
   const baseSkill=classes[player.classId].skills[index];
   const maxBonus=rank+1>=3?maxBonusText(baseSkill):'';
-  const gain=[!rank?'Nueva habilidad':kind==='dash'?'+1 casilla de alcance':a.utility?'':a.healing?'+2 de curación mínima y máxima':'+2 de daño mínimo y máximo',
+  // Lo que gana de verdad con el rango (+1 de daño por PA, la mitad en área, etc.), no un +2 fijo.
+  const delta=b?after[3]-before[3]:0;
+  const gain=[!rank?'Nueva habilidad':kind==='dash'?'+1 casilla de alcance'+(delta>0?' y +'+delta+' de daño':''):a.utility||!delta?'':a.healing?'+'+delta+' de curación mínima y máxima':'+'+delta+' de daño base mínimo y máximo',
     maxBonus?'Rango máximo: '+maxBonus:''].filter(Boolean).join(' · ')||'Mejora la habilidad';
   el('training-compare').replaceChildren(
     tipHead(spellIcon(kind,symbol,name),name,rank?'Nivel '+rank+' → '+(rank+1):'Aprender · nivel 1',null),

@@ -121,7 +121,7 @@ export function skillFor(unit,index,preview=false){
   // arriba), que ya golpean a varios. Antes era +2 fijo y las baratas de 2 PA escalaban de más.
   const perRank=opts.perRank??(isAreaDamage(base)?Math.ceil(base[1]/2):base[1]);
   const bonus=Math.round((rank-1)*perRank*(classes[unit.classId]?.rankBonus||1));
-  if(rank>1&&skill[5]!=='dash'&&skill[4]>0){skill[3]+=bonus;skill[4]+=bonus;}
+  if(rank>1&&skill[4]>0){skill[3]+=bonus;skill[4]+=bonus;}
   if(rank>1&&skill[5]==='dash')skill[2]+=rank-1;
   // Cargas (Lanza cargada): +N de daño base por carga activa.
   const stacks=opts.stack?unit.stacks?.[base[0]]?.length||0:0;

@@ -536,36 +536,72 @@ summary{cursor:var(--cursor-hot)}
 .tip .stat-list{margin:0}
 
 /* ───────────── Diálogo de habilidades ───────────── */
-#training{width:min(94vw,440px);max-height:85vh;border:1px solid var(--line-gold);border-radius:14px;background:linear-gradient(160deg,#ffffff0d,transparent 40%),var(--bg-2);color:var(--paper);padding:20px;box-shadow:0 30px 70px #000e}
+/* Ventana de subir de nivel: tres cartas con lo que gana cada habilidad */
+#training{width:min(96vw,900px);max-height:90vh;overflow:visible;border:1px solid var(--line-gold);border-radius:14px;background:linear-gradient(160deg,#ffffff0d,transparent 40%),var(--bg-2);color:var(--paper);padding:20px;box-shadow:0 30px 70px #000e}
 #training::backdrop{background:#07050cc4;backdrop-filter:blur(3px)}
-#training h2{color:var(--gold)}
-#training p{color:var(--muted);font-size:.88rem;margin:4px 0 14px}
-#training-choices{display:grid;gap:8px}
-#training{overflow:visible}
-#training-choices button{justify-content:flex-start;padding:.6em .8em;text-align:left}
-.training-choice{display:grid!important;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
-.training-choice .spell-icon{width:32px;height:32px}
-.training-name{font-weight:700}
-.training-rank{font-size:.72rem;font-weight:800;color:#d5b8ff;white-space:nowrap}
-.training-rank.new{color:var(--good)}
-.training-choice:hover,.training-choice:focus-visible{border-color:var(--gold)}
-.training-compare{
-  position:absolute;top:0;right:calc(100% + 14px);width:290px;padding:12px 14px;border-radius:12px;
-  background:linear-gradient(160deg,#ffffff0e,transparent 45%),#17131ff5;border:1px solid var(--line-gold);
-  box-shadow:0 20px 50px #000d;font-size:.8rem;animation:tip-in .12s var(--ease);
-}
-.compare-grid{display:grid;gap:5px;margin-top:2px}
-.compare-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto auto auto;align-items:center;gap:6px}
-.compare-row .icon{width:16px;height:16px}
-.compare-from{color:var(--faint);font-variant-numeric:tabular-nums;text-align:right}
-.compare-arrow{color:var(--faint);font-size:.75rem}
-.compare-to{font-weight:800;font-variant-numeric:tabular-nums;color:#fff}
-.compare-row.changed .compare-to{color:var(--good)}
-.compare-row.changed .compare-from{text-decoration:line-through;text-decoration-color:#ff8f7a99}
-.compare-gain{display:flex;align-items:center;gap:6px;margin-top:9px;padding:6px 8px;border-radius:7px;background:#a8de8c14;border:1px solid #a8de8c40;color:var(--good);font-weight:700}
-@media(max-width:820px){
-  .training-compare{position:static;width:auto;margin-bottom:12px}
-}
+#training h2{color:var(--gold);text-align:center;margin-bottom:14px}
+#training-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#training-choices>button.training-card{position:relative;overflow:hidden;display:flex!important;flex-direction:column;align-items:stretch;gap:9px;padding:14px;text-align:left;border-radius:12px;min-height:300px;
+  background:radial-gradient(120% 60% at 50% 0%,color-mix(in srgb,var(--el) 18%,transparent),transparent 70%),linear-gradient(170deg,#ffffff10,transparent 45%),#1c1726;
+  transition:transform .15s var(--ease),border-color .15s,box-shadow .15s}
+.training-card.maxes{border-color:#f2c45a66}
+/* Al pasar el ratón: se levanta, un brillo la recorre y lo que cambia late en verde. */
+#training-choices>button.training-card:hover,#training-choices>button.training-card:focus-visible{transform:translateY(-6px) scale(1.015);border-color:var(--gold);box-shadow:0 18px 36px #000b,0 0 22px color-mix(in srgb,var(--el) 30%,transparent)}
+#training-choices>button.training-card::after{content:'';position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,#ffffff22 50%,transparent 65%);transform:translateX(-120%);pointer-events:none}
+#training-choices>button.training-card:hover::after{animation:tc-shine .9s var(--ease)}
+@keyframes tc-shine{to{transform:translateX(120%)}}
+.training-card:hover .tc-row:not(.changed){opacity:.75}
+.training-card:hover .tc-row.changed,.training-card:hover .tc-range-to{animation:tc-glow 1s ease-in-out infinite}
+.training-card:hover .tc-row.changed{background:#a8de8c1a;border-radius:5px}
+@keyframes tc-glow{50%{filter:brightness(1.35);text-shadow:0 0 10px #a8de8c99}}
+.tc-hero-icon{position:relative;display:grid;place-items:center;margin:4px auto 0;width:80px;height:80px;border-radius:10px;padding:2px;box-sizing:border-box;
+  background:radial-gradient(circle,color-mix(in srgb,var(--el) 35%,transparent),transparent 70%);box-shadow:0 0 0 1px color-mix(in srgb,var(--el) 45%,transparent)}
+.tc-hero-icon .spell-icon{width:100%;height:100%;border-radius:8px}
+.training-card:hover .tc-hero-icon{animation:tc-halo 1.2s ease-in-out infinite}
+@keyframes tc-halo{50%{box-shadow:0 0 18px color-mix(in srgb,var(--el) 70%,transparent),0 0 0 1px var(--el)}}
+.tc-new{position:absolute;left:calc(100% + 10px);top:50%;transform:translateY(-50%);padding:2px 7px;border-radius:5px;border:1px solid var(--gold);background:#f2c45a1f;color:var(--gold);
+  font-size:.66rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.tc-name{text-align:center;font-size:1.05rem}
+.tc-level{display:flex;align-items:center;justify-content:center;gap:7px;font-size:.72rem;color:#d5b8ff;font-weight:800}
+.rank-pips{display:inline-flex;gap:3px;vertical-align:middle}
+.rank-pips i{width:9px;height:9px;transform:rotate(45deg);border:1px solid #d5b8ff88;background:transparent;border-radius:2px}
+.rank-pips i.on{background:#d5b8ff;border-color:#d5b8ff}
+.rank-pips i.next{background:var(--good);border-color:var(--good);box-shadow:0 0 8px #a8de8c;animation:pip-pulse 1.2s ease-in-out infinite}
+@keyframes pip-pulse{50%{box-shadow:0 0 2px #a8de8c;opacity:.75}}
+.tc-range{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:6px 10px;padding:10px 6px;border-radius:9px;background:#a8de8c10;border:1px solid #a8de8c30}
+.tc-range-from{font-size:1.05rem;color:var(--faint);text-decoration:line-through;text-decoration-color:#ff8f7a99;font-variant-numeric:tabular-nums}
+.tc-range-arrow{color:var(--good);font-size:1rem}
+.tc-range-to{font-size:1.9rem;font-weight:900;color:var(--good);font-variant-numeric:tabular-nums;text-shadow:0 0 14px #a8de8c55}
+.tc-range-to.small{font-size:1.3rem}
+.tc-range-label{flex-basis:100%;text-align:center;font-size:.72rem;color:#d9cfbd;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.tc-desc{padding:10px;border-radius:9px;background:#0000002e;border:1px solid #ffffff14;text-align:center}
+.tc-desc p{margin:0;color:var(--paper);font-size:.86rem;line-height:1.4}
+.tc-rows{display:grid;gap:4px;font-size:.8rem}
+.tc-row{display:grid;grid-template-columns:16px 1fr auto auto;gap:6px;align-items:center;color:var(--paper)}
+.tc-row .icon{width:15px;height:15px}
+.tc-row .tc-label{color:#d9cfbd}
+.tc-row .tc-to{font-weight:800;font-variant-numeric:tabular-nums;color:#f1e8d6}
+.tc-row .tc-from{color:var(--faint);text-decoration:line-through;text-decoration-color:#ff8f7a99;font-variant-numeric:tabular-nums}
+.tc-row.k-ap .tc-to{color:#8fd0ff}
+.tc-row.k-fire .tc-to{color:var(--fire)}.tc-row.k-ice .tc-to{color:var(--ice)}.tc-row.k-lightning .tc-to{color:var(--lightning)}
+.tc-row.k-magic .tc-to{color:var(--magic)}.tc-row.k-chaos .tc-to{color:var(--chaos)}.tc-row.k-physical .tc-to{color:var(--physical)}
+.tc-row.k-attack .tc-to{color:var(--el)}
+.tc-row.k-range .tc-to{color:#e3c8ff}
+.tc-row.changed .tc-to{color:var(--good)}
+.tc-row .tc-tags{color:#d9cfbd}
+.tc-tags .tag-magic{color:var(--magic)}.tc-tags .tag-physical{color:var(--physical)}.tc-tags .tag-fire{color:var(--fire)}.tc-tags .tag-ice{color:var(--ice)}.tc-tags .tag-lightning{color:var(--lightning)}.tc-tags .tag-chaos{color:var(--chaos)}
+.tc-effect{display:flex;gap:6px;align-items:flex-start;margin:0;font-size:.8rem;color:var(--paper);line-height:1.35}
+.tc-effect .icon{width:14px;height:14px;flex:none;margin-top:2px;opacity:.8}
+.tc-max{display:flex;gap:7px;align-items:flex-start;font-size:.76rem;padding:7px 8px;border-radius:8px;border:1px solid #f2c45a40;color:#c9a95a;margin-top:auto}
+.tc-max .icon{width:15px;height:15px;flex:none;margin-top:1px}
+.tc-max.on{background:#0000002e;border-color:#f2c45aaa;color:var(--gold);font-weight:800}
+.tc-max.empty{visibility:hidden}
+/* Términos del juego en los textos cortos: subrayados con el color de su elemento; al pasar el ratón, cómo funcionan */
+.kw{text-decoration:underline;text-decoration-style:dotted;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:800;cursor:help}
+.kw-fire{color:var(--fire)}.kw-chaos{color:var(--chaos)}.kw-ice{color:var(--ice)}.kw-lightning{color:var(--lightning)}.kw-magic{color:var(--magic)}
+.kw-blood{color:#ff5a6e}.kw-mp{color:var(--good)}.kw-ap{color:#8fd0ff}.kw-stealth{color:#c9bdf2}.kw-combo{color:var(--gold)}.kw-shield{color:#b9c7d6}
+.kw-text{margin:4px 0 0;font-size:.82rem;line-height:1.45;color:var(--paper)}
+@media(max-width:820px){#training-choices{grid-template-columns:1fr}#training-choices>button.training-card{min-height:0}}
 
 /* ───────────── Camino entre pisos y eventos ───────────── */
 .journey{padding:16px 18px;min-height:clamp(360px,calc(100vh - 260px),720px);display:flex;flex-direction:column;gap:12px;
@@ -751,7 +787,7 @@ h1,h2,h3,h4{font-family:var(--font-display);font-weight:700;text-shadow:2px 2px 
 
 /* Marcos de panel: borde negro, bisel interior y sombra sólida. */
 .panel,.hud,.tip:not(.tip-item),#training,.gameover,.journey,.class-preview,.route-map,.item-ghost,
-#rewards .inventory-panel,.training-compare{
+#rewards .inventory-panel{
   background:var(--bg-2)!important;background-image:none!important;
   border:2px solid #000!important;
   box-shadow:var(--bevel),var(--drop)!important;
@@ -1796,3 +1832,4 @@ button:disabled{cursor:var(--cursor)}
 .class-cards .class-card:not([aria-checked=true]):not(.soon):hover .class-art img{filter:saturate(.6) brightness(.75)}
 .class-cards .class-card:not([aria-checked=true]):not(.soon):hover{border-color:#f2cd8a55}
 @media (prefers-reduced-motion:reduce){.class-cards .class-card[aria-checked=true]{animation:none}}
+

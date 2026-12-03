@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=257';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=257';
-import {setupSfx} from './music.js?v=257';
-import {icon} from './icons.js?v=257';
-import {openMapEditor} from './mapeditor.js?v=257';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=258';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=258';
+import {setupSfx} from './music.js?v=258';
+import {icon} from './icons.js?v=258';
+import {openMapEditor} from './mapeditor.js?v=258';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=257').then(({createIso})=>{
+import('./isometric.js?v=258').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -394,9 +394,10 @@ const passiveSlotsFor=classId=>Math.min(MAX_PASSIVE_SLOTS,account.user?.passiveS
 /** En la sala de espera, el servidor vuelve a leer tus cartas. */
 function syncLobbyDeck(){if(session?.code&&state?.phase==='lobby')send({type:'loadout'});}
 /** Ficha al pasar el ratón, con un pequeño retraso para que no salte al cruzar por encima. */
-function hoverTip(target,build,delay=400){
+function hoverTip(target,build,delay=400,{side=false}={}){
   let timer=null;
-  const show=()=>{const rect=target.getBoundingClientRect();showTip(build(),{left:rect.right+8,top:rect.top,bottom:rect.bottom},'tip-skill');};
+  // Si el ratón está sobre un término con su propia ficha (.kw), manda esa.
+  const show=()=>{if(target.querySelector?.('.kw:hover'))return;const rect=target.getBoundingClientRect();showTip(build(),{left:rect.right+8,top:rect.top,bottom:rect.bottom,side:side?rect:null},'tip-skill');};
   target.addEventListener('pointerenter',()=>{clearTimeout(timer);timer=setTimeout(show,delay);});
   target.addEventListener('pointerleave',()=>{clearTimeout(timer);hideUnit();});
   target.addEventListener('focus',show);target.addEventListener('blur',hideUnit);
@@ -682,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=257',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=258',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -802,6 +803,12 @@ function placeTip(anchor){
       tooltip.style.top=Math.max(6,Math.min(rect.top,window.innerHeight-tooltip.offsetHeight-6))+'px';
       return;
     }
+  }
+  // Al lado (tarjetas altas como las de mejora): a la derecha alineada arriba, o a la izquierda si no cabe.
+  if(anchor?.side){
+    const w=tooltip.offsetWidth,hgt=tooltip.offsetHeight,r=anchor.side;
+    const x=r.right+10+w<=window.innerWidth-6?r.right+10:r.left-10-w>=6?r.left-10-w:null;
+    if(x!==null){tooltip.style.left=x+'px';tooltip.style.top=Math.max(6,Math.min(r.top,window.innerHeight-hgt-6))+'px';return;}
   }
   const left=Math.max(6,Math.min(anchor.left,window.innerWidth-tooltip.offsetWidth-6));
   const above=anchor.top-tooltip.offsetHeight-9;
@@ -1154,6 +1161,68 @@ function skillEffectText(skill){
   const steal=o.lifesteal?' · Te curas el '+o.lifesteal+' % del daño hecho':'';
   const burn=o.element==='fire'&&o.burnChance!==0?' · '+(o.burnChance!==undefined?o.burnChance+' % de probabilidad de quemar: ':'Quemadura: ')+'arde 2 turnos y pierde ¼ del daño al empezar cada uno':'';
   return ([text,extra].filter(Boolean).join(' · ')+area+steal+burn).replace(/^ · /,'').replace(/ · $/,'').replace(/ ·  · /g,' · ');
+}
+/**
+ * Efecto secundario en corto, para las tarjetas de mejora («50 % de quitar 1 PM», «Veneno 2 PV/turno»...).
+ * El texto completo sigue en skillEffectText (ficha al pasar el ratón).
+ */
+function skillEffectShort(skill){
+  const kind=skill[5],o=skillOptions(skill);
+  const cas=n=>n+(n>1?' casillas':' casilla');
+  const main={
+    expose:'Vulnerable: +'+(o.value||3)+' al daño que recibe',
+    slow:o.slowBonus?'−'+(o.value||1)+' PM, o −'+o.slowBonus.value+' PM ('+o.slowBonus.chance+' %)':o.slowChance!==undefined?o.slowChance+' % de quitar '+(o.value||1)+' PM':'Quita '+(o.value||1)+' PM',
+    venom:'Veneno '+(o.value||2)+' PV/turno',
+    push:'Empuja '+cas(o.push||1),
+    pull:o.pull==='melee'?'Lo atrae hasta ti':'Atrae '+cas(o.pull||1),
+    cleanse:'Quita los efectos negativos',
+    heal:'Cura a un aliado o a ti',
+    shield:'Escudo de '+(o.value||8),
+    haste:'+'+(o.value||2)+' PM al aliado',
+    sprint:'+'+(o.value||2)+' PM este turno',
+    snare:'Trampa: veneno y '+(o.slowChance||30)+' % de quitar PM',
+    contagion:'−'+(o.value||2)+' PA y veneno en grupo',
+    track:'Ignora la visión '+(o.turns||2)+' turnos',
+    domain:'Congelamientos y contagios +1 turno',
+    detonate:'Estalla al acabar su turno',
+    reach:'+'+(o.value||3)+' de alcance '+(o.turns||2)+' turnos',
+    curse:'−'+(o.value||1)+' PA en su turno',
+    corrode:'−'+(o.value||25)+' % a resistencias y veneno',
+    eclipse:'Enemigos −'+(o.value||6)+' de alcance',
+    fury:'+'+(o.value||10)+' % de daño 2 turnos',
+    guard:'Escudo y zona que empuja',
+    swap:'Intercambia posiciones',
+    cloak:'Invisible '+((o.turns||3)-1)+' turnos y +'+(o.value||2)+' PM',
+    focus:'+'+(o.gainCombo||2)+' de combo',
+    arcane:'+1 carga: +'+(o.value||10)+' % al siguiente golpe',
+    storm:o.pct?(o.pct[0]===o.pct[1]?o.pct[0]:o.pct[0]+'-'+o.pct[1])+' % de la vida de cada enemigo':'',
+    disarm:'−'+(o.value||40)+' % a su daño',
+    smoke:'Humo: tu grupo invisible dentro',
+    lunge:'Lo atraviesa y apareces detrás',
+    charge:'Lo embistes y lo empujas',
+    leap:'Saltas y golpeas alrededor',
+    dash:o.kinkou?'Teletransporte · +'+(o.gainCombo||3)+' de combo':o.thunder?'Teletransporte que daña en línea':''
+  }[kind]||'';
+  const extra=[
+    o.combo?'+'+String(o.combo.per).replace('.',',')+' por punto de combo':'',
+    o.bleed?'Sangrado':'',
+    o.poison&&kind==='damage'?'Veneno '+o.poison+' PV/turno':'',
+    o.bounce?(o.bounce.chain?'Salta a '+o.bounce.count+' enemigos':'Rebota alrededor'):'',
+    o.shock?'Electrifica: +'+o.shock+' % al siguiente golpe':'',
+    o.scorch?'El suelo arde '+o.scorch+' turnos':'',
+    o.lowHpBonus?'+'+o.lowHpBonus+' % a media vida':'',
+    o.execute?'Ejecuta al '+o.execute+' % de vida':'',
+    o.refundOnKill?'+'+o.refundOnKill+' PA si mata':'',
+    o.onKill?'Si mata: invisible y +'+o.onKill.mp+' PM':'',
+    o.stack?'+'+o.stack.value+' de daño por uso':'',
+    o.lifesteal?'Roba '+o.lifesteal+' % del daño':'',
+    o.meleeBonus?'+'+o.meleeBonus+' % si está adyacente':'',
+    o.freeze&&kind!=='snare'?'Congela: +35 % al siguiente golpe de hielo':'',
+    o.recoil?'Retrocedes '+o.recoil+' casilla al disparar':'',
+    o.blastSight?'Solo daña a los que se ven desde el impacto':'',
+    o.element==='fire'&&o.burnChance!==0?(o.burnChance!==undefined?o.burnChance+' % de quemar':'Quema'):''
+  ];
+  return [main,...extra].filter(Boolean).join(' · ');
 }
 /** Con qué escala el daño de una habilidad: (Magia, Hielo), (Físico), (Magia, Físico)... */
 const tagNames={physical:'Físico',magic:'Magia',fire:'Fuego',ice:'Hielo',lightning:'Rayo',chaos:'Caótico'};
@@ -1828,61 +1897,122 @@ function updateTraining(player,ready){
   // Tras un jefe se ofrecen habilidades nuevas; tras los demás combates, mejoras de las que tienes.
   const offer=trainingOffer(player);
   const learning=offer.some(c=>c.rank===0)&&offer.every(c=>c.rank===0);
-  el('training-title').textContent='Nivel '+(player.level+1)+' · '+(learning?'Habilidad nueva':'Mejora una habilidad');
-  el('training-intro').textContent=learning?'Elige una habilidad nueva de tu clase para el resto de la partida.':
-    offer.some(c=>c.rank===0)?'Mejora una habilidad que ya conoces o aprende una nueva. Pasa el ratón por una opción para ver cómo cambia.':
-    'Elige cuál de tus habilidades mejorar. Pasa el ratón por una opción para ver cómo cambia.';
+  el('training-title').textContent=learning?'Elige una habilidad nueva':'Mejora una habilidad';
   const unit=state.units.find(u=>u.id===player.id)||{classId:player.classId,stats:{},level:player.level};
-  el('training-compare').hidden=true;
-  el('training-choices').replaceChildren(...trainingOffer(player).map(({index,rank,name})=>{
+  // Una carta por opción: se ve qué gana sin pasar el ratón; con el ratón encima un rato, la descripción del hechizo.
+  el('training-choices').replaceChildren(...offer.map(({index,rank})=>{
     const base=classes[player.classId].skills[index];
+    const info=trainingInfo(player,unit,index,rank);
     const choice=actionButton('','train',{skill:index});
-    choice.className='training-choice';
-    choice.append(spellIcon(base[5],base[6],base[0]),h('span','training-name',name),
-      h('span','training-rank'+(rank?'':' new'),rank?'Mejorar '+rank+'/3 → '+(rank+1)+'/3':'Aprender · nueva'));
-    choice.onpointerenter=choice.onfocus=()=>showTrainingCompare(player,unit,index,rank);
+    choice.className='training-card'+(info.reachesMax?' maxes':'');
+    choice.style.setProperty('--el',elementColor[info.element]||'#d5b8ff');
+    choice.append(...trainingCard(info,base,rank));
+    if(skillLore[info.name])hoverTip(choice,()=>[h('p','tip-lore',skillLore[info.name])],1500,{side:true});
     return choice;
   }));
   hideUnit();
   trainingDialog.showModal();
 }
-/** Panel lateral: la habilidad antes y después de la mejora. */
-function showTrainingCompare(player,unit,index,rank){
+/**
+ * Lo que cambia al mejorar (o aprender) una habilidad: filas antes→después, lo que gana en corto (etiquetas para las
+ * tarjetas) y en largo (panel lateral), y la mejora de rango máximo. Lo usan el panel lateral y las tarjetas de nivel.
+ */
+function trainingInfo(player,unit,index,rank){
   const ranks=[...player.skillRanks];
   const before=rank?skillFor({classId:player.classId,skillRanks:ranks},index):null;
   ranks[index]=rank+1;
   const after=skillFor({classId:player.classId,skillRanks:ranks},index);
   const a=after&&skillFacts(unit,after),b=before&&skillFacts(unit,before);
-  const [name,,,,,kind,symbol]=after;
-  const line=(iconName,label,from,to)=>{
-    const changed=from!==to;
-    return h('div','compare-row'+(changed?' changed':''),icon(iconName),h('span','tip-label',label),
-      changed?h('span','compare-from',from??'—'):h('span'),changed?h('span','compare-arrow','→'):h('span'),h('span','compare-to',to));
-  };
+  const [name,,,,,kind]=after;
   const amount=f=>f?f.low+'–'+f.high:null;
-  const reach=f=>f?(f.minRange?f.minRange+'–':'')+f.maxRange:null;
-  const rows=[line('ap','Coste',b?b.cost+' PA':null,a.cost+' PA')];
+  // Alcance «mín–máx», o un solo número si coinciden (Escarcha: 1, no «1–1»).
+  const reach=f=>f?(f.minRange&&f.minRange!==f.maxRange?f.minRange+'–':'')+f.maxRange:null;
+  const row=(iconName,label,from,to)=>({iconName,label,from,to,changed:from!==to});
+  const rows=[row('ap','Coste',b?b.cost+' PA':null,a.cost+' PA')];
   if(kind==='dash'){
-    rows.push(line('dash','Distancia',b?reach(b)+' cas.':null,reach(a)+' cas.'));
+    rows.push(row('dash','Distancia',b?reach(b)+' cas.':null,reach(a)+' cas.'));
     // Saltos que además dañan (Impacto Trueno): también su daño.
-    if(!a.utility)rows.push(line('attack','Daño',amount(b),amount(a)));
+    if(!a.utility)rows.push(row('attack','Daño',amount(b),amount(a)));
   }else{
-    if(!a.healing)rows.push(line(a.element,'Elemento',b?elements[b.element]:null,elements[a.element]));
-    rows.push(line(a.healing?'heal':'attack',a.healing?'Curación':'Daño',amount(b),amount(a)));
-    rows.push(line('range','Alcance',b?reach(b):null,reach(a)));
+    // Las que escalan con varias escuelas (Misil mágico: magia y físico) las muestran todas.
+    const tags=f=>{const t=skillOptions(f===a?after:before).scales;return t&&t.length>1?t.map(k=>elements[k]).join(' + '):elements[f.element];};
+    if(!a.healing){const r=row(a.element,'Elemento',b?tags(b):null,tags(a));r.tags=skillOptions(after).scales?.length>1?skillOptions(after).scales:null;rows.push(r);}
+    rows.push(row(a.healing?'heal':'attack',a.healing?'Curación':'Daño',amount(b),amount(a)));
+    rows.push(row('range','Alcance',b?reach(b):null,reach(a)));
   }
   const baseSkill=classes[player.classId].skills[index];
-  const maxBonus=rank+1>=3?maxBonusText(baseSkill):'';
+  const maxText=maxBonusText(baseSkill);
+  const reachesMax=rank+1>=3&&!!maxText;
   // Lo que gana de verdad con el rango (+1 de daño por PA, la mitad en área, etc.), no un +2 fijo.
   const delta=b?after[3]-before[3]:0;
-  const gain=[!rank?'Nueva habilidad':kind==='dash'?'+1 casilla de alcance'+(delta>0?' y +'+delta+' de daño':''):a.utility||!delta?'':a.healing?'+'+delta+' de curación mínima y máxima':'+'+delta+' de daño base mínimo y máximo',
-    maxBonus?'Rango máximo: '+maxBonus:''].filter(Boolean).join(' · ')||'Mejora la habilidad';
-  el('training-compare').replaceChildren(
-    tipHead(spellIcon(kind,symbol,name),name,rank?'Nivel '+rank+' → '+(rank+1):'Aprender · nivel 1',null),
-    h('div','compare-grid',...rows),
-    h('p','compare-gain',icon('xp'),gain),
-    ...(skillEffectText(after)?[h('p','tip-note',skillEffectText(after))]:[]));
-  el('training-compare').hidden=false;
+  const chips=[];
+  if(!rank)chips.push({text:'Nueva',kind:'new'});
+  else if(kind==='dash'){chips.push({text:'+1 casilla',kind:'gain'});if(delta>0)chips.push({text:'+'+delta+' daño',kind:'gain'});}
+  else if(!a.utility&&delta)chips.push({text:'+'+delta+(a.healing?' curación':' daño'),kind:'gain'});
+  if(reachesMax)chips.push({text:'Nivel máx.: '+maxText,kind:'max'});
+  return {name,rows,chips,maxText,reachesMax,element:a.element,after,healing:a.healing};
+}
+/** Puntos de nivel (●●○): llenos los rangos que tiene, el siguiente brillando en verde. */
+function rankPips(rank){
+  return h('span','rank-pips',...[0,1,2].map(i=>h('i',i<rank?'on':i===rank?'next':'')));
+}
+/**
+ * Términos del juego dentro de un texto corto (quemar, veneno, sangrado, congela, quitar PM…): subrayados, con el color
+ * de su elemento y, al pasar el ratón, una ficha que explica cómo funcionan (los textos de los estados, statusLong).
+ */
+const keywordInfo=[
+  [/quemar|Quema/,'fire','Quemadura','El objetivo se prende fuego. Al empezar cada uno de sus 2 próximos turnos pierde vida igual a ¼ del daño del golpe que lo quemó.'],
+  [/[Vv]eneno/,'chaos','Veneno','El objetivo queda envenenado. Al empezar cada uno de sus 2 próximos turnos pierde unos pocos PV, más cuanto mayor sea tu % de daño caótico.'],
+  [/Sangrado/,'blood','Sangrado','El objetivo sangra. Al empezar cada uno de sus 2 próximos turnos pierde 2 PV, más cuanto mayor sea tu % de daño físico. La armadura no lo reduce.'],
+  [/Congela/,'ice','Congelado','El próximo golpe de hielo que reciba el objetivo hace un 35 % más de daño y le quita 1 PM. Después el hielo se rompe.'],
+  [/Electrifica/,'lightning','Electrificado','Tu próximo golpe contra este objetivo hace más daño. Dura hasta el final de tu próximo turno.'],
+  [/quitar \d+ PM|−\d+ PM|ralentizar/,'mp','Pérdida de PM','En su próximo turno, el objetivo tendrá menos PM para moverse. Si se los quitan varias veces, se suman.'],
+  [/−\d+ PA/,'ap','Pérdida de PA','En su próximo turno, el objetivo tendrá menos PA para usar habilidades.'],
+  [/Vulnerable/,'magic','Vulnerable','Durante 2 turnos, todos los ataques contra el objetivo hacen más daño.'],
+  [/invisible/,'stealth','Invisible','Los enemigos no pueden elegirte como objetivo, aunque los ataques de área sí te alcanzan. Vuelves a ser visible al hacer daño.'],
+  [/combo/,'combo','Combo','Puntos que acumula el Ninja (máximo 5). Algunas habilidades pegan más cuantos más tengas, y otras los gastan. Se pierden al acabar el combate.'],
+  [/Escudo/,'shield','Escudo','Vida extra que recibe el daño antes que tus PV.'],
+  [/Ejecuta/,'blood','Ejecutar','Si el golpe deja al objetivo con ese porcentaje de vida o menos, muere al instante. Contra jefes el umbral puede ser menor.']
+];
+const keywordRegex=new RegExp(keywordInfo.map(([r])=>'('+r.source+')').join('|'),'g');
+function keywordNodes(text){
+  const out=[];let last=0;
+  for(const m of text.matchAll(keywordRegex)){
+    const i=m.slice(1).findIndex(Boolean);if(i<0)continue;
+    const [,cls,title,explain]=keywordInfo[i];
+    if(m.index>last)out.push(text.slice(last,m.index));
+    const word=h('span','kw kw-'+cls,m[0]);word.tabIndex=0;
+    let timer=null;
+    const show=()=>{const r=word.getBoundingClientRect();showTip([h('div','tip-head',h('strong',null,title)),h('p','kw-text',explain)],{left:r.left,top:r.top,bottom:r.bottom},'tip-skill');};
+    word.addEventListener('pointerenter',()=>{clearTimeout(timer);timer=setTimeout(show,120);});
+    word.addEventListener('pointerleave',()=>{clearTimeout(timer);hideUnit();});
+    word.addEventListener('focus',show);word.addEventListener('blur',hideUnit);
+    out.push(word);last=m.index+m[0].length;
+  }
+  if(last<text.length)out.push(text.slice(last));
+  return out;
+}
+const elementColor={physical:'#d8d0c0',magic:'#b98cff',fire:'#ff7a2e',ice:'#8fe3ff',lightning:'#ffe45c',chaos:'#9cff5a'};
+/**
+ * Carta de mejora: icono con el color de su elemento (y «Nueva» al lado si se aprende), nombre y nivel; en el centro el
+ * daño antes → después en grande (o, si es nueva, qué hace); los datos con su color; el efecto secundario en corto con
+ * los términos explicados; y abajo del todo lo que da el nivel 3.
+ */
+function trainingCard(info,base,rank){
+  const dmg=info.rows.find(r=>r.label==='Daño'||r.label==='Curación');
+  const delta=info.chips.find(c=>c.kind==='gain');
+  const range=()=>dmg?h('div','tc-range',dmg.from&&dmg.changed?h('span','tc-range-from',dmg.from):'',dmg.from&&dmg.changed?h('span','tc-range-arrow','➜'):'',
+    h('span','tc-range-to',dmg.to),h('small','tc-range-label',(info.healing?'curación':'daño')+(delta?' · '+delta.text.replace(/ (daño|curación)$/,''):''))):h('div','tc-range',h('span','tc-range-to small','Mejora'));
+  // Cada dato con el color de su tipo (coste celeste, elemento y daño del color del elemento, alcance lila).
+  const rows=(skip=[])=>h('div','tc-rows',...info.rows.filter(r=>!skip.includes(r.label)).map(r=>h('div','tc-row k-'+r.iconName+(r.changed&&r.from!=null?' changed':''),icon(r.iconName),h('span','tc-label',r.label),
+    r.changed&&r.from!=null?h('span','tc-from',r.from):h('span'),
+    r.tags?h('span','tc-to tc-tags',...r.tags.flatMap((k,i)=>[i?' + ':'',h('span','tag-'+k,elements[k])])):h('span','tc-to',r.to))));
+  const max=()=>info.maxText?h('div','tc-max'+(info.reachesMax?' on':''),icon('crown'),h('span',null,(info.reachesMax?'Desbloquea: ':'Al nivel 3: '),...keywordNodes(info.maxText))):h('div','tc-max empty');
+  const hero=!rank?h('div','tc-desc',h('p',null,skillLore[info.name]||skillEffectText(info.after)||'')):range();
+  const effect=skillEffectShort(info.after);
+  const level=rank?h('span','tc-level',rankPips(rank),'Nivel '+rank+' → '+(rank+1)):h('span','tc-level',rankPips(0),'Nivel 1');
+  return [h('div','tc-hero-icon',spellIcon(base[5],base[6],base[0]),...(rank?[]:[h('span','tc-new','Nueva')])),h('strong','tc-name',info.name),level,hero,
+    rows(rank?['Daño','Curación']:[]),...(effect?[h('p','tc-effect',icon('info'),h('span',null,...keywordNodes(effect)))]:[]),max()];
 }
 const gameoverDialog=el('gameover');
 gameoverDialog.addEventListener('cancel',event=>event.preventDefault());

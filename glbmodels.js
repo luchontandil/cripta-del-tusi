@@ -76,13 +76,55 @@ function tameRootMotion(clip,k){
   return c;
 }
 
+/** Copia del clip con los giros del tronco (cadera, columna, cuello y cabeza) más calmados: cada fotograma se acerca a la
+ *  postura media de ese hueso y queda en `k` de su giro. El reposo de Meshy («Idle») mira a un lado y a otro girando la
+ *  cadera y la cabeza unos 50°; con k = 0,25 se queda en ~12°: respira y se balancea, pero no se da la vuelta. */
+function calmClip(clip,k){
+  const c=clip.clone(),q=new T.Quaternion(),mean=new T.Quaternion();
+  /** El mismo giro acercado a la media de su pista: queda en `k` de lo que se aparta. */
+  const calmed=tr=>{
+    const out=tr.clone(),v=out.values,n=v.length/4,s=[0,0,0,0];
+    for(let i=0;i<n;i++){const sign=v[i*4]*v[0]+v[i*4+1]*v[1]+v[i*4+2]*v[2]+v[i*4+3]*v[3]<0?-1:1;for(let j=0;j<4;j++)s[j]+=sign*v[i*4+j];}
+    mean.set(...s).normalize();
+    for(let i=0;i<n;i++){q.fromArray(v,i*4);q.copy(mean.clone().slerp(q,k));q.toArray(v,i*4);}
+    return out;
+  };
+  // De cintura para abajo (cadera, piernas y pies) queda quieto en una postura real del clip: el fotograma cuya cadera
+  // está más cerca de su giro medio. Calmar solo la cadera hacía resbalar los pies, y dejarla como en el clip la hacía
+  // girar. El primer hueso de la columna recibe el giro de la cadera calmada (Spine02 nueva = cadera fija⁻¹ · cadera
+  // calmada · Spine02): el tronco sigue balanceándose un poco, como si la cadera se moviera calmada.
+  const hips=c.tracks.find(t=>t.name==='Hips.quaternion');
+  if(hips){
+    const calmHips=calmed(hips),io=hips.createInterpolant(),ic=calmHips.createInterpolant(),qc=new T.Quaternion();
+    // `mean` quedó con la media de la cadera al calmarla: fotograma más parecido.
+    let best=0,bd=-1;for(let i=0;i<hips.times.length;i++){const d=Math.abs(q.fromArray(hips.values,i*4).dot(mean));if(d>bd){bd=d;best=i;}}
+    const t0=hips.times[best],fixed=new T.Quaternion().fromArray(io.evaluate(t0)).invert();
+    const base=c.tracks.find(t=>t.name==='Spine02.quaternion');
+    if(base)for(let i=0;i<base.times.length;i++){
+      qc.fromArray(ic.evaluate(base.times[i]));
+      q.fromArray(base.values,i*4);q.premultiply(qc).premultiply(fixed).normalize();q.toArray(base.values,i*4);
+    }
+    // Pistas de cintura para abajo: un solo valor, el del fotograma elegido (incluida la posición de la cadera).
+    c.tracks=c.tracks.map(tr=>{
+      if(!/^(Hips|LeftUpLeg|LeftLeg|LeftFoot|LeftToeBase|RightUpLeg|RightLeg|RightFoot|RightToeBase)\./.test(tr.name))return tr;
+      const v=tr.createInterpolant().evaluate(t0).slice(),n=tr.times.length,out=tr.clone();
+      for(let i=0;i<n;i++)out.values.set(v,i*v.length);
+      return out;
+    });
+  }
+  // Del pecho a la cabeza, cada hueso calmado a su vez (se mueven poco, salvo cuello y cabeza, que giraban ~20° y ~50°).
+  c.tracks=c.tracks.map(tr=>/^(Spine01|Spine|neck|Head)\.quaternion$/.test(tr.name)?calmed(tr):tr);
+  return c;
+}
+
 /** Personaje riggeado de Meshy con clips idle/walk/attack/hit/death. Un AnimationMixer elige el clip según el estado
  *  que manda isometric.js ({walking, swing, hurt, dying}); las acciones de una vez vuelven solas al bucle al acabar.
  *  `gear` pega objetos a huesos: {hueso:[objeto, posición, rotación]} en el espacio del modelo (metros).
  *  `moves` asigna un tramo de clip a cada acción del juego (model.action.type: draw, sky, toss, focus, shoot…):
  *  {tipo:{clip, from, release, to, at, yaw}}. Reproduce el clip de `from` a `to` (segundos del clip) a la velocidad que
- *  hace coincidir `release` con `at` ms tras empezar (cuando sale la flecha) y gira la figura `yaw` mientras dura. */
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN}={}){
+ *  hace coincidir `release` con `at` ms tras empezar (cuando sale la flecha) y gira la figura `yaw` mientras dura.
+ *  `calm` = {clip: k}: calma los giros del tronco de ese clip (calmClip); por defecto, el reposo a 0,25. */
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.25}}={}){
   const root=new T.Group(),figure=new T.Group();root.add(figure);
   const model=cloneSkinned(scene);figure.add(model);applyTint(model,tint,tintBand);
   figure.scale.setScalar(size/height);
@@ -97,6 +139,7 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
   const mixer=new T.AnimationMixer(model),acts={};
   for(let c of clips){
     if(c.name in drift)c=tameRootMotion(c,drift[c.name]);
+    if(c.name in calm)c=calmClip(c,calm[c.name]);
     const a=mixer.clipAction(c);a.timeScale=speeds[c.name]??1;
     if(c.name!=='idle'&&c.name!=='walk'){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true;}
     acts[c.name]=a;

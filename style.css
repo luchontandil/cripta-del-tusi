@@ -1834,3 +1834,58 @@ button:disabled{cursor:var(--cursor)}
 .class-cards .class-card:not([aria-checked=true]):not(.soon):hover{border-color:#f2cd8a55}
 @media (prefers-reduced-motion:reduce){.class-cards .class-card[aria-checked=true]{animation:none}}
 
+
+/* ── Tienda: 8 objetos (4×2) en una sola pantalla ── */
+body.in-shop .layout{grid-template-columns:minmax(0,1fr) minmax(200px,250px);grid-template-areas:"arena inventory"}
+body.in-shop .side-left{display:none}
+body.in-shop #journey{display:flex;flex-direction:column;gap:clamp(4px,.8vh,10px);height:calc(100vh - 112px);overflow:hidden}
+body.in-shop #journey .journey-head p{display:none}
+body.in-shop .shop-sell-hint{margin:0;padding:5px}
+body.in-shop .shop-cards{flex:1;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:clamp(6px,1vh,12px)}
+/* Carta compacta: cabecera (icono + nombre), atributos y el botón al pie. */
+.shop-cards .loot-card{padding:clamp(7px,1.1vh,12px);gap:3px;min-height:0;overflow:hidden}
+.shop-card-head{display:flex;align-items:center;gap:10px}
+.shop-card-title{display:flex;flex-direction:column;gap:2px;min-width:0}
+.shop-cards .loot-icon{flex:none;width:clamp(42px,5.6vh,62px);height:clamp(42px,5.6vh,62px);margin:0}
+.shop-cards .loot-icon .equipment-icon{width:86%;height:86%}
+.shop-cards .loot-card h4{text-align:left;font-size:clamp(.86rem,1.6vh,1.05rem)}
+.shop-cards .shop-card-title small{text-align:left;color:var(--rarity);font-size:.72rem;font-weight:700}
+.shop-cards .loot-card .stat-list{margin:2px 0 0;min-height:0}
+.shop-cards .loot-comparison{margin-top:2px;padding-top:4px}
+.shop-cards .buy-button{margin-top:auto}
+body.in-shop #journey .journey-head{display:none}
+.shop-cards .loot-card>*{flex-shrink:0}
+.shop-cards .rune-help{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;margin:2px 0}
+@media (max-height:860px){
+  .shop-cards .rune-help{-webkit-line-clamp:2}
+  .shop-cards .loot-card .stat-list{font-size:.8rem}
+  .shop-cards .loot-card .stat-list>*{padding-block:0;min-height:0}
+  .shop-cards .item-holes{font-size:.66rem}
+  .shop-cards .buy-button{padding:.35em}
+  body.in-shop .shop-wallet{padding:2px 10px}
+  body.in-shop .reroll-shop{padding-block:.3em}
+}
+@media (max-height:860px){
+  .shop-cards .loot-card .stat-list{gap:0}
+  .shop-cards .stat-line{line-height:1.15}
+  .shop-cards .stat-line b{font-size:.95rem}
+  .shop-cards .affix.suffix:first-of-type,.shop-cards .affix.prefix+.affix.suffix{padding-top:1px;margin-top:1px}
+  .shop-cards .tier{padding:0 4px;line-height:1.3}
+}
+/* Comparar al pasar el ratón */
+.compare-hint{align-self:flex-start;margin-top:1px;font-size:.66rem;font-style:italic;color:#a8977a}
+.compare-hint .icon{width:11px;height:11px}
+.shop-cards .loot-card.can-compare:hover .compare-hint{color:#cdbf9f}
+.tip-compare-label{font-size:.66rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#a8977a;margin-bottom:2px}
+.tip-compare .loot-comparison{margin-top:6px;padding-top:6px;font-size:.74rem}
+.tip-compare .loot-comparison strong{color:#f7e7c5}
+.tip-compare .loot-deltas{display:flex;flex-wrap:wrap;gap:3px 10px}
+.tip-compare .loot-deltas .gain{color:var(--good)}.tip-compare .loot-deltas .loss{color:#ff8f7a}
+/* Cartas de la tienda de tamaño fijo y centradas: no se estiran para llenar la pantalla. */
+body.in-shop #journey{--shop-w:min(100%,calc(4 * clamp(250px,17vw,330px) + 3 * 12px))}
+body.in-shop .shop-sell-hint,body.in-shop .shop-bar,body.in-shop .shop-cards,body.in-shop .shop-footer{width:var(--shop-w);margin-inline:auto}
+body.in-shop .shop-cards{flex:0 1 auto;margin-block:auto;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:1fr;gap:12px}
+body.in-shop .shop-footer{margin-top:0}
+body.in-shop .shop-cards{margin-block:0}
+body.in-shop .shop-sell-hint{margin-top:auto}
+body.in-shop .shop-footer{margin-bottom:auto;padding-top:clamp(4px,1vh,14px)}

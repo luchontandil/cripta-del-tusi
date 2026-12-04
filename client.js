@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=261';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=261';
-import {setupSfx} from './music.js?v=261';
-import {icon} from './icons.js?v=261';
-import {openMapEditor} from './mapeditor.js?v=261';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=262';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=262';
+import {setupSfx} from './music.js?v=262';
+import {icon} from './icons.js?v=262';
+import {openMapEditor} from './mapeditor.js?v=262';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=261').then(({createIso})=>{
+import('./isometric.js?v=262').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=261',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=262',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1418,7 +1418,7 @@ function affixList(item,className='stat-list',grouped=false){
   }));
 }
 const itemSubtitle=item=>item.kind==='rune'?(item.gem?'Gema · calidad '+(item.quality+1)+' de '+gemQualities.length:'Gema'):
-  [item.grade>=2?item.base:slots[item.slot],item.rarity,'nivel '+(item.ilvl||1)].filter(Boolean).join(' · ');
+  [item.grade>=2?item.base:slots[item.slot],item.rarity].filter(Boolean).join(' · ');
 /** Icono de un objeto: equipo por ranura; las gemas con su color y su calidad. */
 // El equipo pasa también su nombre base (tipo + material, p. ej. «Yelmo de bronce») para un icono por tipo y material.
 const itemIcon=item=>item?.kind==='rune'?equipmentIcon(item.gem?'gem:'+item.gem+':'+item.quality:'rune'):equipmentIcon(item?.slot,item?.base);
@@ -1460,6 +1460,14 @@ function itemTip(item,anchor,own=false){
   nodes.push(...socketNodes(item,'Engastada: '));
   if(own&&state?.phase==='shop')nodes.push(h('div','tip-sell',icon('gold'),'Se vende por ',h('b','price',String(sellValue(item))),' tusi'));
   showTip(nodes,anchor,'tip-item '+rarityTone(item));
+}
+/** Ficha de comparación en la tienda: lo que llevas puesto en ese hueco y qué cambia si te pones el de la tienda. */
+function compareTip(item,worn,player,anchor){
+  const diff=comparison(item,player);
+  diff.querySelector('strong').textContent='Si te pones '+item.name;
+  showTip([h('div','tip-compare-label','Llevas puesto'),
+    tipHead(h('span','tip-item-art '+rarityTone(worn),itemIcon(worn)),worn.name,itemSubtitle(worn),null),
+    affixList(worn,'stat-list tip-stats'),...socketNodes(worn,'Engastada: '),diff],anchor,'tip-item tip-compare '+rarityTone(worn));
 }
 function comparison(item,player){
   const old=player.equipment[item.slot];
@@ -1785,6 +1793,19 @@ function renderShop(box){
     const item=listed.slot==='weapon'?adoptWeapon(player,structuredClone(listed)):listed;
     const card=lootCard(item,player);
     card.querySelectorAll('button').forEach(b=>b.remove());
+    // Cabecera compacta: icono a la izquierda del nombre y el tipo (así caben 8 cartas en pantalla).
+    const [art,title,type]=[card.querySelector('.loot-icon'),card.querySelector('h4'),card.querySelector(':scope>small')];
+    card.prepend(h('div','shop-card-head',art,h('div','shop-card-title',title,type)));
+    // La comparación sale al pasar el ratón (con «Ranura libre» solo repetiría los atributos, así que entonces no hay).
+    card.querySelector('.loot-comparison')?.remove();
+    const worn=item.kind==='gear'?player.equipment[item.slot]:null;
+    if(worn){
+      card.classList.add('can-compare');
+      card.querySelector('.shop-card-title').append(h('span','compare-hint','⇄ Pasa el ratón para comparar'));
+      const tip=()=>{const r=card.getBoundingClientRect();compareTip(item,worn,player,{left:r.right+8,top:r.top,bottom:r.bottom,side:r});};
+      card.onpointerenter=tip;card.onpointerleave=hideUnit;
+    }
+    const help=card.querySelector('.rune-help');if(help)help.title=help.textContent;
     const buy=actionButton('','buy',{item:item.id});
     buy.className='primary buy-button';
     buy.append(icon('gold'),'Comprar · ',h('b','price',String(item.price)),' tusi');
@@ -2156,7 +2177,7 @@ function renderMap(box){
   }
   const legend=h('div','map-legend',...Object.entries(nodeKinds).map(([kind,info])=>h('span','legend-item kind-'+kind,icon(nodeIcons[kind]),info.name)));
   const actNumber=state.route.act||1;
-  box.replaceChildren(h('div','journey-head',h('h3',null,icon('crown'),'Acto '+actNumber+' de '+ACTS+' · '+actNames[actNumber-1]),h('p',null,'Cada jugador vota la siguiente sala. Cada camino cierra otros: pasa el ratón por una sala para ver lo que deja abierto. Tomaos el tiempo que necesitéis.')),map,legend,voteStatus());
+  box.replaceChildren(h('div','journey-head',h('h3',null,icon('crown'),'Acto '+actNumber+' de '+ACTS+' · '+actNames[actNumber-1]),h('p',null,state.phase==='map'?'Cada jugador vota la siguiente sala. Cada camino cierra otros: pasa el ratón por una sala para ver lo que deja abierto. Tomaos el tiempo que necesitéis.':'Solo para consultar: el camino elegido y lo que queda por delante.')),map,legend,...(state.phase==='map'?[voteStatus()]:[]));
 }
 /**
  * Texto enriquecido: tusi, vida, PA, PM, armadura, crítico, daño, gemas, objetos y enemigos
@@ -2269,13 +2290,25 @@ function renderLobby(box){
     party,
     h('div','lobby-columns',h('div','lobby-main',...setup),h('aside','lobby-side',...side)));
 }
+// En tiendas y eventos se puede consultar el mapa del acto sin salir de ellos (botón junto a «Vista cenital»).
+let journeyMap=false,journeyPhase=null;
+el('journey-map').onclick=()=>{journeyMap=!journeyMap;hideUnit();renderJourney();};
 function renderJourney(){
   const box=el('journey');
+  if(state?.phase!==journeyPhase){journeyPhase=state?.phase;journeyMap=false;}
+  const canPeek=['shop','event'].includes(state?.phase)&&!!state?.route;
+  const peek=canPeek&&journeyMap;
+  const mapBtn=el('journey-map');
+  mapBtn.hidden=!canPeek;
+  mapBtn.setAttribute('aria-pressed',String(peek));
+  iconLabel(mapBtn,peek?(state.phase==='shop'?'shop':'event'):'map',peek?(state.phase==='shop'?'Volver a la tienda':'Volver al evento'):'Mapa del acto');
   const show=['map','event','shop','forge','lobby'].includes(state?.phase);
+  // En la tienda se oculta la columna izquierda para que quepan los 8 objetos en una sola pantalla.
+  document.body.classList.toggle('in-shop',state?.phase==='shop'&&!peek);
   box.hidden=!show;
   if(!show)return;
   if(state.phase==='lobby'){renderLobby(box);return;}
-  if(state.phase==='map')renderMap(box);else if(state.phase==='shop')renderShop(box);else if(state.phase==='forge')renderForge(box);else renderEvent(box);
+  if(state.phase==='map'||peek)renderMap(box);else if(state.phase==='shop')renderShop(box);else if(state.phase==='forge')renderForge(box);else renderEvent(box);
 }
 function pawnName(name){
   const tag=document.createElement('span');

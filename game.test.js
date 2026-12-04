@@ -457,7 +457,7 @@ test('la tienda es una sala del mapa: se compra y vende allí y se sigue cuando 
   act(s,'p0',{type:'vote',option:0},rng);
   act(s,'p1',{type:'vote',option:0},rng);
   assert.equal(s.phase,'shop');
-  assert.equal(s.stock.length,6);
+  assert.equal(s.stock.length,8);
   const p=s.players[0];
   p.gold=500;
   const item=s.stock[0];
@@ -1153,7 +1153,7 @@ test('tienda: se puede re-tirar pagando tusi y cada vez cuesta más',()=>{
   const first=shopRerollCost(s);
   act(s,'p0',{type:'reroll-shop'},random);
   assert.equal(p.gold,100-first);
-  assert.equal(s.stock.length,6);
+  assert.equal(s.stock.length,8);
   const before=s.stock.map(i=>i.id).join();
   assert.ok(shopRerollCost(s)>first);
   act(s,'p0',{type:'reroll-shop'},random);

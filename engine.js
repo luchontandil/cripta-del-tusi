@@ -256,7 +256,7 @@ export function equipTarget(p,item,wanted){
   return !p.equipment.ring?'ring':!p.equipment.ring2?'ring2':'ring';
 }
 export const statNames = {...Object.fromEntries(Object.entries(elements).map(([key,name])=>[key,'Daño '+name.toLowerCase()])),
-  vitality:'Vida',reach:'Alcance (habilidades modificables)',ward:'Armadura',critical:'Crítico',movement:'PM',action:'PA',
+  vitality:'Vida',reach:'Alcance',ward:'Armadura',critical:'Crítico',movement:'PM',action:'PA',
   leech:'Vampirismo',damage:'Daño (todos los tipos)'};
 /** Estadísticas que se expresan en %: el daño por tipo, el crítico y el vampirismo (la armadura va en puntos). */
 export const percentStats=new Set([...Object.keys(elements),'critical','leech']);
@@ -2312,7 +2312,8 @@ export const events={
 };
 /** Re-tirar el género de la tienda: crece con el piso y con cada re-tirada en la misma tienda. */
 export function shopRerollCost(s){return 10+Math.floor(s.floor*1.5)+8*(s.rerolls||0);}
-const stockFor=(s,rng)=>Array.from({length:6},(_,i)=>rollItem(s,rng,{bonus:.12,gear:i<4,ilvl:itemLevel(s)}));
+// 8 objetos: 6 piezas de equipo y 2 al azar (equipo o gema).
+const stockFor=(s,rng)=>Array.from({length:8},(_,i)=>rollItem(s,rng,{bonus:.12,gear:i<6,ilvl:itemLevel(s)}));
 function startShop(s,rng){
   s.floor++;
   for(const p of s.players)p.level=s.floor;

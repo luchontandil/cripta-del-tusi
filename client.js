@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=264';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=264';
-import {setupSfx} from './music.js?v=264';
-import {icon} from './icons.js?v=264';
-import {openMapEditor} from './mapeditor.js?v=264';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=265';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=265';
+import {setupSfx} from './music.js?v=265';
+import {icon} from './icons.js?v=265';
+import {openMapEditor} from './mapeditor.js?v=265';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=264').then(({createIso})=>{
+import('./isometric.js?v=265').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=264',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=265',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1970,7 +1970,7 @@ function trainingInfo(player,unit,index,rank){
   const [name,,,,,kind]=after;
   const amount=f=>f?f.low+'–'+f.high:null;
   // Alcance «mín–máx», o un solo número si coinciden (Escarcha: 1, no «1–1»).
-  const reach=f=>f?(f.minRange&&f.minRange!==f.maxRange?f.minRange+'–':'')+f.maxRange:null;
+  const reach=f=>f?(!f.maxRange?'Personal':(f.minRange&&f.minRange!==f.maxRange?f.minRange+'–':'')+f.maxRange):null;
   const row=(iconName,label,from,to)=>({iconName,label,from,to,changed:from!==to});
   const rows=[row('ap','Coste',b?b.cost+' PA':null,a.cost+' PA')];
   if(kind==='dash'){
@@ -1981,7 +1981,7 @@ function trainingInfo(player,unit,index,rank){
     // Las que escalan con varias escuelas (Misil mágico: magia y físico) las muestran todas.
     const tags=f=>{const t=skillOptions(f===a?after:before).scales;return t&&t.length>1?t.map(k=>elements[k]).join(' + '):elements[f.element];};
     if(!a.healing){const r=row(a.element,'Elemento',b?tags(b):null,tags(a));r.tags=skillOptions(after).scales?.length>1?skillOptions(after).scales:null;rows.push(r);}
-    rows.push(row(a.healing?'heal':'attack',a.healing?'Curación':'Daño',amount(b),amount(a)));
+    if(!a.utility||a.healing)rows.push(row(a.healing?'heal':'attack',a.healing?'Curación':'Daño',amount(b),amount(a)));
     rows.push(row('range','Alcance',b?reach(b):null,reach(a)));
   }
   const baseSkill=classes[player.classId].skills[index];
@@ -1994,7 +1994,12 @@ function trainingInfo(player,unit,index,rank){
   else if(kind==='dash'){chips.push({text:'+1 casilla',kind:'gain'});if(delta>0)chips.push({text:'+'+delta+' daño',kind:'gain'});}
   else if(!a.utility&&delta)chips.push({text:'+'+delta+(a.healing?' curación':' daño'),kind:'gain'});
   if(reachesMax)chips.push({text:'Nivel máx.: '+maxText,kind:'max'});
-  return {name,rows,chips,maxText,reachesMax,element:a.element,after,healing:a.healing};
+  // Habilidades sin daño (Furia, Pies ligeros, Eclipse…): la tarjeta enseña su efecto, no un «0–0 daño».
+  const utility=!!a.utility&&!a.healing;
+  const unchanged=!!before&&JSON.stringify(before)===JSON.stringify(after);
+  if(rank&&unchanged)chips.push({text:'Sin cambios en este nivel',kind:'none'});
+  return {name,rows,chips,maxText,reachesMax,element:a.element,after,healing:a.healing,utility,unchanged,
+    effectFrom:before?skillEffectShort(before):null,effectTo:skillEffectShort(after)};
 }
 /** Puntos de nivel (●●○): llenos los rangos que tiene, el siguiente brillando en verde. */
 function rankPips(rank){
@@ -2052,8 +2057,17 @@ function trainingCard(info,base,rank){
     r.changed&&r.from!=null?h('span','tc-from',r.from):h('span'),
     r.tags?h('span','tc-to tc-tags',...r.tags.flatMap((k,i)=>[i?' + ':'',h('span','tag-'+k,elements[k])])):h('span','tc-to',r.to))));
   const max=()=>info.maxText?h('div','tc-max'+(info.reachesMax?' on':''),icon('crown'),h('span',null,(info.reachesMax?'Desbloquea: ':'Al nivel 3: '),...keywordNodes(info.maxText))):h('div','tc-max empty');
-  const hero=!rank?h('div','tc-desc',h('p',null,skillLore[info.name]||skillEffectText(info.after)||'')):range();
-  const effect=skillEffectShort(info.after);
+  // Sin daño: la caja grande muestra el efecto (antes ➜ después si cambia) o avisa de que este nivel no cambia nada.
+  const utilityBox=()=>{
+    const dist=info.rows.find(r=>r.label==='Distancia');
+    const from=dist?dist.from:info.effectFrom,to=dist?dist.to:info.effectTo,changed=from!=null&&from!==to;
+    return h('div','tc-range tc-utility'+(info.unchanged?' tc-unchanged':''),
+      changed?h('span','tc-range-from',...keywordNodes(from)):'',changed?h('span','tc-range-arrow','➜'):'',
+      h('span','tc-range-to',...keywordNodes(to||'')),
+      h('small','tc-range-label',info.unchanged?'sin cambios en este nivel':dist?'distancia':'efecto'));
+  };
+  const hero=!rank?h('div','tc-desc',h('p',null,skillLore[info.name]||skillEffectText(info.after)||'')):info.utility||info.unchanged?utilityBox():range();
+  const effect=rank&&info.utility?null:skillEffectShort(info.after);
   const level=rank?h('span','tc-level',rankPips(rank),'Nivel '+rank+' → '+(rank+1)):h('span','tc-level',rankPips(0),'Nivel 1');
   return [h('div','tc-hero-icon',spellIcon(base[5],base[6],base[0]),...(rank?[]:[h('span','tc-new','Nueva')])),h('strong','tc-name',info.name),level,hero,
     rows(rank?['Daño','Curación']:[]),...(effect?[h('p','tc-effect',icon('info'),h('span',null,...keywordNodes(effect)))]:[]),max()];

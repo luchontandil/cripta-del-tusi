@@ -1937,3 +1937,11 @@ body.in-forge .shop-footer{margin-top:0}
 .gear-view-stats .hero-sheet .tip-value{font-size:.86rem}
 .gear-view-stats .hero-sheet .tip-label{font-size:.74rem}
 .gear-view-stats .hero-sheet .icon{width:12px;height:12px}
+
+/* Tarjeta de mejora de una habilidad sin daño: el efecto en la caja grande */
+.tc-range.tc-utility{flex-wrap:wrap;justify-content:center;text-align:center;gap:4px 8px}
+.tc-range.tc-utility .tc-range-to{font-size:clamp(1rem,1.25vw,1.3rem);line-height:1.2}
+.tc-range.tc-utility .tc-range-from{font-size:.86rem}
+.tc-range.tc-utility .tc-range-label{flex-basis:100%}
+.tc-range.tc-unchanged .tc-range-to{color:#cdbf9f;text-shadow:none}
+.tc-range.tc-unchanged .tc-range-label{color:#ff8f7a}

@@ -25,7 +25,7 @@ Estado: ✅ implementado · ⏳ pendiente.
 - Daño por choque al empujar (todas las clases): 2 × casillas que faltaban + nivel del lanzador / 2, sin elemento; solo si choca.
 - Recarga: «N turnos de recarga» = no se puede usar en los N turnos siguientes.
 - «Físico, X»: el skill es del elemento X.
-- Nivel 2–3 de cada skill: por ahora solo sube el daño.
+- Nivel 2–3 de cada skill: sube el daño; las que no hacen daño mejoran con `rangos` (ver abajo).
 
 ## Ajustes de equilibrio (22-11-2026)
 - Lanza cargada 1–9 → 1–6 (mismo alcance). Punzón 3–4 → 4–6. Abrir las aguas 4 PA → 3 PA. Furia +10 % → +20 %. Estocada 5–7 → 4–6. Carga heroica: +1 turno de recarga.
@@ -35,3 +35,11 @@ Estado: ✅ implementado · ⏳ pendiente.
 Con la simulación (`tools/balance/sim.mjs`) se quedaba atrás al subir: piso 10, 45 de daño por turno contra 60-68 del
 resto. Sus rangos dan ahora un **25 % más** de daño (`rankBonus:1.25` en la clase). Resultado a un enemigo / a un grupo
 de 3: piso 10 51/112, piso 20 231/350, piso 30 357/540. El piso 1 no cambia.
+
+## Mejoras por nivel de las habilidades sin daño (dic. 2026)
+Antes no ganaban nada al subir de nivel. Ahora (`rangos` en la tupla; los niveles se acumulan):
+- En guardia!: escudo 10 % → 15 % → 20 % de la vida; en el nivel 3, empuje de 3 (antes 2).
+- Pies ligeros: nivel 2 cuesta 1 PA; nivel 3 da +3 PM.
+- Eclipse: recarga 5 → 4 → 3; en el nivel 3 ya no cuesta PM.
+- Furia: +20 % → +25 % → +30 % de daño.
+Números provisionales: se reequilibrarán.

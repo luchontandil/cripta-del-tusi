@@ -79,7 +79,7 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
   (cross, circle, cone, line, wave, trident, tee) + `size`/`width`, `casts` (usos/turno), `perTarget`, `cooldown`,
   `modifiable` (alcance ampliable), `los:false`, `inLine` (`true` o `'diagonal'`), `clearPath`, `push`, `pull`,
   `pushFrom:'center'`, `lifesteal`, `crit`, `stack`, `meleeBonus`, `mpCost`, `friendly`, `recoil`, `freeze`,
-  `endsTurn`, `anyTarget`, `burnChance:0` (fuego sin quemadura). Busca ejemplos en `classes` de engine.js.
+  `endsTurn`, `anyTarget`, `burnChance:0` (fuego sin quemadura). `rangos:{2:{…},3:{…}}`: lo que pasa a valer en cada nivel (se acumulan; `cost` y `range` tocan la tupla, el resto son opciones). Así mejoran las habilidades sin daño; ninguna debe quedarse igual al subir. Busca ejemplos en `classes` de engine.js.
 
 ### Reglas de combate (resumen)
 - 6 PA y 3 PM base. Crítico base 12 % (×1,5), tope 100 %.

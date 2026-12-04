@@ -62,3 +62,8 @@ Simulación (`tools/balance/sim.mjs`): al principio pegaba como la Valkyria pero
 ## Menos daño al final (02-12-2026)
 Con la simulación, el Arquero pegaba igual o más que la Valkyria a partir del piso 10 pese a su alcance.
 Flecha helada, Dardo pestilente y Ramo helado pasan a **+1 de daño por rango** (antes +2/+2/+2).
+
+## Mejoras por nivel de las habilidades sin daño (dic. 2026)
+- Ojo de águila: nivel 2 cuesta 1 PA; nivel 3 da +5 de alcance durante 3 turnos.
+- Expansión de dominio: nivel 2 dura 3 turnos; nivel 3 cuesta 1 PA y alarga Congelamientos y Contagios 2 turnos.
+Números provisionales: se reequilibrarán.

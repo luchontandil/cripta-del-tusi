@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=265';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=265';
-import {setupSfx} from './music.js?v=265';
-import {icon} from './icons.js?v=265';
-import {openMapEditor} from './mapeditor.js?v=265';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=266';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=266';
+import {setupSfx} from './music.js?v=266';
+import {icon} from './icons.js?v=266';
+import {openMapEditor} from './mapeditor.js?v=266';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -27,7 +27,7 @@ const onPages=location.hostname.endsWith('.github.io');
 el('server').value=localStorage.getItem('amber-server')||(onPages?'https://cripta-del-tusi.onrender.com':location.origin);
 const error=message=>{el('error').textContent=message;};
 const iconName={arcane:'Carga mágica',shock:'Electrificado',winter:'Invierno gélido',combo:'Puntos de combo',bleed:'Sangrado',invisible:'Invisible',feeble:'Contagio',tracked:'Rastreado',frozen:'Congelado',chill:'Hielo roto',domain:'Expansión de dominio',reach:'Ojo de águila',corrode:'Corroído',detonate:'Detonado',expose:'Vulnerable',slow:'Ralentizado',poison:'Veneno',burn:'Quemadura',weak:'Maldito',haste:'Prisa',shield:'Escudo',fury:'Furia',barrier:'Guardia',blind:'Eclipse'};
-const effectHelp={arcane:v=>v+' de 3',shock:v=>'+'+v+' % al siguiente golpe del Mago',winter:v=>v+' PV al empezar su turno',combo:v=>v+' de 5',bleed:v=>v+' PV por turno',invisible:()=>'los enemigos no pueden elegirlo como objetivo',expose:v=>'+'+v+' de daño recibido',slow:v=>'−'+v+' PM',poison:v=>v+' PV por turno',burn:v=>v+' PV de fuego por turno',weak:v=>'−'+v+' PA',feeble:v=>'hace un '+v+' % menos de daño',tracked:()=>'el arquero no necesita verlo para dispararle',frozen:()=>'el próximo golpe de hielo hace +35 % y quita 1 PM',chill:v=>'−'+v+' PM',domain:()=>'tus Congelamientos y Contagios duran 1 turno más',reach:v=>'+'+v+' de alcance',corrode:v=>'−'+v+' % a todas las resistencias',detonate:v=>'estalla al acabar su turno ('+v+' de fuego a 2 casillas)',haste:v=>'+'+v+' PM',shield:v=>v+' de escudo: absorbe daño antes que la vida',fury:v=>'+'+v+' % de daño',barrier:v=>v+' de escudo',blind:v=>'−'+v+' de alcance'};
+const effectHelp={arcane:v=>v+' de 3',shock:v=>'+'+v+' % al siguiente golpe del Mago',winter:v=>v+' PV al empezar su turno',combo:v=>v+' de 5',bleed:v=>v+' PV por turno',invisible:()=>'los enemigos no pueden elegirlo como objetivo',expose:v=>'+'+v+' de daño recibido',slow:v=>'−'+v+' PM',poison:v=>v+' PV por turno',burn:v=>v+' PV de fuego por turno',weak:v=>'−'+v+' PA',feeble:v=>'hace un '+v+' % menos de daño',tracked:()=>'el arquero no necesita verlo para dispararle',frozen:()=>'el próximo golpe de hielo hace +35 % y quita 1 PM',chill:v=>'−'+v+' PM',domain:v=>'tus Congelamientos y Contagios duran '+(v||1)+((v||1)>1?' turnos':' turno')+' más',reach:v=>'+'+v+' de alcance',corrode:v=>'−'+v+' % a todas las resistencias',detonate:v=>'estalla al acabar su turno ('+v+' de fuego a 2 casillas)',haste:v=>'+'+v+' PM',shield:v=>v+' de escudo: absorbe daño antes que la vida',fury:v=>'+'+v+' % de daño',barrier:v=>v+' de escudo',blind:v=>'−'+v+' de alcance'};
 const specs={guardia:'Lanza, empujes y escudo · controla el frente',tirador:'Flechas de largo alcance · ralentiza y empuja',mistico:'Cura y purifica a sus aliados',mago:'Fuego, hielo y rayo · mucha área, poco alcance',sombra:'Dagas, combos e invisibilidad · remata a los heridos'};
 /** Perfil orientativo de cada clase (1–5) para la ficha de selección. */
 const classProfile={
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=265').then(({createIso})=>{
+import('./isometric.js?v=266').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=265',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=266',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -779,13 +779,18 @@ function hideUnit(){
   if(document.querySelector('#board .foe-reach'))paintFoeReach(null);
 }
 function resourceText(element,text){
-  element.replaceChildren(...text.split(/(\b(?:PA|PM)\b)/g).map(word=>{
-    if(word!=='PA'&&word!=='PM')return document.createTextNode(word);
-    const badge=document.createElement('b');
-    badge.className=word==='PA'?'stat-pa':'stat-mp';
-    badge.textContent=word;
-    return badge;
-  }));
+  element.replaceChildren(...pointNodes(text));
+}
+/**
+ * Los PA siempre en azul y los PM en verde, con su número delante si lo tienen («+2 PM», «2 PA», «−1–2 PM»).
+ * Devuelve nodos de texto y <b class="stat-pa|stat-mp">.
+ */
+function pointNodes(text){
+  return String(text).split(/((?:[+−-])?(?:\d+(?:[–-]\d+)?\s)?\b(?:PA|PM)\b)/g).filter(Boolean).map(part=>{
+    const kind=/\bPA\b/.test(part)&&/^(?:[+−-])?(?:\d+(?:[–-]\d+)?\s)?PA$/.test(part)?'stat-pa':/^(?:[+−-])?(?:\d+(?:[–-]\d+)?\s)?PM$/.test(part)?'stat-mp':null;
+    if(!kind)return document.createTextNode(part);
+    const badge=document.createElement('b');badge.className=kind;badge.textContent=part;return badge;
+  });
 }
 /** Coloca la ficha flotante junto al ancla, sin salirse de la ventana. */
 function placeTip(anchor){
@@ -859,7 +864,7 @@ const statusLong={
   detonate:'Al acabar su turno estallará y quemará a sus aliados a 2 casillas o menos (a él no).',
   tracked:'El arquero que lo marcó no necesita línea de visión para dispararle.',
   blind:'Eclipse: tiene menos alcance en su próximo turno (mínimo 1).',
-  reach:'Más alcance en los hechizos de alcance modificable.',domain:'Sus Congelamientos y Contagios duran 1 turno más.',
+  reach:'Más alcance en los hechizos de alcance modificable.',domain:'Sus Congelamientos y Contagios duran más.',
   fury:'Hace más daño con todos sus ataques.',barrier:'Escudo de En guardia!: absorbe el daño hasta su próximo turno.',
   shield:'Escudo: absorbe el daño antes que la vida.',haste:'Tendrá más PM en su próximo turno.'};
 function statusDuration(status){
@@ -1124,14 +1129,14 @@ function skillEffectText(skill){
     snare:!o.blast?'Trampa de 1 casilla, visible. Quien la pise (aliado o enemigo) recibe el daño, veneno de '+(o.poison||2)+' PV (+ tu % de daño caótico) durante '+(o.poisonTurns||2)+' turnos y un '+(o.slowChance||30)+' % de probabilidad de −'+(o.value||1)+' PM. Dura todo el combate; hasta '+(o.maxTraps||3)+' a la vez':'Trampa oculta (los enemigos no la ven). Se activa cuando un enemigo pisa la cruz; estalla y daña a todos los enemigos a '+(o.blast||3)+' casillas o menos (−20 % por casilla, sin línea de visión) y después los congela. Dura todo el combate; solo una a la vez',
     contagion:'Contagia al objetivo y a sus aliados a '+(o.spread||2)+' casillas o menos: −'+(o.value||2)+' PA y −'+(o.feeble||25)+' % de daño causado en su próximo turno, y veneno de '+(o.poison||2)+' PV (+ tu % de daño caótico) durante '+(o.poisonTurns||2)+' turnos',
     track:'Rastreado durante '+(o.turns||2)+' turnos: tus habilidades no necesitan línea de visión contra él',
-    domain:'Durante '+(o.turns||2)+' turnos, los Congelamientos y Contagios que apliques duran 1 turno más',
+    domain:'Durante '+(o.turns||2)+' turnos, los Congelamientos y Contagios que apliques duran '+(o.value||1)+((o.value||1)>1?' turnos':' turno')+' más',
     detonate:'Detonado: al acabar su turno estalla y quema a sus aliados a 2 casillas o menos ('+(o.detonate||[3,5]).join('-')+' de fuego)',
     reach:'+'+(o.value||3)+' de alcance en tus hechizos de alcance modificable durante '+(o.turns||2)+' turnos',
     curse:'−'+(o.value||1)+' PA en el próximo turno del objetivo (no se acumula)',
     corrode:'−'+(o.value||25)+' % a todas las resistencias del objetivo hasta tu próximo turno, y veneno de '+(o.poison||2)+' PV (+ tu % de daño caótico) en su próximo turno',
     eclipse:'Todos los enemigos del mapa pierden '+(o.value||6)+' de alcance en su próximo turno (mínimo 1)',
     fury:'+'+(o.value||10)+' % de daño final durante 2 turnos (contando este); se multiplica por tu % de daño de fuego',
-    guard:'Escudo del 10 % de tu vida máxima + tu nivel hasta tu próximo turno. Al terminar tu turno, el primer paso de cada enemigo dentro del área le hace este daño y lo empuja 2 casillas (una vez por enemigo). Pasa el turno',
+    guard:'Escudo del '+(o.shieldPct||10)+' % de tu vida máxima + tu nivel hasta tu próximo turno. Al terminar tu turno, el primer paso de cada enemigo dentro del área le hace este daño y lo empuja '+(o.guardPush||2)+' casillas (una vez por enemigo). Pasa el turno',
     swap:'Intercambia tu posición con la del objetivo',
     cloak:'Invisible durante '+((o.turns||3)-1)+' turnos (los enemigos no pueden elegirte como objetivo; te dejas ver al hacer daño) y +'+(o.value||2)+' PM este turno',
     focus:'+'+(o.gainCombo||2)+' puntos de combo (máximo 5)',
@@ -1183,14 +1188,14 @@ function skillEffectShort(skill){
     snare:'Trampa: veneno y '+(o.slowChance||30)+' % de quitar PM',
     contagion:'−'+(o.value||2)+' PA y veneno en grupo',
     track:'Ignora la visión '+(o.turns||2)+' turnos',
-    domain:'Congelamientos y contagios +1 turno',
+    domain:'Congelar y contagiar +'+(o.value||1)+' turno, '+(o.turns||2)+' turnos',
     detonate:'Estalla al acabar su turno',
     reach:'+'+(o.value||3)+' de alcance '+(o.turns||2)+' turnos',
     curse:'−'+(o.value||1)+' PA en su turno',
     corrode:'−'+(o.value||25)+' % a resistencias y veneno',
     eclipse:'Enemigos −'+(o.value||6)+' de alcance',
     fury:'+'+(o.value||10)+' % de daño 2 turnos',
-    guard:'Escudo y zona que empuja',
+    guard:'Escudo del '+(o.shieldPct||10)+' % y empuje de '+(o.guardPush||2),
     swap:'Intercambia posiciones',
     cloak:'Invisible '+((o.turns||3)-1)+' turnos y +'+(o.value||2)+' PM',
     focus:'+'+(o.gainCombo||2)+' de combo',
@@ -1972,7 +1977,9 @@ function trainingInfo(player,unit,index,rank){
   // Alcance «mín–máx», o un solo número si coinciden (Escarcha: 1, no «1–1»).
   const reach=f=>f?(!f.maxRange?'Personal':(f.minRange&&f.minRange!==f.maxRange?f.minRange+'–':'')+f.maxRange):null;
   const row=(iconName,label,from,to)=>({iconName,label,from,to,changed:from!==to});
-  const rows=[row('ap','Coste',b?b.cost+' PA':null,a.cost+' PA')];
+  // Coste en PA (y en PM si tiene, como Eclipse).
+  const cost=(f,sk)=>f?f.cost+' PA'+(skillOptions(sk).mpCost?' + '+skillOptions(sk).mpCost+' PM':''):null;
+  const rows=[row('ap','Coste',cost(b,before),cost(a,after))];
   if(kind==='dash'){
     rows.push(row('dash','Distancia',b?reach(b)+' cas.':null,reach(a)+' cas.'));
     // Saltos que además dañan (Impacto Trueno): también su daño.
@@ -1983,6 +1990,16 @@ function trainingInfo(player,unit,index,rank){
     if(!a.healing){const r=row(a.element,'Elemento',b?tags(b):null,tags(a));r.tags=skillOptions(after).scales?.length>1?skillOptions(after).scales:null;rows.push(r);}
     if(!a.utility||a.healing)rows.push(row(a.healing?'heal':'attack',a.healing?'Curación':'Daño',amount(b),amount(a)));
     rows.push(row('range','Alcance',b?reach(b):null,reach(a)));
+  }
+  // Lo que las mejoras por nivel (`rangos`) pueden cambiar sin tocar el daño: solo se enseña si cambia en este nivel.
+  if(before){
+    const ob=skillOptions(before),oa=skillOptions(after);
+    const cd=o=>o.cooldown?o.cooldown+(o.cooldown>1?' turnos':' turno'):'Sin recarga';
+    const uses=o=>o.casts?String(o.casts):'Sin límite';
+    const area=o=>o.area&&o.size?String(o.size):null;
+    if(cd(ob)!==cd(oa))rows.push(row('clock','Recarga',cd(ob),cd(oa)));
+    if(uses(ob)!==uses(oa))rows.push(row('ap','Usos por turno',uses(ob),uses(oa)));
+    if(area(ob)!==area(oa))rows.push(row('range','Área',area(ob),area(oa)));
   }
   const baseSkill=classes[player.classId].skills[index];
   const maxText=maxBonusText(baseSkill);
@@ -2029,7 +2046,7 @@ function keywordNodes(text){
   for(const m of text.matchAll(keywordRegex)){
     const i=m.slice(1).findIndex(Boolean);if(i<0)continue;
     const [,cls,title,explain]=keywordInfo[i];
-    if(m.index>last)out.push(text.slice(last,m.index));
+    if(m.index>last)out.push(...pointNodes(text.slice(last,m.index)));
     const word=h('span','kw kw-'+cls,m[0]);word.tabIndex=0;
     let timer=null;
     const show=()=>{const r=word.getBoundingClientRect();showTip([h('div','tip-head',h('strong',null,title)),h('p','kw-text',explain)],{left:r.left,top:r.top,bottom:r.bottom},'tip-skill');};
@@ -2038,7 +2055,7 @@ function keywordNodes(text){
     word.addEventListener('focus',show);word.addEventListener('blur',hideUnit);
     out.push(word);last=m.index+m[0].length;
   }
-  if(last<text.length)out.push(text.slice(last));
+  if(last<text.length)out.push(...pointNodes(text.slice(last)));
   return out;
 }
 const elementColor={physical:'#d8d0c0',magic:'#b98cff',fire:'#ff7a2e',ice:'#8fe3ff',lightning:'#ffe45c',chaos:'#9cff5a'};
@@ -2054,8 +2071,8 @@ function trainingCard(info,base,rank){
     h('span','tc-range-to',dmg.to),h('small','tc-range-label',(info.healing?'curación':'daño')+(delta?' · '+delta.text.replace(/ (daño|curación)$/,''):''))):h('div','tc-range',h('span','tc-range-to small','Mejora'));
   // Cada dato con el color de su tipo (coste celeste, elemento y daño del color del elemento, alcance lila).
   const rows=(skip=[])=>h('div','tc-rows',...info.rows.filter(r=>!skip.includes(r.label)).map(r=>h('div','tc-row k-'+r.iconName+(r.changed&&r.from!=null?' changed':''),icon(r.iconName),h('span','tc-label',r.label),
-    r.changed&&r.from!=null?h('span','tc-from',r.from):h('span'),
-    r.tags?h('span','tc-to tc-tags',...r.tags.flatMap((k,i)=>[i?' + ':'',h('span','tag-'+k,elements[k])])):h('span','tc-to',r.to))));
+    r.changed&&r.from!=null?h('span','tc-from',...pointNodes(r.from)):h('span'),
+    r.tags?h('span','tc-to tc-tags',...r.tags.flatMap((k,i)=>[i?' + ':'',h('span','tag-'+k,elements[k])])):h('span','tc-to',...pointNodes(r.to??'')))));
   const max=()=>info.maxText?h('div','tc-max'+(info.reachesMax?' on':''),icon('crown'),h('span',null,(info.reachesMax?'Desbloquea: ':'Al nivel 3: '),...keywordNodes(info.maxText))):h('div','tc-max empty');
   // Sin daño: la caja grande muestra el efecto (antes ➜ después si cambia) o avisa de que este nivel no cambia nada.
   const utilityBox=()=>{
@@ -2066,11 +2083,13 @@ function trainingCard(info,base,rank){
       h('span','tc-range-to',...keywordNodes(to||'')),
       h('small','tc-range-label',info.unchanged?'sin cambios en este nivel':dist?'distancia':'efecto'));
   };
-  const hero=!rank?h('div','tc-desc',h('p',null,skillLore[info.name]||skillEffectText(info.after)||'')):info.utility||info.unchanged?utilityBox():range();
-  const effect=rank&&info.utility?null:skillEffectShort(info.after);
+  // Con daño que no cambia pero efecto que sí (En guardia!: escudo y empuje), la caja grande enseña el efecto.
+  const effectOnly=!!rank&&!info.utility&&dmg&&!dmg.changed&&info.effectFrom!==info.effectTo;
+  const hero=!rank?h('div','tc-desc',h('p',null,skillLore[info.name]||skillEffectText(info.after)||'')):info.utility||info.unchanged||effectOnly?utilityBox():range();
+  const effect=rank&&(info.utility||effectOnly)?null:skillEffectShort(info.after);
   const level=rank?h('span','tc-level',rankPips(rank),'Nivel '+rank+' → '+(rank+1)):h('span','tc-level',rankPips(0),'Nivel 1');
   return [h('div','tc-hero-icon',spellIcon(base[5],base[6],base[0]),...(rank?[]:[h('span','tc-new','Nueva')])),h('strong','tc-name',info.name),level,hero,
-    rows(rank?['Daño','Curación']:[]),...(effect?[h('p','tc-effect',icon('info'),h('span',null,...keywordNodes(effect)))]:[]),max()];
+    rows(rank&&!effectOnly?['Daño','Curación']:[]),...(effect?[h('p','tc-effect',icon('info'),h('span',null,...keywordNodes(effect)))]:[]),max()];
 }
 const gameoverDialog=el('gameover');
 gameoverDialog.addEventListener('cancel',event=>event.preventDefault());

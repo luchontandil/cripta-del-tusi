@@ -804,6 +804,12 @@ test('Valkyria: Estocada empuja la línea, Liberación aparta alrededor, choques
     // En su próximo turno desaparecen escudo y zona.
     s.turn=s.units.indexOf(v);_test.beginTurn(s);
     assert.ok(!v.effects.barrier&&!s.guardZones.length);}
+  // Nivel 3: escudo del 20 % y empuje de 3.
+  {const {s,v}=setup();
+    v.level=5;v.skillRanks[idx('En guardia!')]=3;
+    act(s,v.id,{type:'skill',skill:idx('En guardia!'),pos:v.pos},rng);
+    assert.equal(v.effects.barrier.value,Math.round(v.max*.2)+5);
+    assert.equal(s.guardZones[0].push,3);}
   // Lanza del lago: tridente y atrae 1 hacia ti.
   {const {s,v,foes,w}=setup();
     const lance=skillFor(v,idx('Lanza del lago'));
@@ -1779,6 +1785,13 @@ test('Arquero tanda 2: Congelamiento, Ramo helado, Tramposa y Expansión de domi
     act(s,a.id,{type:'skill',skill:idx('Expansión de dominio'),pos:a.pos},()=>.5);
     act(s,a.id,{type:'skill',skill:idx('Congelación prematura'),pos:f.pos},()=>.5);
     assert.equal(f.effects.frozen.skips,2);}
+  // Nivel 3 de Expansión de dominio: +2 turnos y cuesta 1 PA.
+  {const {s,a,foes}=setup();const f=foes[0];f.pos=a.pos-4;a.skillRanks[idx('Expansión de dominio')]=3;
+    const ap=s.ap;
+    act(s,a.id,{type:'skill',skill:idx('Expansión de dominio'),pos:a.pos},()=>.5);
+    assert.equal(ap-s.ap,1);
+    act(s,a.id,{type:'skill',skill:idx('Congelación prematura'),pos:f.pos},()=>.5);
+    assert.equal(f.effects.frozen.skips,3);}
 });
 
 test('Arquero tanda 3: Contagio, Trampita, Flecha Explosiva y Flecha Rastreadora',()=>{
@@ -2205,14 +2218,14 @@ test('Mago: kit nuevo (14), iniciales, carga mágica, chispa, rayo en cadena, in
     cast(s,m,'Trueno',foes[0].pos);
     assert.equal(hp-foes[0].hp,Math.floor(7*1.2));
     assert.ok(!foes[0].effects.shock);}
-  // Carga mágica: +10 % por carga (máx. 3) a la siguiente habilidad con daño; luego se pierde. Recarga al acabar el turno.
+  // Carga mágica: +15 % por carga (máx. 3) a la siguiente habilidad con daño; luego se pierde. Recarga al acabar el turno.
   {const {s,m,foes}=setup();
     foes[0].pos=m.pos-3;
     for(let i=0;i<3;i++)cast(s,m,'Carga mágica',m.pos);
     assert.equal(m.effects.arcane.value,3);
     assert.throws(()=>cast(s,m,'Carga mágica',m.pos));
     cast(s,m,'Trueno',foes[0].pos);
-    assert.equal(300-foes[0].hp,Math.floor(7*1.3));
+    assert.equal(300-foes[0].hp,Math.floor(7*1.45));
     assert.ok(!m.effects.arcane);
     act(s,m.id,{type:'end'},rng);
     assert.ok(m.cooldowns['Carga mágica']>0);}
@@ -2227,13 +2240,13 @@ test('Mago: kit nuevo (14), iniciales, carga mágica, chispa, rayo en cadena, in
   {const {s,m,foes}=setup();
     foes.forEach((f,i)=>f.pos=10+i*2);foes[2].boss=true;
     cast(s,m,'Tormenta',m.pos);
-    assert.equal(300-foes[0].hp,12,'4 % (tirada media de 2-6 %)');
-    assert.equal(300-foes[2].hp,6,'jefe: la mitad');}
+    assert.equal(300-foes[0].hp,18,'6 % (tirada media de 4-8 %)');
+    assert.equal(300-foes[2].hp,9,'jefe: la mitad');}
   // Escalan con el % de daño mágico + el de su elemento: +30 % mágico y +20 % rayo → ×1,5.
   {const {s,m,foes}=setup();
     foes.forEach((f,i)=>f.pos=10+i*2);m.stats.magic=30;m.stats.lightning=20;
     cast(s,m,'Tormenta',m.pos);
-    assert.equal(300-foes[0].hp,18,'4 % de 300 × 1,5');}
+    assert.equal(300-foes[0].hp,27,'6 % de 300 × 1,5');}
   {const {s,m,foes}=setup();
     foes.forEach((f,i)=>f.pos=10+i*2);
     cast(s,m,'Invierno gélido',m.pos);
@@ -2281,4 +2294,27 @@ test('iconos pintados: cada habilidad de Valkyria, Arquero, Ninja y Mago tiene s
   const slug=n=>n.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
   for(const id of ['guardia','tirador','sombra','mago'])for(const [name] of classes[id].skills)
     assert.ok(existsSync(new URL(`./tiles/icons/${id}/${slug(name)}.png`,import.meta.url)),`${id}: falta el icono de «${name}»`);
+});
+
+test('Mejoras por nivel de las habilidades sin daño (rangos)',()=>{
+  const at=(classId,name,rank)=>{
+    const index=classes[classId].skills.findIndex(k=>k[0]===name);
+    const ranks=classes[classId].skills.map(()=>1);ranks[index]=rank;
+    return skillFor({classId,skillRanks:ranks},index);
+  };
+  const o=sk=>sk[8];
+  // Ninguna de estas se queda igual al subir de nivel.
+  for(const [classId,name] of [['guardia','En guardia!'],['guardia','Pies ligeros'],['guardia','Eclipse'],['guardia','Furia'],
+    ['tirador','Ojo de águila'],['tirador','Expansión de dominio'],['mago','Carga mágica'],['mago','Invierno gélido'],['mago','Tormenta'],
+    ['sombra','Capa de invisibilidad'],['sombra','Concentración'],['sombra','Desarme'],['sombra','Bomba de humo']])
+    for(const r of [2,3])assert.notDeepEqual(at(classId,name,r),at(classId,name,r-1),name+' nivel '+r);
+  assert.deepEqual([1,2,3].map(r=>o(at('guardia','Furia',r)).value),[20,25,30]);
+  assert.deepEqual([1,2,3].map(r=>[at('guardia','Pies ligeros',r)[1],o(at('guardia','Pies ligeros',r)).value]),[[2,2],[1,2],[1,3]]);
+  assert.deepEqual([1,2,3].map(r=>[o(at('guardia','Eclipse',r)).cooldown,o(at('guardia','Eclipse',r)).mpCost]),[[5,2],[4,2],[3,0]]);
+  assert.deepEqual([1,2,3].map(r=>o(at('mago','Tormenta',r)).pct),[[4,8],[5,9],[6,10]]);
+  assert.deepEqual([1,2,3].map(r=>at('sombra','Desarme',r)[2]),[1,1,2]);
+  assert.deepEqual([1,2,3].map(r=>o(at('sombra','Bomba de humo',r)).size),[2,2,3]);
+  assert.deepEqual([1,2,3].map(r=>o(at('sombra','Concentración',r)).casts),[1,1,2]);
+  // La plantilla de la clase no cambia.
+  assert.equal(o(classes.guardia.skills.find(k=>k[0]==='Furia')).value,20);
 });

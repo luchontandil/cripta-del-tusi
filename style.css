@@ -582,6 +582,7 @@ summary{cursor:var(--cursor-hot)}
 .tc-row .icon{width:15px;height:15px}
 .tc-row .tc-label{color:#d9cfbd}
 .tc-row .tc-to{font-weight:800;font-variant-numeric:tabular-nums;color:#f1e8d6}
+.tc-row .tc-from b{opacity:.6}
 .tc-row .tc-from{color:var(--faint);text-decoration:line-through;text-decoration-color:#ff8f7a99;font-variant-numeric:tabular-nums}
 .tc-row.k-ap .tc-to{color:#8fd0ff}
 .tc-row.k-fire .tc-to{color:var(--fire)}.tc-row.k-ice .tc-to{color:var(--ice)}.tc-row.k-lightning .tc-to{color:var(--lightning)}
@@ -600,7 +601,7 @@ summary{cursor:var(--cursor-hot)}
 /* Términos del juego en los textos cortos: subrayados con el color de su elemento; al pasar el ratón, cómo funcionan */
 .kw{text-decoration:underline;text-decoration-style:dotted;text-decoration-thickness:2px;text-underline-offset:3px;font-weight:800;cursor:help}
 .kw-fire{color:var(--fire)}.kw-chaos{color:var(--chaos)}.kw-ice{color:var(--ice)}.kw-lightning{color:var(--lightning)}.kw-magic{color:var(--magic)}
-.kw-blood{color:#ff5a6e}.kw-mp{color:var(--good)}.kw-ap{color:#8fd0ff}.kw-stealth{color:#c9bdf2}.kw-combo{color:var(--gold)}.kw-shield{color:#b9c7d6}
+.kw-blood{color:#ff5a6e}.kw-mp{color:var(--pm)}.kw-ap{color:var(--pa)}.kw-stealth{color:#c9bdf2}.kw-combo{color:var(--gold)}.kw-shield{color:#b9c7d6}
 .kw-text{margin:4px 0 0;font-size:.82rem;line-height:1.45;color:var(--paper)}
 @media(max-width:820px){#training-choices{grid-template-columns:1fr}#training-choices>button.training-card{min-height:0}}
 

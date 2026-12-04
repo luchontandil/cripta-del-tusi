@@ -10,10 +10,10 @@ export const classes = {
   guardia: {name:'Valkyria', hp:58, initiative:10, rankBonus:1.25, skills:[
     ['Estocada',3,2,4,6,'push','➶',1,{element:'fire',inLine:true,burnChance:0,area:'line',size:2,push:2,los:false,casts:2,modifiable:false}],
     ['Lanza del lago',3,5,2,7,'pull','↢',1,{element:'lightning',area:'trident',inLine:true,pull:1,casts:1,cooldown:1,modifiable:true}],
-    ['En guardia!',3,0,2,2,'guard','⛨',0,{area:'circle',size:2,los:false,casts:1,cooldown:2,modifiable:false,perRank:0,endsTurn:true}],
+    ['En guardia!',3,0,2,2,'guard','⛨',0,{area:'circle',size:2,los:false,casts:1,cooldown:2,modifiable:false,perRank:0,endsTurn:true,shieldPct:10,guardPush:2,rangos:{2:{shieldPct:15},3:{shieldPct:20,guardPush:3}}}],
     ['Punzón',2,4,4,6,'damage','✧',1,{element:'physical',casts:2,lifesteal:25,modifiable:true}],
     ['Liberación',3,0,3,6,'push','✹',0,{element:'fire',burnChance:0,area:'circle',size:2,push:2,los:false,casts:1,modifiable:false}],
-    ['Pies ligeros',2,0,0,0,'sprint','➝',0,{value:2,los:false,casts:1,cooldown:2,modifiable:false}],
+    ['Pies ligeros',2,0,0,0,'sprint','➝',0,{value:2,los:false,casts:1,cooldown:2,modifiable:false,rangos:{2:{cost:1},3:{value:3}}}],
     ['Balestra',3,6,2,9,'lunge','⇥',1,{element:'lightning',inLine:true,clearPath:true,anyTarget:true,casts:1,cooldown:1,modifiable:false}],
     ['Salto valiente',4,4,5,8,'leap','⤒',2,{element:'fire',burnChance:0,area:'circle',size:2,lifesteal:10,los:false,casts:1,cooldown:3,modifiable:false}],
     ['Carga heroica',3,5,2,8,'charge','⇶',1,{element:'lightning',inLine:true,clearPath:true,anyTarget:true,casts:1,cooldown:1,modifiable:false}],
@@ -21,8 +21,8 @@ export const classes = {
     ['Lanza cargada',3,7,1,6,'damage','➹',1,{element:'lightning',inLine:'diagonal',crit:15,casts:2,stack:{value:1,turns:2,max:3},modifiable:false}],
     ['Barrido',3,5,4,5,'slow','⟷',1,{element:'ice',inLine:true,area:'wave',width:3,size:1,value:1,slowChance:30,casts:1,modifiable:false}],
     ['Lanza abisal',3,3,6,9,'damage','◆',1,{element:'ice',los:false,meleeBonus:35,casts:1,modifiable:false}],
-    ['Eclipse',2,0,0,0,'eclipse','◐',0,{mpCost:2,value:6,los:false,casts:1,cooldown:5,modifiable:false}],
-    ['Furia',2,0,0,0,'fury','✹',0,{element:'fire',burnChance:0,value:20,turns:2,los:false,casts:1,cooldown:4,modifiable:false}]
+    ['Eclipse',2,0,0,0,'eclipse','◐',0,{mpCost:2,value:6,los:false,casts:1,cooldown:5,modifiable:false,rangos:{2:{cooldown:4},3:{cooldown:3,mpCost:0}}}],
+    ['Furia',2,0,0,0,'fury','✹',0,{element:'fire',burnChance:0,value:20,turns:2,los:false,casts:1,cooldown:4,modifiable:false,rangos:{2:{value:25},3:{value:30}}}]
   ]},
   // Arquero: hoja nueva (docs/skills-arquero.md). «Veneno» = escala con daño caótico.
   tirador: {name:'Arquero', hp:36, initiative:14, skills:[
@@ -30,13 +30,13 @@ export const classes = {
     ['Flecha Flamígera',3,9,5,7,'damage','➵',1,{element:'fire',burnChance:0,area:'line',size:3,inLine:true,friendly:true,recoil:1,casts:1,modifiable:false}],
     ['Detonadora',2,8,3,5,'detonate','✺',1,{element:'fire',burnChance:0,detonate:[2,3],perTarget:1,casts:2,modifiable:true}],
     ['Flecha Repelente',3,6,2,4,'push','➶',1,{element:'physical',push:2,perTarget:1,casts:2,modifiable:false}],
-    ['Ojo de águila',2,0,0,0,'reach','◉',0,{value:3,turns:2,los:false,casts:1,cooldown:3,modifiable:false}],
+    ['Ojo de águila',2,0,0,0,'reach','◉',0,{value:3,turns:2,los:false,casts:1,cooldown:3,modifiable:false,rangos:{2:{cost:1},3:{value:5,turns:3}}}],
     ['Flecha venenosa',2,8,1,4,'curse','☠',1,{element:'chaos',value:1,casts:2,modifiable:true}],
     ['Dardo pestilente',2,8,2,4,'corrode','✣',1,{element:'chaos',value:25,poison:2,perTarget:1,casts:2,modifiable:true,perRank:1}],
     ['Congelación prematura',4,8,4,6,'damage','✳',1,{element:'ice',area:'cross',size:1,freeze:true,casts:1,cooldown:1,modifiable:false}],
     ['Ramo helado',3,8,3,5,'damage','❆',1,{element:'ice',area:'cone',size:2,inLine:true,casts:1,modifiable:false,perRank:1}],
     ['Tramposa',4,8,5,8,'snare','⌗',1,{element:'ice',area:'cross',size:1,trigger:1,blast:3,freeze:true,casts:1,cooldown:4,modifiable:false}],
-    ['Expansión de dominio',2,0,0,0,'domain','◎',0,{value:1,turns:2,los:false,casts:1,cooldown:3,modifiable:false}],
+    ['Expansión de dominio',2,0,0,0,'domain','◎',0,{value:1,turns:2,los:false,casts:1,cooldown:3,modifiable:false,rangos:{2:{turns:3},3:{cost:1,value:2}}}],
     ['Contagio',5,8,5,7,'contagion','☣',1,{element:'chaos',value:2,feeble:25,poison:2,poisonTurns:2,spread:2,casts:1,cooldown:3,modifiable:true}],
     ['Trampita',2,4,3,5,'snare','▣',1,{element:'chaos',trigger:0,anyone:true,visible:true,poison:2,poisonTurns:2,slowChance:30,value:1,maxTraps:3,los:false,casts:1,modifiable:false}],
     ['Flecha Explosiva',3,7,5,7,'damage','✹',1,{element:'fire',burnChance:0,area:'circle',size:2,blastSight:true,casts:1,modifiable:true}],
@@ -60,13 +60,13 @@ export const classes = {
     ['Chispa',2,6,2,5,'damage','ϟ',1,{element:'lightning',shock:20,casts:2}],
     ['Llamilla',2,6,3,6,'damage','✹',1,{element:'fire',burnChance:20,casts:2}],
     ['Misil mágico',2,5,2,4,'damage','✦',1,{element:'magic',inLine:true,casts:2,scales:['magic','physical'],perRank:2,max:{crit:10}}],
-    ['Carga mágica',1,0,0,0,'arcane','✧',0,{value:10,max:3,casts:3,lateCooldown:2,los:false,modifiable:false}],
+    ['Carga mágica',1,0,0,0,'arcane','✧',0,{value:15,max:3,casts:3,lateCooldown:2,los:false,modifiable:false,rangos:{2:{value:20},3:{value:25}}}],
     ['Escarcha',3,1,2,5,'slow','❄',1,{element:'ice',area:'wave',size:4,width:3,value:1,slowChance:50,casts:1,perRank:1,modifiable:false,max:{slowChance:25}}],
     ['Glaciación',4,5,4,6,'slow','✳',1,{element:'ice',area:'cross',size:2,value:1,slowChance:50,casts:1}],
-    ['Invierno gélido',5,0,0,0,'storm','❆',0,{element:'ice',pct:[4,4],repeat:true,casts:1,cooldown:5,los:false,modifiable:false}],
+    ['Invierno gélido',5,0,0,0,'storm','❆',0,{element:'ice',pct:[4,4],repeat:true,casts:1,cooldown:5,los:false,modifiable:false,rangos:{2:{pct:[5,5]},3:{pct:[6,6],cooldown:4}}}],
     ['Trueno',3,7,3,11,'damage','ϟ',1,{element:'lightning',casts:1}],
     ['Rayo en cadena',4,6,2,9,'damage','ϟ',1,{element:'lightning',bounce:{count:2,radius:3,pct:75,chain:true},casts:1,cooldown:1}],
-    ['Tormenta',5,0,0,0,'storm','☈',0,{element:'lightning',pct:[2,6],casts:1,cooldown:5,los:false,modifiable:false}],
+    ['Tormenta',5,0,0,0,'storm','☈',0,{element:'lightning',pct:[4,8],casts:1,cooldown:5,los:false,modifiable:false,rangos:{2:{pct:[5,9]},3:{pct:[6,10],cooldown:4}}}],
     ['Bola de fuego',3,5,4,5,'blast','✹',2,{element:'fire',area:'cross',burnChance:20,casts:1,perRank:1,max:{burnChance:20}}],
     ['Meteorito',4,6,4,8,'blast','☄',1,{element:'fire',area:'circle',size:3,burnChance:60,casts:1,cooldown:1,modifiable:false}],
     ['Tierra quemada',5,6,8,10,'blast','♨',1,{element:'fire',area:'circle',size:2,scorch:2,burnChance:0,casts:1,cooldown:5,los:false,modifiable:false}]
@@ -74,19 +74,19 @@ export const classes = {
   sombra: {name:'Ninja', hp:35, initiative:15, skills:[
     // Hoja del usuario (29-11-2026, docs/skills-ninja.md). Puntos de combo (máx. 5), sangrado e invisibilidad.
     ['Viscerar',3,1,4,6,'damage','✧',1,{element:'physical',combo:{per:3,spend:true},bleed:true,casts:2,modifiable:false,max:{crit:15}}],
-    ['Capa de invisibilidad',2,0,0,0,'cloak','◐',0,{turns:3,value:2,casts:1,cooldown:4,los:false,modifiable:false}],
+    ['Capa de invisibilidad',2,0,0,0,'cloak','◐',0,{turns:3,value:2,casts:1,cooldown:4,los:false,modifiable:false,rangos:{2:{cooldown:3},3:{value:3}}}],
     ['Paso Kinkou',2,6,0,0,'dash','↢',1,{teleport:true,kinkou:true,gainCombo:3,cooldown:1,modifiable:true}],
-    ['Concentración',1,0,0,0,'focus','◎',0,{gainCombo:2,casts:1,modifiable:false}],
+    ['Concentración',1,0,0,0,'focus','◎',0,{gainCombo:2,casts:1,modifiable:false,rangos:{2:{gainCombo:3},3:{casts:2}}}],
     ['Dagazo',3,1,2,4,'damage','⚔',1,{element:'physical',combo:{per:1},poison:2,bleed:true,casts:2,modifiable:false}],
     ['Shuriken',3,6,5,7,'damage','✧',1,{element:'physical',bleed:true,casts:2,modifiable:false,max:{crit:10}}],
     ['Danza de las hojas',4,0,4,6,'damage','❋',0,{element:'physical',area:'circle',size:2,bleed:true,refundOnKill:3,casts:3,los:false,modifiable:false,perRank:1}],
     ['Kunai voltaico',3,5,3,5,'damage','ϟ',1,{element:'lightning',bounce:{count:5,radius:2,pct:50},casts:2,modifiable:false}],
     ['Raikiri',2,1,2,4,'damage','ϟ',1,{element:'lightning',combo:{per:2.4,spend:true},casts:2,modifiable:false}],
     ['Impacto Trueno',3,4,3,4,'dash','ϟ',1,{element:'lightning',teleport:true,thunder:true,inLine:true,los:false,casts:2,freeRepeat:true,lateCooldown:2,modifiable:false}],
-    ['Desarme',2,1,0,0,'disarm','✋',1,{value:40,casts:1,cooldown:2,modifiable:false}],
+    ['Desarme',2,1,0,0,'disarm','✋',1,{value:40,casts:1,cooldown:2,modifiable:false,rangos:{2:{value:50},3:{value:60,range:2}}}],
     ['Golpe mortal',3,1,6,8,'damage','⚔',1,{element:'physical',lowHpBonus:75,casts:2,modifiable:false}],
     ['Golpe de gracia',2,1,4,6,'damage','⚔',1,{element:'physical',execute:15,executeBoss:10,casts:2,modifiable:false}],
-    ['Bomba de humo',2,2,0,0,'smoke','☁',0,{area:'circle',size:2,turns:1,casts:1,modifiable:false}],
+    ['Bomba de humo',2,2,0,0,'smoke','☁',0,{area:'circle',size:2,turns:1,casts:1,modifiable:false,rangos:{2:{range:3},3:{size:3}}}],
     ['Huida magistral',3,1,5,7,'damage','⚔',1,{element:'physical',bleed:true,onKill:{invisible:1,mp:2},casts:1,modifiable:false}]
   ]}
 };
@@ -123,6 +123,13 @@ export function skillFor(unit,index,preview=false){
   const bonus=Math.round((rank-1)*perRank*(classes[unit.classId]?.rankBonus||1));
   if(rank>1&&skill[4]>0){skill[3]+=bonus;skill[4]+=bonus;}
   if(rank>1&&skill[5]==='dash')skill[2]+=rank-1;
+  // Mejoras por nivel de las habilidades sin daño (Furia, Eclipse, Bomba de humo…): `rangos:{2:{…},3:{…}}` con los
+  // valores que pasan a tener en ese nivel (se acumulan: el nivel 3 parte del 2). `cost` y `range` tocan la tupla.
+  for(let r=2;r<=rank;r++){
+    for(const [key,val] of Object.entries(opts.rangos?.[r]||{})){
+      if(key==='cost')skill[1]=val;else if(key==='range')skill[2]=val;else opts[key]=val;
+    }
+  }
   // Cargas (Lanza cargada): +N de daño base por carga activa.
   const stacks=opts.stack?unit.stacks?.[base[0]]?.length||0:0;
   if(stacks){skill[3]+=stacks*opts.stack.value;skill[4]+=stacks*opts.stack.value;}
@@ -1798,7 +1805,7 @@ function beginTurn(s) {
 export const FROZEN_BONUS=35;
 function freeze(s,caster,target){
   if(!alive(target))return;
-  target.effects.frozen={value:1,turns:99,untilTurnOf:caster.id,skips:1+(caster.effects?.domain?1:0)};
+  target.effects.frozen={value:1,turns:99,untilTurnOf:caster.id,skips:1+(caster.effects?.domain?.value||0)};
   note(s,target.name+' queda congelado: el próximo golpe de hielo le hará +'+FROZEN_BONUS+' % y le quitará 1 PM.');
 }
 /** Golpe de hielo sobre un congelado: +35 % de daño, consume el estado y quita 1 PM extra. */
@@ -2866,14 +2873,15 @@ function shove(s,actor,target,cells,toward,origin=actor.pos,crash=true){
   }
 }
 /**
- * En guardia!: escudo del 10 % de la vida máxima + el nivel hasta el próximo turno del lanzador.
+ * En guardia!: escudo del 10 % (15/20 % en los niveles 2/3) de la vida máxima + el nivel hasta el próximo turno del lanzador.
  * Al terminar su turno se crea una zona (círculo de 3 a su alrededor) que dura hasta su próximo turno:
  * cada enemigo que entre recibe el daño de la habilidad y es empujado 2 casillas (una vez por enemigo).
  */
 function guard(s,unit,skill){
-  const amount=Math.round(unit.max*.1)+(unit.level||0);
+  const o=skillOptions(skill);
+  const amount=Math.round(unit.max*(o.shieldPct||10)/100)+(unit.level||0);
   unit.effects.barrier={value:amount,turns:99,untilOwnTurn:true};
-  unit.guardPending={skill:skill[0],size:skillOptions(skill).size||3,push:2};
+  unit.guardPending={skill:skill[0],size:o.size||3,push:o.guardPush||2};
   emit(s,{kind:'buff',tone:'shield',unit:unit.id,pos:unit.pos,text:'⛨ '+amount});
   note(s,unit.name+' se pone en guardia: escudo de '+amount+'. Al terminar su turno, quien se acerque será rechazado.');
 }
@@ -2975,8 +2983,9 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
     if(kind==='shield'){effect(target,'shield',value||8,2);note(s,name+' → '+target.name+': escudo de '+(value||8)+' durante 2 turnos.');emit(s,{kind:'buff',tone:'shield',unit:target.id,pos:target.pos,text:'⛨ '+(value||8)});return;}
     if(kind==='domain'){
       effect(target,'domain',value||1,opts.turns||2);
-      note(s,name+': durante '+(opts.turns||2)+' turnos, tus Congelamientos y Contagios duran 1 turno más.');
-      emit(s,{kind:'buff',tone:'blind',unit:target.id,pos:target.pos,text:'Dominio +1'});
+      const extra=value||1;
+      note(s,name+': durante '+(opts.turns||2)+' turnos, tus Congelamientos y Contagios duran '+extra+(extra>1?' turnos':' turno')+' más.');
+      emit(s,{kind:'buff',tone:'blind',unit:target.id,pos:target.pos,text:'Dominio +'+extra});
       return;
     }
     if(kind==='reach'){
@@ -3106,7 +3115,7 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
   if(opts.freeze&&kind!=='snare'&&!!target.enemy!==!!unit.enemy)freeze(s,unit,target);
   if(kind==='contagion'&&!!target.enemy!==!!unit.enemy){
     // Contagio: al objetivo y a sus aliados a ≤N casillas: −PA y −25 % de daño 1 turno (+1 con Expansión) y veneno.
-    const turns=1+(unit.effects?.domain?1:0);
+    const turns=1+(unit.effects?.domain?.value||0);
     const sick=s.units.filter(u=>alive(u)&&!!u.enemy===!!target.enemy&&distance(s,u.pos,target.pos)<=(opts.spread||2));
     for(const u of sick){
       effect(u,'weak',value||2,turns);effect(u,'feeble',opts.feeble||25,turns);

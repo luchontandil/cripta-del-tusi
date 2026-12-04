@@ -48,3 +48,10 @@ Shuriken 12-14 → 5-7 · Golpe mortal 12-14 → 6-8 (+75 % a media vida) · Gol
 Huida magistral 8-12 → 5-7 · Danza de las hojas 8-12 → 4-6 · Kunai voltaico 3-7 → 3-5 (rebotes al 50 %) ·
 Dagazo 4-6 → 2-4 (+1 por combo, sin gastarlo). Viscerar y Raikiri, como se acordó (sus picos cuestan generar combo:
 5 puntos ≈ 2,5 PA). Nombre: «Shurikem» → «Shuriken».
+
+## Mejoras por nivel de las habilidades sin daño (dic. 2026)
+- Capa de invisibilidad: nivel 2 recarga 3; nivel 3 da +3 PM.
+- Concentración: nivel 2 da +3 de combo; nivel 3, 2 usos por turno.
+- Desarme: −40 % → −50 % → −60 % de daño; alcance 2 en el nivel 3.
+- Bomba de humo: alcance 3 en el nivel 2; área 3 en el nivel 3.
+Números provisionales: se reequilibrarán.

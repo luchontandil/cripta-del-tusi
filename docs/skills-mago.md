@@ -47,3 +47,9 @@ alcance pero menos daño.
 - Resultado (daño por turno a 1 enemigo / a un grupo de 3): piso 20 — Valkyria 205/313, Arquero 184/245,
   Mago 184/312; piso 30 — Valkyria 319/484, Arquero 302/400, Mago 309/540.
 
+
+## Mejoras por nivel de las habilidades sin daño (dic. 2026)
+- Carga mágica: base +15 % por carga (antes +10 %; 3 PA por +30 % no compensaba); +20 % → +25 % en los niveles 2 y 3.
+- Invierno gélido: 4 % → 5 % → 6 % de la vida (dos golpes); recarga 4 en el nivel 3.
+- Tormenta: base 4–8 % (antes 2–6 %: valía la mitad que Invierno gélido con el mismo coste); 5–9 % → 6–10 %, recarga 4 en el nivel 3.
+Números provisionales: se reequilibrarán.

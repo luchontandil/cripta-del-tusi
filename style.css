@@ -774,6 +774,9 @@ summary{cursor:var(--cursor-hot)}
 #clock,#seconds,.turn-art,.voter,.class-card .class-art,.event-art,.gameover-skull{border-radius:50%!important}
 .route-node{border-radius:0!important}
 html{image-rendering:pixelated}
+/* Hueco fijo para la barra de desplazamiento: al acabar un combate la página cambia de alto un instante y, sin esto,
+   la barra aparecía y desaparecía y todo (tablero incluido) saltaba de ancho. */
+html{scrollbar-gutter:stable}
 body{
   font-family:var(--font-ui);font-size:17px;letter-spacing:.02em;
   -webkit-font-smoothing:none;-moz-osx-font-smoothing:unset;font-smooth:never;

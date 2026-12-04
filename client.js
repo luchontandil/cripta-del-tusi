@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=263';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=263';
-import {setupSfx} from './music.js?v=263';
-import {icon} from './icons.js?v=263';
-import {openMapEditor} from './mapeditor.js?v=263';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=264';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=264';
+import {setupSfx} from './music.js?v=264';
+import {icon} from './icons.js?v=264';
+import {openMapEditor} from './mapeditor.js?v=264';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=263').then(({createIso})=>{
+import('./isometric.js?v=264').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=263',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=264',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1378,6 +1378,8 @@ function initiative(turn){
     return li;
   });
 }
+/** Vista de la ficha del héroe: 'gear' (equipamiento) o 'stats' (estadísticas). */
+let gearView='gear';
 function panel(title,iconName){
   const box=document.createElement('section');
   box.className='panel inventory-panel';
@@ -1679,12 +1681,25 @@ function renderInventory(player){
   const choosing=lootReady()&&!state.picks.includes(player.id);
   rewards.hidden=!choosing;
   if(state.phase==='lobby'){holder.replaceChildren();rewards.replaceChildren();return;}
-  const gear=panel('Nivel '+player.level,'level');
+  // Ficha con pestañas de carpeta: equipamiento o estadísticas en el mismo sitio (mismo alto en las dos vistas).
+  const gear=document.createElement('section');
+  gear.className='panel inventory-panel gear-panel view-'+gearView;
+  const gearTab=(id,label,iconName)=>{
+    const b=btn('',()=>{gearView=id;gear.className='panel inventory-panel gear-panel view-'+id;
+      gear.querySelectorAll('.gear-tab').forEach(t=>{const on=t.dataset.view===id;t.classList.toggle('on',on);t.setAttribute('aria-selected',String(on));});});
+    b.className='gear-tab'+(gearView===id?' on':'');b.dataset.view=id;
+    b.setAttribute('role','tab');b.setAttribute('aria-selected',String(gearView===id));
+    b.append(icon(iconName),label);
+    return b;
+  };
+  const gearTabs=h('div','gear-tabs',gearTab('gear','Equipamiento','ward'),gearTab('stats','Estadísticas','info'));
+  gearTabs.setAttribute('role','tablist');
+  gear.append(gearTabs);
   const xp=document.createElement('progress');
   xp.max=100;
   xp.value=player.xp||0;
   xp.setAttribute('aria-label','Experiencia');
-  const xpLabel=h('small','xp-label',icon('xp'),(player.xp||0)+' / 100 XP');
+  const xpLabel=h('small','xp-label',icon('level'),h('b',null,'Nivel '+player.level),' · ',(player.xp||0)+' / 100 XP');
   gear.append(h('div','xp-row',xp,xpLabel));
   // Equipo al estilo Diablo / Path of Exile: las ranuras rodean la silueta del personaje.
   const gearGrid=document.createElement('div');
@@ -1704,7 +1719,8 @@ function renderInventory(player){
     }
     gearGrid.append(tile);
   }
-  gear.append(gearGrid);
+  const gearViews=h('div','gear-views',h('div','gear-view gear-view-gear',gearGrid));
+  gear.append(gearViews);
   const bag=panel('Mochila','bag');
   const bagGrid=document.createElement('div');
   bagGrid.className='bag-grid';
@@ -1741,13 +1757,12 @@ function renderInventory(player){
   gold.replaceChildren(icon('gold'),h('b',null,String(player.gold)),' tusi');
   bag.append(gold);
   if(trading&&others.length&&player.gold>0)bag.append(giveTusi(player,others));
-  const sheet=panel('Estadísticas','info');
   // En combate, la unidad real (con su vida actual); fuera, lo que daría su equipo ahora mismo.
   const unitNow=state.units.find(u=>u.id===player.id&&!u.enemy);
   const me=unitNow&&state.phase==='combat'?unitNow:{...heroStats(player),hp:unitNow?.hp,level:player.level};
   if(me.hp===undefined)me.hp=me.max;
-  sheet.append(h('div','tip-stats hero-sheet',...heroStatRows(me,true)));
-  holder.replaceChildren(gear,bag,sheet);
+  gearViews.append(h('div','gear-view gear-view-stats',h('div','tip-stats hero-sheet',...heroStatRows(me,true))));
+  holder.replaceChildren(gear,bag);
   if(rewards.hidden){rewards.replaceChildren();return;}
   const loot=panel('Botín · Elige una recompensa','xp');
   loot.classList.add('loot-panel');

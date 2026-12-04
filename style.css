@@ -1909,3 +1909,31 @@ body.in-forge .forge-bar,body.in-forge .forge-scroll,body.in-forge .shop-footer{
 .forge-grid .forge-button b{display:inline-flex;align-items:center;gap:2px}
 .forge-grid .forge-button b .icon{width:11px;height:11px}
 body.in-forge .shop-footer{margin-top:0}
+
+/* ── Ficha del héroe: pestañas de carpeta Equipamiento / Estadísticas ── */
+.gear-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:-2px 0 0;border-bottom:1px solid #f2cd8a55}
+.gear-tab{display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:6px 8px;margin-bottom:-1px;
+  border:1px solid #ffffff1c;border-bottom-color:#f2cd8a55;border-radius:8px 8px 0 0!important;background:#0d0a13;color:var(--muted);
+  font-size:.84rem;font-weight:700;line-height:1.1}
+.gear-tab .icon{width:15px;height:15px;flex:none}
+.gear-tab:hover{color:var(--paper);background:#16111f}
+.gear-tab.on{color:var(--gold);background:linear-gradient(180deg,#2a2034,#1a1424);border-color:#f2cd8a55;border-bottom-color:transparent;box-shadow:0 -2px 0 var(--gold) inset}
+.gear-panel .xp-row{margin-top:8px}
+.xp-label b{color:var(--gold);font-weight:800}
+/* Las dos vistas ocupan la misma celda: la ficha mide lo que la más alta, cambie la que cambie. */
+.gear-views{display:grid}
+.gear-view{grid-area:1/1;min-width:0}
+.gear-panel.view-gear .gear-view-stats,.gear-panel.view-stats .gear-view-gear{visibility:hidden;pointer-events:none}
+.gear-view-stats .hero-sheet{margin-top:6px}
+.gear-tabs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.gear-tab{min-width:0;padding:6px 4px;gap:4px;font-size:clamp(.66rem,.62vw,.82rem)}
+.gear-tab .icon{width:13px;height:13px}
+/* La ficha mide lo que el muñeco del equipo en cualquier resolución; las estadísticas se ajustan a ese alto. */
+.gear-views{position:relative}
+.gear-view-stats{position:absolute;inset:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#f2cd8a55 transparent}
+.gear-view-stats .hero-sheet{margin-top:4px}
+.gear-view-stats .hero-sheet .tip-row{padding-block:2px;min-height:0;font-size:.78rem}
+.gear-view-stats .hero-sheet .tip-row{padding:1px 2px;line-height:1.15}
+.gear-view-stats .hero-sheet .tip-value{font-size:.86rem}
+.gear-view-stats .hero-sheet .tip-label{font-size:.74rem}
+.gear-view-stats .hero-sheet .icon{width:12px;height:12px}

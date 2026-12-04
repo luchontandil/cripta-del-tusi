@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=262';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=262';
-import {setupSfx} from './music.js?v=262';
-import {icon} from './icons.js?v=262';
-import {openMapEditor} from './mapeditor.js?v=262';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=263';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=263';
+import {setupSfx} from './music.js?v=263';
+import {icon} from './icons.js?v=263';
+import {openMapEditor} from './mapeditor.js?v=263';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=262').then(({createIso})=>{
+import('./isometric.js?v=263').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=262',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=263',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1845,12 +1845,60 @@ function renderShop(box){
 }
 /** Forja: re-tirar stats o subir la rareza de cualquier objeto (equipado o en la mochila). */
 let forgeTab='equipped';
+/** Carta de forja: objeto con sus prefijos y sufijos agrupados y los botones de forja (iluminan lo que cambiaría). */
+function forgeCard(item,player,{compact=false,worn=false}={}){
+  const card=lootCard(item,player);
+  card.querySelectorAll('button').forEach(b=>b.remove());
+  card.classList.add('forge-card');
+  if(compact){
+    const [art,title,type]=[card.querySelector('.loot-icon'),card.querySelector('h4'),card.querySelector(':scope>small')];
+    card.prepend(h('div','shop-card-head',art,h('div','shop-card-title',title,type)));
+  }
+  // Prefijos y sufijos agrupados y con título, para ver qué se va a re-tirar.
+  card.querySelector('.affix-list')?.replaceWith(affixList(item,'stat-list',true));
+  // Marcar los modificadores que «Pulir» puede subir de tier.
+  const sorted=[...item.affixes].sort((a,b)=>a.type===b.type?0:a.type==='prefix'?-1:1);
+  const canPolish=new Set(polishable(item));
+  card.querySelectorAll('.affix-list li.affix').forEach((li,i)=>{if(canPolish.has(sorted[i]))li.classList.add('can-polish');});
+  // Huecos de la vista previa ya reservados (invisibles): al pasar el ratón solo se iluminan, la carta no cambia de alto.
+  const list=card.querySelector('.affix-list');
+  if(list)list.append(h('li','forge-ghost upgrade-ghost',forgeBlock(item,'upgrade')?' ':'+ 1 prefijo o sufijo nuevo'));
+  const holes=card.querySelector('.item-holes');
+  if(holes&&!forgeBlock(item,'socket'))holes.append(h('b','hole forge-ghost socket-ghost','◇'));
+  // Lo equipado no se compara consigo mismo; en la forja compacta no hay sitio para la comparación.
+  if(worn||compact)card.querySelector('.loot-comparison')?.remove();
+  const short={reroll:'Todo',prefix:'Prefijos',suffix:'Sufijos',upgrade:'Rareza',socket:'Hueco',polish:'Pulir'};
+  const buttons=Object.entries(forgeModes).map(([mode,info])=>{
+    const blocked=forgeBlock(item,mode),cost=forgeCost(item,mode);
+    const b=actionButton('','forge',{item:item.id,mode});
+    b.className='forge-button'+(mode==='upgrade'?' primary':'');
+    b.append(h('span',null,compact?short[mode]:info.name),h('b',null,icon('gold'),String(cost)));
+    b.title=(blocked||info.text);
+    b.disabled=!!blocked||player.gold<cost;
+    // Al pasar el ratón se ilumina lo que cambiaría.
+    const on=()=>card.classList.add('forge-preview-'+mode),off=()=>card.classList.remove('forge-preview-'+mode);
+    b.addEventListener('pointerenter',on);b.addEventListener('pointerleave',off);
+    b.addEventListener('focus',on);b.addEventListener('blur',off);
+    return b;
+  });
+  const actions=h('div','forge-actions',...buttons);
+  if(!compact)card.append(h('p','forge-hint',icon('info'),'Pasa el ratón por una opción: se ilumina lo que se va a re-tirar.'));
+  return {card,actions};
+}
 function renderForge(box){
   const player=state.players.find(p=>p.id===session.id);
   const worn=Object.values(player.equipment).filter(i=>i?.kind==='gear');
   const packed=player.bag.filter(i=>i?.kind==='gear');
-  if(forgeTab==='equipped'&&!worn.length&&packed.length)forgeTab='bag';
-  const items=forgeTab==='equipped'?worn:packed;
+  // Como la tienda: sin columna izquierda y todo en una pantalla (las cartas tienen su propio scroll).
+  document.body.classList.add('in-forge');
+  const ready=state.ready||[];
+  const me=ready.includes(player.id);
+  const readyButton=btn('',()=>send({type:'ready'}));
+  readyButton.className=me?'ready-button done':'primary ready-button';
+  readyButton.append(icon(me?'check':'play'),me?'Listo · esperando al grupo':'Listo para seguir');
+  const party=h('div','ready-party',...state.players.map(p=>h('span','ready-chip'+(ready.includes(p.id)?' on':'')+(p.away?' away':''),unitArt(p),p.name,p.away?h('span','away-tag','sin conexión'):null)));
+  const footer=h('div','shop-footer',party,readyButton,waitNote(ready.length));
+  const wallet=h('div','shop-wallet',icon('gold'),h('b',null,String(player.gold)),' tusi disponibles');
   const tab=(id,label,count,iconName)=>{
     const b=btn('',()=>{forgeTab=id;renderForge(box);});
     b.className='forge-tab'+(forgeTab===id?' on':'');
@@ -1858,54 +1906,14 @@ function renderForge(box){
     b.append(icon(iconName),label,h('small',null,String(count)));
     return b;
   };
+  if(forgeTab==='equipped'&&!worn.length&&packed.length)forgeTab='bag';
+  const items=forgeTab==='equipped'?worn:packed;
   const tabs=h('div','forge-tabs',tab('equipped','Equipado',worn.length,'ward'),tab('bag','Mochila',packed.length,'bag'));
   tabs.setAttribute('role','tablist');
-  const cards=items.map(item=>{
-    const card=lootCard(item,player);
-    card.querySelectorAll('button').forEach(b=>b.remove());
-    card.classList.add('forge-card');
-    // Prefijos y sufijos agrupados y con título, para ver qué se va a re-tirar.
-    card.querySelector('.affix-list')?.replaceWith(affixList(item,'stat-list',true));
-    // Marcar los modificadores que «Pulir» puede subir de tier.
-    const sorted=[...item.affixes].sort((a,b)=>a.type===b.type?0:a.type==='prefix'?-1:1);
-    const canPolish=new Set(polishable(item));
-    card.querySelectorAll('.affix-list li.affix').forEach((li,i)=>{if(canPolish.has(sorted[i]))li.classList.add('can-polish');});
-    // Huecos de la vista previa ya reservados (invisibles): al pasar el ratón solo se iluminan, la carta no cambia de alto.
-    const list=card.querySelector('.affix-list');
-    if(list)list.append(h('li','forge-ghost upgrade-ghost',forgeBlock(item,'upgrade')?'\u00a0':'+ 1 prefijo o sufijo nuevo'));
-    const holes=card.querySelector('.item-holes');
-    if(holes&&!forgeBlock(item,'socket'))holes.append(h('b','hole forge-ghost socket-ghost','◇'));
-    // Lo equipado no se compara consigo mismo.
-    if(forgeTab==='equipped')card.querySelector('.loot-comparison')?.remove();
-    const buttons=Object.entries(forgeModes).map(([mode,info])=>{
-      const blocked=forgeBlock(item,mode),cost=forgeCost(item,mode);
-      const b=actionButton('','forge',{item:item.id,mode});
-      b.className='forge-button'+(mode==='upgrade'?' primary':'');
-      b.append(h('span',null,info.name),h('b',null,icon('gold'),String(cost)));
-      b.title=blocked||info.text;
-      b.disabled=!!blocked||player.gold<cost;
-      // Al pasar el ratón se ilumina lo que cambiaría.
-      const on=()=>card.classList.add('forge-preview-'+mode),off=()=>card.classList.remove('forge-preview-'+mode);
-      b.addEventListener('pointerenter',on);b.addEventListener('pointerleave',off);
-      b.addEventListener('focus',on);b.addEventListener('blur',off);
-      return b;
-    });
-    card.append(h('p','forge-hint',icon('info'),'Pasa el ratón por una opción: se ilumina lo que se va a re-tirar.'),h('div','forge-actions',...buttons));
-    return card;
-  });
-  const ready=state.ready||[];
-  const me=ready.includes(player.id);
-  const readyButton=btn('',()=>send({type:'ready'}));
-  readyButton.className=me?'ready-button done':'primary ready-button';
-  readyButton.append(icon(me?'check':'play'),me?'Listo · esperando al grupo':'Listo para seguir');
-  const party=h('div','ready-party',...state.players.map(p=>h('span','ready-chip'+(ready.includes(p.id)?' on':'')+(p.away?' away':''),unitArt(p),p.name,p.away?h('span','away-tag','sin conexión'):null)));
-  box.replaceChildren(
-    h('div','journey-head',h('h3',null,icon('forge'),'Forja del herrero'),
-      h('p',null,'Re-tira los PREFIJOS y SUFIJOS de tu equipo o sube su rareza a cambio de tusi. Re-tirar solo prefijos o solo sufijos cuesta algo más; mejorar un objeto normal es barato y cada rareza siguiente cuesta más.')),
-    h('div','shop-wallet',icon('gold'),h('b',null,String(player.gold)),' tusi disponibles'),
-    tabs,
-    cards.length?h('div','loot-cards forge-cards',...cards):h('p','event-text',forgeTab==='equipped'?'No llevas equipo puesto.':'No tienes equipo en la mochila.'),
-    h('div','shop-footer',party,readyButton,waitNote(ready.length)));
+  const empty=()=>h('p','event-text',forgeTab==='equipped'?'No llevas equipo puesto.':'No tienes equipo en la mochila.');
+  const cards=items.map(item=>{const {card,actions}=forgeCard(item,player,{compact:true,worn:forgeTab==='equipped'});card.append(actions);return card;});
+  box.replaceChildren(h('div','shop-bar forge-bar',wallet,tabs,h('span','forge-bar-hint',icon('info'),'Pasa el ratón por una acción: se ilumina lo que cambia')),
+    cards.length?h('div','forge-scroll',h('div','loot-cards shop-cards forge-cards forge-grid',...cards)):empty(),footer);
 }
 const trainingDialog=el('training');
 trainingDialog.addEventListener('cancel',event=>event.preventDefault());
@@ -2305,6 +2313,7 @@ function renderJourney(){
   const show=['map','event','shop','forge','lobby'].includes(state?.phase);
   // En la tienda se oculta la columna izquierda para que quepan los 8 objetos en una sola pantalla.
   document.body.classList.toggle('in-shop',state?.phase==='shop'&&!peek);
+  if(state?.phase!=='forge')document.body.classList.remove('in-forge');
   box.hidden=!show;
   if(!show)return;
   if(state.phase==='lobby'){renderLobby(box);return;}

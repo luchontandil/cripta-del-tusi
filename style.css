@@ -1889,3 +1889,23 @@ body.in-shop .shop-footer{margin-top:0}
 body.in-shop .shop-cards{margin-block:0}
 body.in-shop .shop-sell-hint{margin-top:auto}
 body.in-shop .shop-footer{margin-bottom:auto;padding-top:clamp(4px,1vh,14px)}
+
+/* ── Forja: como la tienda, todo en una pantalla; las cartas con scroll propio ── */
+body.in-forge .layout{grid-template-columns:minmax(0,1fr) minmax(200px,250px);grid-template-areas:"arena inventory"}
+body.in-forge .side-left{display:none}
+body.in-forge #journey{display:flex;flex-direction:column;gap:clamp(6px,1vh,12px);height:calc(100vh - 112px);overflow:hidden;
+  --shop-w:min(100%,calc(5 * clamp(230px,15vw,300px) + 4 * 10px))}
+body.in-forge .forge-bar,body.in-forge .forge-scroll,body.in-forge .shop-footer{width:var(--shop-w);margin-inline:auto}
+.forge-bar{align-items:center}
+.forge-bar .forge-tabs{margin:0;border:0}
+.forge-bar-hint{display:inline-flex;align-items:center;gap:6px;font-size:.76rem;color:#e8dcc0aa;margin-left:auto}
+.forge-bar-hint .icon{width:14px;height:14px}
+.forge-scroll{flex:1;min-height:0;overflow-y:auto;padding:4px 6px 4px 2px;border:1px solid #ffffff10;border-radius:8px;background:#0000002e;
+  scrollbar-width:thin;scrollbar-color:#f2cd8a66 transparent}
+.forge-grid{margin:0;grid-template-columns:repeat(auto-fill,minmax(clamp(230px,15vw,300px),1fr));gap:10px}
+.forge-grid .affix-list.grouped .affix-group{margin:3px 0 0}
+.forge-grid .forge-actions{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.forge-grid .forge-button{padding:.3em .45em;font-size:.74rem;display:flex;justify-content:space-between;gap:4px}
+.forge-grid .forge-button b{display:inline-flex;align-items:center;gap:2px}
+.forge-grid .forge-button b .icon{width:11px;height:11px}
+body.in-forge .shop-footer{margin-top:0}

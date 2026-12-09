@@ -1949,3 +1949,77 @@ body.in-forge .shop-footer{margin-top:0}
 .tc-range.tc-utility .tc-range-label{flex-basis:100%}
 .tc-range.tc-unchanged .tc-range-to{color:#cdbf9f;text-shadow:none}
 .tc-range.tc-unchanged .tc-range-label{color:#ff8f7a}
+
+/* ── Forja: un objeto a la vez en el yunque ── */
+.forge-bench{flex:1;min-height:0;display:grid;gap:clamp(10px,1.4vw,22px);width:var(--shop-w);margin-inline:auto}
+.forge-bench.look-yunque{grid-template-rows:auto minmax(0,1fr)}
+.forge-equipped{display:flex;flex-direction:column;gap:8px;min-height:0;padding:10px;border:1px solid #ffffff14;border-radius:10px;background:#0000003a}
+.forge-equipped h4,.anvil-actions h4{margin:0;display:flex;align-items:center;gap:6px;font-size:.78rem;letter-spacing:.12em;text-transform:uppercase;color:#a8977a}
+.forge-equipped h4 .icon,.anvil-actions h4 .icon{width:15px;height:15px}
+.bench-item-list{display:grid;gap:6px}
+.look-yunque .bench-item-list{grid-template-columns:repeat(9,minmax(0,1fr))}
+.look-yunque .forge-equipped{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px}
+.bench-item{--rarity:#cfc6b8;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 3px;border-radius:8px;border:1px solid #ffffff12;background:#120e19;color:var(--muted);cursor:pointer}
+.bench-item.grade1{--rarity:var(--rarity-uncommon)}.bench-item.grade2{--rarity:var(--rarity-rare)}.bench-item.grade3{--rarity:var(--rarity-epic)}
+.bench-item-icon{display:grid;place-items:center;width:clamp(40px,4.6vh,56px);aspect-ratio:1;border:1px solid var(--rarity);border-radius:7px;background:radial-gradient(circle,color-mix(in srgb,var(--rarity) 22%,#15111f),#0d0b14 75%)}
+.bench-item-icon .equipment-icon{width:86%;height:86%}
+.bench-item-slot{font-size:.66rem;font-weight:700}
+.bench-item.empty{opacity:.35;cursor:default}.bench-item.empty .bench-item-icon{border-style:dashed;border-color:#ffffff30;background:none}
+.bench-item:not(.empty):hover{border-color:#ffffff40;color:var(--paper)}
+.bench-item.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 16px #f2cd8a44;color:var(--gold)}
+.forge-equipped-hint{margin:0;display:flex;align-items:center;gap:6px;font-size:.72rem;color:var(--muted)}
+.forge-equipped-hint .icon{width:14px;height:14px}
+.forge-anvil{min-height:0;display:flex;flex-direction:column;gap:10px;padding:clamp(10px,1.4vh,18px);border-radius:12px;border:1px solid #f2cd8a30;
+  background:radial-gradient(ellipse at 50% 0%,#3a1f1455,transparent 60%),#0c0910;box-shadow:inset 0 0 40px #00000080;overflow:auto}
+.forge-anvil.empty{align-items:center;justify-content:center;text-align:center;border:2px dashed #f2cd8a40}
+.forge-anvil.empty strong{font-size:1.25rem;color:var(--gold)}
+.forge-anvil.empty p{margin:0;color:var(--muted);max-width:36ch}
+.anvil-art{display:grid;place-items:center;width:clamp(80px,12vh,130px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#ff7a3a33,transparent 70%)}
+.anvil-art .icon{width:60%;height:60%;color:#f2a86a;filter:drop-shadow(0 0 10px #ff7a3a88)}
+.forge-anvil.drop-valid{border-color:var(--gold);box-shadow:inset 0 0 40px #00000080,0 0 0 2px #f2cd8a66}
+.forge-anvil.drop-target{background:radial-gradient(ellipse at 50% 30%,#ff7a3a40,transparent 70%),#140d10}
+.anvil-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.anvil-where{display:inline-flex;align-items:center;gap:6px;font-size:.76rem;color:var(--muted);font-weight:700}
+.anvil-where .icon{width:14px;height:14px}
+.anvil-clear{padding:.3em .7em;font-size:.74rem}
+.anvil-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:clamp(12px,1.6vw,26px);align-items:start}
+.anvil-card{margin:0}
+.anvil-card .loot-icon{width:clamp(72px,10vh,110px);height:clamp(72px,10vh,110px)}
+.anvil-card h4{font-size:clamp(1.05rem,1.4vw,1.4rem)}
+.anvil-actions{display:flex;flex-direction:column;gap:8px}
+.anvil-actions .forge-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.anvil-actions .forge-button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:3px 8px;text-align:left;padding:.6em .8em}
+.anvil-actions .forge-button b{display:inline-flex;align-items:center;gap:3px}
+.anvil-actions .forge-button-text{grid-column:1/-1;font-size:.7rem;font-weight:400;line-height:1.3;opacity:.82;white-space:normal}
+.anvil-actions .forge-hint{margin:2px 0 0}
+.look-yunque .forge-equipped{grid-template-columns:auto 1fr;grid-template-areas:"t h" "l l"}
+.look-yunque .forge-equipped h4{grid-area:t}
+.look-yunque .forge-equipped .forge-equipped-hint{grid-area:h;justify-self:end}
+.look-yunque .bench-item-list{grid-area:l;min-width:0}
+.forge-anvil:not(.empty) .anvil-body{flex:0 0 auto;margin-block:auto}
+.anvil-card{min-height:clamp(260px,34vh,420px)}
+/* Forja centrada y ajustada a su contenido (sin huecos vacíos) */
+body.in-forge #journey{--forge-w:min(100%,1180px)}
+body.in-forge .forge-bar,body.in-forge .forge-bench,body.in-forge .shop-footer{width:var(--forge-w);margin-inline:auto}
+body.in-forge .forge-bar{margin-top:auto}
+body.in-forge .shop-footer{margin-bottom:auto}
+.forge-bench{flex:0 1 auto}
+.forge-bench.look-yunque{grid-template-rows:auto auto}
+.forge-anvil{flex:0 1 auto}
+.forge-anvil.empty{min-height:clamp(240px,34vh,380px)}
+.forge-anvil:not(.empty) .anvil-body{margin-block:0}
+.anvil-card{min-height:0}
+.anvil-body{align-items:stretch}
+.look-yunque .bench-item-list{grid-template-columns:repeat(9,minmax(0,92px));justify-content:center}
+@media (max-height:820px){
+  .anvil-actions .forge-button-text{display:none}
+  .anvil-actions .forge-button{padding:.45em .7em}
+  .anvil-actions h4{display:none}
+  .anvil-card .loot-icon{width:56px;height:56px}
+  .bench-item-icon{width:36px}
+  .bench-item{padding:4px 3px}
+  .forge-equipped{padding:6px 10px;gap:5px}
+  .forge-anvil{padding:8px 10px;gap:6px}
+  .anvil-card{padding:8px 10px}
+  body.in-forge .forge-bar-hint{display:none}
+}

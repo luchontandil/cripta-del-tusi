@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=267';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=267';
-import {setupSfx} from './music.js?v=267';
-import {icon} from './icons.js?v=267';
-import {openMapEditor} from './mapeditor.js?v=267';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=268';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=268';
+import {setupSfx} from './music.js?v=268';
+import {icon} from './icons.js?v=268';
+import {openMapEditor} from './mapeditor.js?v=268';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=267').then(({createIso})=>{
+import('./isometric.js?v=268').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=267',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=268',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1905,11 +1905,10 @@ function forgeCard(item,player,{compact=false,worn=false}={}){
   if(!compact)card.append(h('p','forge-hint',icon('info'),'Pasa el ratón por una opción: se ilumina lo que se va a re-tirar.'));
   return {card,actions};
 }
+/** Objeto puesto en el yunque de la forja (solo en este cliente). */
+let forgePick=null;
 function renderForge(box){
   const player=state.players.find(p=>p.id===session.id);
-  const worn=Object.values(player.equipment).filter(i=>i?.kind==='gear');
-  const packed=player.bag.filter(i=>i?.kind==='gear');
-  // Como la tienda: sin columna izquierda y todo en una pantalla (las cartas tienen su propio scroll).
   document.body.classList.add('in-forge');
   const ready=state.ready||[];
   const me=ready.includes(player.id);
@@ -1919,21 +1918,46 @@ function renderForge(box){
   const party=h('div','ready-party',...state.players.map(p=>h('span','ready-chip'+(ready.includes(p.id)?' on':'')+(p.away?' away':''),unitArt(p),p.name,p.away?h('span','away-tag','sin conexión'):null)));
   const footer=h('div','shop-footer',party,readyButton,waitNote(ready.length));
   const wallet=h('div','shop-wallet',icon('gold'),h('b',null,String(player.gold)),' tusi disponibles');
-  const tab=(id,label,count,iconName)=>{
-    const b=btn('',()=>{forgeTab=id;renderForge(box);});
-    b.className='forge-tab'+(forgeTab===id?' on':'');
-    b.setAttribute('role','tab');b.setAttribute('aria-selected',String(forgeTab===id));
-    b.append(icon(iconName),label,h('small',null,String(count)));
+  // Qué hay en el yunque: un objeto tuyo (equipado o en la mochila). Si ya no existe (vendido, dado...), se vacía.
+  const find=id=>Object.values(player.equipment).find(i=>i?.id===id)||player.bag.find(i=>i?.id===id);
+  const item=forgePick&&find(forgePick)?.kind==='gear'?find(forgePick):null;
+  if(!item)forgePick=null;
+  const put=id=>{forgePick=id;hideUnit();renderForge(box);};
+  // Tu equipo puesto: se pulsa o se arrastra al yunque.
+  const wornTile=([slot,it])=>{
+    const b=btn('',()=>it&&put(it.id));
+    b.className='bench-item '+(it?rarityTone(it):'empty')+(it&&it.id===forgePick?' on':'');
+    b.disabled=!it;
+    b.dataset.name=it?.name||'';
+    b.append(h('span','bench-item-icon',it?itemIcon(it):equipmentIcon(slot)),h('span','bench-item-slot',equipSlots[slot]||slot));
+    if(it){b.onpointerenter=()=>{if(!drag)itemTip(it,b.getBoundingClientRect());};b.onpointerleave=hideUnit;draggable(b,{from:'forge',item:it.id});}
     return b;
   };
-  if(forgeTab==='equipped'&&!worn.length&&packed.length)forgeTab='bag';
-  const items=forgeTab==='equipped'?worn:packed;
-  const tabs=h('div','forge-tabs',tab('equipped','Equipado',worn.length,'ward'),tab('bag','Mochila',packed.length,'bag'));
-  tabs.setAttribute('role','tablist');
-  const empty=()=>h('p','event-text',forgeTab==='equipped'?'No llevas equipo puesto.':'No tienes equipo en la mochila.');
-  const cards=items.map(item=>{const {card,actions}=forgeCard(item,player,{compact:true,worn:forgeTab==='equipped'});card.append(actions);return card;});
-  box.replaceChildren(h('div','shop-bar forge-bar',wallet,tabs,h('span','forge-bar-hint',icon('info'),'Pasa el ratón por una acción: se ilumina lo que cambia')),
-    cards.length?h('div','forge-scroll',h('div','loot-cards shop-cards forge-cards forge-grid',...cards)):empty(),footer);
+  const wornList=h('div','bench-item-list',...Object.keys(equipSlots).map(k=>[k,player.equipment[k]]).map(wornTile));
+    const equipped=h('section','forge-equipped',h('h4',null,icon('ward'),'Tu equipo'),wornList,
+    h('p','forge-equipped-hint',icon('bag'),'Lo de la mochila: arrástralo al yunque.'));
+  // El yunque: vacío, pide un objeto; con objeto, lo enseña en grande con las acciones de forja.
+  let anvil;
+  if(!item){
+    anvil=h('section','forge-anvil empty',h('div','anvil-art',icon('forge')),
+      h('strong',null,'Pon un objeto en el yunque'),
+      h('p',null,'Pulsa o arrastra una pieza de tu equipo, o arrastra una desde la mochila.'));
+  }else{
+    const worn=Object.values(player.equipment).some(i=>i?.id===item.id);
+    const {card,actions}=forgeCard(item,player,{worn:true});
+    card.classList.add('anvil-card');
+    card.querySelector('.forge-hint')?.remove();
+    actions.querySelectorAll('.forge-button').forEach((b,i)=>{const [mode,info]=Object.entries(forgeModes)[i];
+      b.append(h('small','forge-button-text',forgeBlock(item,mode)||info.text));});
+    const clear=btn('',()=>put(null));clear.className='ghost anvil-clear';clear.append('✕ Quitar del yunque');
+    anvil=h('section','forge-anvil',h('div','anvil-top',h('span','anvil-where',icon(worn?'ward':'bag'),worn?'Equipado':'De la mochila'),clear),
+      h('div','anvil-body',card,h('div','anvil-actions',h('h4',null,icon('forge'),'¿Qué le haces?'),actions,
+        h('p','forge-hint',icon('info'),'Pasa el ratón por una opción: en la carta se ilumina lo que cambia.'))));
+  }
+  dropZone(anvil,p=>p.from==='forge'||(p.from==='bag'&&p.kind==='gear')||p.from==='gear',p=>{
+    const id=p.item||player.equipment[p.slot]?.id;if(id)put(id);},()=> 'Poner en el yunque');
+  box.replaceChildren(h('div','shop-bar forge-bar',wallet,h('span','forge-bar-hint',icon('forge'),'Forja una pieza a la vez')),
+    h('div','forge-bench look-yunque',equipped,anvil),footer);
 }
 const trainingDialog=el('training');
 trainingDialog.addEventListener('cancel',event=>event.preventDefault());

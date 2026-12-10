@@ -816,8 +816,8 @@ export const actFloor=floor=>floor-actStart(actOf(floor));
 // (10/12/2026). Mientras el Cementerio y el Santuario no tengan losetas, enemigos ni jefes propios, los tres actos usan
 // la cripta y su fauna (PROVISIONAL): al hacer cada acto se cambian su bioma, su fauna y sus jefes aquí.
 export const actNames=['El Cementerio','La Cripta','El Santuario arcano'];
-/** Ambientación de cada acto (provisional: todo cripta hasta tener `graveyard` y `arcane`). */
-export const actBiomes=['crypt','crypt','crypt'];
+/** Ambientación de cada acto: cementerio, cripta y (provisional, hasta tener `arcane`) cripta. */
+export const actBiomes=['graveyard','crypt','crypt'];
 /** Fauna de cada acto: cuerpo a cuerpo, a distancia, élite y refuerzo de élite (provisional, con lo que ya existe). */
 const fauna=[
   {melee:['skeleton','bat'],ranged:['skull'],elite:'worm',extra:'slime'},
@@ -983,7 +983,9 @@ export function roomForms(extra=0,rng=Math.random){
 /** Nombres de sala por ambientación: se combinan al azar. */
 const roomNames={
   crypt:[['Galería','Osario','Capilla','Pasaje','Cámara','Nave','Sepulcro','Calabozo','Cripta','Mazmorra'],
-    ['de los ecos','del silencio','de los pilares','de las cadenas','del guardián','de huesos','sin nombre','de la vela negra','del carcelero','del eco roto']]
+    ['de los ecos','del silencio','de los pilares','de las cadenas','del guardián','de huesos','sin nombre','de la vela negra','del carcelero','del eco roto']],
+  graveyard:[['Camposanto','Fosa','Senda','Parcela','Arboleda','Panteón','Osario','Huerto','Claro','Hilera'],
+    ['de los cuervos','de la niebla','de los olvidados','del sepulturero','de las cruces','de los sauces muertos','sin lápida','del ángel roto','de la verja','de las hojas secas']]
 };
 /** Estilos de sala: cada uno coloca los obstáculos con reglas distintas y al azar. */
 const roomStyles={
@@ -1266,7 +1268,9 @@ export function enemyScaling(floor,heroes){
 export const MAP_LIMITS={minW:6,maxW:20,minH:5,maxH:14};
 export const ROOM_KINDS={any:'Cualquiera',normal:'Normal',elite:'Élite',boss:'Jefe'};
 export const obstacleNames={
-  crypt:['Columna rota','Sarcófago con velas','Huesos y escombros']
+  crypt:['Columna rota','Sarcófago con velas','Huesos y escombros'],
+  // Provisional: los modelos de la cripta, hasta tener lápidas, cruces y árboles secos propios.
+  graveyard:['Columna rota','Sarcófago con velas','Huesos y escombros']
 };
 let customMaps=[];
 /** Lista de mapas creados que usa el juego (el servidor y el modo solitario la cargan al empezar). */

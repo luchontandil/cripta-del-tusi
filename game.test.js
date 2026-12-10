@@ -819,8 +819,8 @@ test('Valkyria: Estocada empuja la línea, Liberación aparta alrededor, choques
 });
 
 test('cada acto tiene su ambientación, su fauna y salas generadas al azar',()=>{
-  // Provisional (docs/actos.md): los tres actos usan la cripta hasta tener el Cementerio y el Santuario arcano.
-  assert.deepEqual(actBiomes,['crypt','crypt','crypt']);
+  // docs/actos.md: Cementerio, Cripta y (provisional, hasta tener el Santuario arcano) cripta.
+  assert.deepEqual(actBiomes,['graveyard','crypt','crypt']);
   const looks=act=>new Set(Array.from({length:8},(_,i)=>encounter(actStart(act)+1+i,4,{elite:i%3===0})).flat().map(u=>u.look));
   const [graveyard,crypt,arcane]=[looks(1),looks(2),looks(3)];
   assert.ok(graveyard.has('skeleton')&&graveyard.has('bat'));

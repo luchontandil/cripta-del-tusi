@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=269';
-import {teamTint} from './engine.js?v=269';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=270';
+import {teamTint} from './engine.js?v=270';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -43,9 +43,10 @@ const flatTile=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
 const waterGeometry=new T.PlaneGeometry(1,1,6,6).rotateX(-Math.PI/2);
 let waterMaterial=null;
 /** Agua animada: olas suaves, reflejos y espuma en los bordes de la casilla. */
-/** Colores del líquido por bioma (hoy solo el agua de la cripta). */
+/** Colores del líquido por bioma: agua de la cripta y charcos turbios del cementerio. */
 const liquids={
-  crypt:{deep:[.02,.13,.24],mid:[.06,.36,.52],sky:[.55,.75,.95],foam:[.85,.95,1],glow:0}
+  crypt:{deep:[.02,.13,.24],mid:[.06,.36,.52],sky:[.55,.75,.95],foam:[.85,.95,1],glow:0},
+  graveyard:{deep:[.05,.07,.05],mid:[.2,.25,.21],sky:[.52,.58,.55],foam:[.68,.71,.64],glow:0}    // charco turbio
 };
 const waterMaterials={};
 function makeWater(clockUniform,mode='crypt'){
@@ -176,6 +177,206 @@ const logical=(state,pos)=>new T.Vector3(pos%state.width-(state.width-1)/2,0,Mat
 const random=(seed,i)=>((Math.imul(i+7,2654435761)^seed)>>>0)/4294967296;
 const look=u=>u.look||u.classId;
 
+// ───────────────────────── Cementerio (bioma `graveyard`, Acto 1) ─────────────────────────
+// Día nublado en verdes y grises (concepto en docs/actos/). En vez de losetas con juntas, el suelo es una sola malla con
+// una textura pintada al cargar la sala: hierba de base, manchas de tierra y un camino de cemento roto, con una
+// cuadrícula muy tenue. Alrededor, el terreno sigue y se funde con la niebla, con lápidas, cruces, árboles secos y vallas.
+/** Biomas «abiertos»: suelo continuo y escenario alrededor en lugar de muros y fondo negro. */
+const openBiomes={graveyard:{
+  fog:'#7f877d',                                   // color de la niebla y del fondo
+  textures:{grass:'tiles/graveyard_grass.jpg',dirt:'tiles/graveyard_dirt.jpg',cement:'tiles/graveyard_cement.jpg'},
+  // Luz de día nublado: cielo, suelo, intensidad; luz principal, intensidad; relleno, intensidad.
+  mood:['#dfe6df','#353d31',1.75,'#eef1f2',1.05,'#a9b8b0',.55],
+  edge:'#4a4234',                                  // tierra del canto del tablero
+  props:{stone:'#8a8f8a',stoneDark:'#5f655f',wood:'#4f4538',woodDark:'#3a3229',bush:'#55614a',iron:'#2e302e'}
+}};
+const groundImages={};
+/** Imagen de una textura de suelo (se carga una vez y se comparte). */
+function groundImage(src){
+  if(!groundImages[src]){
+    const img=new Image();img.decoding='async';
+    groundImages[src]={img,ready:new Promise(res=>{img.onload=()=>res(img);img.onerror=()=>res(null);})};
+    img.src=src;
+  }
+  return groundImages[src].ready;
+}
+const groundTextures={};
+/** Textura repetible de three.js para el terreno de fuera del tablero. */
+function groundRepeat(src){
+  if(groundTextures[src])return groundTextures[src];
+  const t=new T.TextureLoader().load(src);
+  t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;
+  return groundTextures[src]=t;
+}
+/**
+ * Pinta el suelo de un bioma abierto en un canvas: una casilla = `S` píxeles. Hierba de base, tierra en manchas suaves
+ * (máscara de degradados radiales), un camino de cemento que cruza el tablero por casillas libres con bordes
+ * irregulares, sombra bajo los obstáculos y una cuadrícula muy tenue. Todo sale de la semilla del mapa.
+ */
+async function paintOpenGround(canvas,state,info){
+  const S=canvas.width/state.width,w=state.width,h=state.height,seed=state.mapSeed||1;
+  const [grass,dirt,cement]=await Promise.all([info.textures.grass,info.textures.dirt,info.textures.cement].map(groundImage));
+  const ctx=canvas.getContext('2d');
+  const pattern=(img,cells)=>{
+    if(!img)return '#56604a';
+    const p=ctx.createPattern(img,'repeat');p.setTransform(new DOMMatrix().scale(cells*S/img.width));return p;
+  };
+  ctx.fillStyle=pattern(grass,3);ctx.fillRect(0,0,canvas.width,canvas.height);
+  /** Capa de una textura recortada por una máscara que dibuja `shape` (en blanco). */
+  const layer=(img,cells,shape,blur)=>{
+    const c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;
+    const m=c.getContext('2d');m.filter=blur?`blur(${blur}px)`:'none';shape(m);m.filter='none';
+    m.globalCompositeOperation='source-in';
+    const p=img?m.createPattern(img,'repeat'):'#5a5040';if(img)p.setTransform(new DOMMatrix().scale(cells*S/img.width));
+    m.fillStyle=p;m.fillRect(0,0,c.width,c.height);
+    ctx.drawImage(c,0,0);
+  };
+  const walls=new Set(state.walls||[]),holes=new Set(state.voids||[]),water=new Set(state.water||[]);
+  // Manchas de tierra.
+  layer(dirt,2.5,m=>{
+    const n=Math.round(w*h/9)+3;
+    for(let i=0;i<n;i++){
+      const x=random(seed,i*5+1)*canvas.width,y=random(seed,i*5+2)*canvas.height,r=(.7+random(seed,i*5+3)*1.6)*S;
+      const g=m.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.6,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');
+      m.fillStyle=g;m.fillRect(x-r,y-r,r*2,r*2);
+    }
+    // Tierra removida alrededor de los obstáculos y de los charcos.
+    for(const pos of [...walls,...water]){
+      const x=(pos%w+.5)*S,y=(Math.floor(pos/w)+.5)*S,r=S*1.05;
+      const g=m.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');
+      m.fillStyle=g;m.fillRect(x-r,y-r,r*2,r*2);
+    }
+  });
+  // Camino de cemento roto: cruza el tablero de un lado a otro por casillas libres, con algún desvío.
+  const path=[];
+  let y=Math.floor(random(seed,77)*h);
+  for(let x=0;x<w;x++){
+    if(random(seed,x+300)<.28)y=Math.max(0,Math.min(h-1,y+(random(seed,x+400)<.5?-1:1)));
+    path.push(y*w+x);
+    if(random(seed,x+500)<.22&&y+1<h)path.push((y+1)*w+x);
+  }
+  for(let i=0;i<Math.round(w*h/14);i++)path.push(Math.floor(random(seed,i+900)*w*h));     // losas sueltas
+  layer(cement,2,m=>{
+    m.fillStyle='#fff';
+    for(const pos of path){
+      if(walls.has(pos)||holes.has(pos)||water.has(pos))continue;
+      const cx=(pos%w+.5)*S,cy=(Math.floor(pos/w)+.5)*S,k=pos*13;
+      m.beginPath();
+      for(let a=0;a<10;a++){                                 // polígono irregular, más o menos del tamaño de la casilla
+        const ang=a/10*Math.PI*2,r=S*(.42+random(seed,k+a)*.2);
+        m.lineTo(cx+Math.cos(ang)*r*1.1,cy+Math.sin(ang)*r);
+      }
+      m.closePath();m.fill();
+    }
+  },2.5);
+  // Sombra suave al pie de los obstáculos.
+  for(const pos of walls){
+    const x=(pos%w+.5)*S,y=(Math.floor(pos/w)+.62)*S,r=S*.75;
+    const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(20,24,18,.45)');g.addColorStop(1,'rgba(20,24,18,0)');
+    ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  // Cuadrícula muy tenue: se intuye sin cortar el terreno.
+  ctx.strokeStyle='rgba(24,30,22,.16)';ctx.lineWidth=Math.max(1,S/48);
+  ctx.beginPath();
+  for(let x=1;x<w;x++){ctx.moveTo(x*S,0);ctx.lineTo(x*S,canvas.height);}
+  for(let z=1;z<h;z++){ctx.moveTo(0,z*S);ctx.lineTo(canvas.width,z*S);}
+  ctx.stroke();
+}
+/**
+ * Construye el suelo y el entorno de un bioma abierto: malla única del tablero con la textura pintada, canto de tierra en
+ * los bordes, terreno exterior que se funde con la niebla (shader radial), siluetas alrededor y velos de niebla.
+ * Devuelve los velos para animarlos.
+ */
+function buildOpenGround(stage,state,info,mode){
+  const w=state.width,h=state.height,holes=new Set(state.voids||[]),water=new Set(state.water||[]);
+  const S=64,canvas=document.createElement('canvas');canvas.width=w*S;canvas.height=h*S;
+  const c0=canvas.getContext('2d');c0.fillStyle='#56604a';c0.fillRect(0,0,canvas.width,canvas.height);
+  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+  paintOpenGround(canvas,state,info).then(()=>{tex.needsUpdate=true;});
+  // Malla del tablero: un cuadrado por casilla (sin huecos ni agua), con UV sobre la textura grande.
+  const pos=[],uv=[],idx=[];
+  for(let p=0;p<w*h;p++){
+    if(holes.has(p)||water.has(p))continue;
+    const x=p%w,z=Math.floor(p/w),c=logical(state,p),n=pos.length/3;
+    for(const [dx,dz] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]){
+      pos.push(c.x+dx,0,c.z+dz);uv.push((x+dx+.5)/w,1-(z+dz+.5)/h);
+    }
+    idx.push(n,n+2,n+1,n,n+3,n+2);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  const board=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,roughness:.96,metalness:0}));
+  board.receiveShadow=true;stage.add(board);
+  // Canto de tierra donde el tablero se corta (huecos de la sala y borde exterior): el terreno de fuera va algo más bajo.
+  const ground=(x,z)=>x>=0&&x<w&&z>=0&&z<h&&!holes.has(z*w+x);
+  for(let p=0;p<w*h;p++){
+    if(holes.has(p))continue;
+    const x=p%w,z=Math.floor(p/w),c=logical(state,p);
+    for(const [dx,dz] of [[0,-1],[0,1],[-1,0],[1,0]]){
+      if(ground(x+dx,z+dz))continue;
+      piece(stage,'cube',info.edge,c.x+dx*.5,-.08,c.z+dz*.5,dx?.06:1,.16,dz?.06:1).receiveShadow=true;
+    }
+  }
+  // Terreno exterior: plano grande con la hierba repetida que se funde con la niebla según la distancia al tablero.
+  const radius=Math.hypot(w,h)/2;
+  const outer=new T.MeshStandardMaterial({map:groundRepeat(info.textures.grass),color:'#aab2a2',roughness:1,metalness:0});
+  outer.map=outer.map.clone();outer.map.repeat.set(30,30);outer.map.needsUpdate=true;
+  outer.onBeforeCompile=sh=>{
+    sh.uniforms.fadeColor={value:new T.Color(info.fog)};sh.uniforms.fadeFrom={value:radius*.75};sh.uniforms.fadeTo={value:radius+7};
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;')
+      .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;uniform vec3 fadeColor;uniform float fadeFrom,fadeTo;')
+      .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fadeColor,smoothstep(fadeFrom,fadeTo,length(vWorld.xz)));');
+  };
+  const plane=new T.Mesh(new T.PlaneGeometry(120,120).rotateX(-Math.PI/2),outer);
+  plane.position.y=-.16;plane.receiveShadow=true;stage.add(plane);
+  // Siluetas alrededor: lápidas, cruces, árboles secos, tramos de valla y matorrales, cada vez más velados por la niebla.
+  const fogC=new T.Color(info.fog),tmp=new T.Color();
+  const tone=(hex,d)=>'#'+tmp.set(hex).lerp(fogC,Math.min(.92,Math.max(0,(d-radius*.8)/9))).getHexString();
+  const P=info.props;
+  for(let i=0;i<70;i++){
+    const a=random(state.mapSeed,i*7+11)*Math.PI*2,extra=.8+random(state.mapSeed,i*7+12)**1.4*10;
+    // Fuera del rectángulo del tablero: se sale por el lado que toque del ángulo.
+    const ex=w/2+extra,ez=h/2+extra,t=Math.min(ex/Math.abs(Math.cos(a)||1e-3),ez/Math.abs(Math.sin(a)||1e-3));
+    const x=Math.cos(a)*t,z=Math.sin(a)*t,d=Math.hypot(x,z),kind=random(state.mapSeed,i*7+13),rot=random(state.mapSeed,i*7+14)*Math.PI;
+    const g=new T.Group();g.position.set(x,-.16,z);g.rotation.y=rot;stage.add(g);
+    const add=(shape,color,px,py,pz,sx,sy,sz,rz=0)=>{const m=piece(g,shape,tone(color,d),px,py,pz,sx,sy,sz);m.rotation.z=rz;m.castShadow=d<radius+3;return m;};
+    if(kind<.34){                                   // lápida algo torcida
+      add('cube',P.stone,0,.3,0,.42,.6,.12,(random(state.mapSeed,i)-.5)*.3);add('column',P.stoneDark,0,.62,0,.42,.06,.12);
+    }else if(kind<.48){                             // cruz
+      add('cube',P.stone,0,.42,0,.09,.84,.09);add('cube',P.stone,0,.62,0,.42,.09,.09);add('cube',P.stoneDark,0,.04,0,.3,.08,.3);
+    }else if(kind<.66){                             // árbol seco
+      const s=.8+random(state.mapSeed,i*3)*.9,up=new T.Vector3(0,1,0);
+      add('cone',P.wood,0,1*s,0,.34*s,2*s,.34*s);
+      add('cone',P.woodDark,0,.12*s,0,.6*s,.3*s,.6*s);                // raíces
+      for(let b=0;b<5;b++){                                        // ramas que suben abriéndose
+        const by=(.75+b*.28)*s,ba=b*2.4+rot,len=(.75-b*.08)*s;
+        const dir=new T.Vector3(Math.cos(ba)*.75,.85,Math.sin(ba)*.75).normalize();
+        const br=add('cone',P.woodDark,dir.x*len/2,by+dir.y*len/2,dir.z*len/2,.09*s,len,.09*s);
+        br.quaternion.setFromUnitVectors(up,dir);
+      }
+    }else if(kind<.8){                              // tramo de valla de madera rota
+      for(const px of [-.5,0,.5])add('cube',P.woodDark,px,.3,0,.08,.6,.08,(random(state.mapSeed,i+px*7)-.5)*.25);
+      add('cube',P.wood,0,.42,0,1.15,.07,.05,.06);add('cube',P.wood,0,.2,0,1.1,.06,.05,-.08);
+    }else{                                          // matorral
+      add('orb',P.bush,0,.22,0,.7,.45,.6);add('orb',P.bush,.25,.18,.15,.45,.32,.4);
+    }
+  }
+  // Velos de niebla baja en el borde del tablero (planos con un degradado suave); se mueven en draw().
+  const veil=document.createElement('canvas');veil.width=veil.height=128;
+  const vg=veil.getContext('2d'),grd=vg.createRadialGradient(64,64,0,64,64,64);
+  grd.addColorStop(0,'rgba(235,240,232,.55)');grd.addColorStop(1,'rgba(235,240,232,0)');vg.fillStyle=grd;vg.fillRect(0,0,128,128);
+  const veilTex=new T.CanvasTexture(veil),veils=[];
+  for(let i=0;i<14;i++){
+    const a=i/14*Math.PI*2,r=radius*1.15+random(state.mapSeed,i+2000)*3;
+    const m=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:veilTex,transparent:true,depthWrite:false,opacity:.3}));
+    const s=2.2+random(state.mapSeed,i+2100)*2;m.scale.set(s*1.6,1,s);m.position.set(Math.cos(a)*r,.08+random(state.mapSeed,i+2200)*.2,Math.sin(a)*r);
+    m.renderOrder=3;m.userData={x:m.position.x,z:m.position.z,phase:i*1.7};stage.add(m);veils.push(m);
+  }
+  return veils;
+}
+
 export function createIso(mount,onCell){
   let renderer;
   try{renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});}
@@ -279,6 +480,8 @@ export function createIso(mount,onCell){
   const torches=[];
   const torchLights=[];
   const gasPuffs=[];
+  /** Velos de niebla de los biomas abiertos (buildOpenGround), que se mecen en draw(). */
+  let fogVeils=[];
   // Casilla bajo el ratón: mismo estilo que las de movimiento (relleno tenue + esquinas en «L» que laten), en blanco.
   const hoverMarker=new T.Mesh(flatTile,overlayMaterial('#ffffff',1,.18,1,.38,.19,1.15));
   hoverMarker.visible=false;
@@ -619,6 +822,7 @@ export function createIso(mount,onCell){
   }
   /** HD: muros altos de ladrillo al fondo y decorado (huesos, calaveras, velas, cascotes, charcos). */
   function dressStage(palette,mode,walls,holes,w,h){
+    if(openBiomes[mode])return dressOpen(walls,holes,w,h);
     const brick=tileMaterial(mode,0,WALL_ROW),brick2=tileMaterial(mode,2,WALL_ROW);
     const tall=(x,z,alongX)=>{
       for(let k=0;k<3;k++){
@@ -661,6 +865,28 @@ export function createIso(mount,onCell){
     fxLights.length=0;
     for(let i=0;i<2;i++){const l=new T.PointLight('#ff8a3a',0,5,2);l.position.set(0,-6,0);stage.add(l);fxLights.push(l);}
   }
+  /** Decorado de un bioma abierto: hojas secas, ramitas, piedras y matas de hierba sueltas. Sin velas, pero con el mismo
+   *  juego fijo de luces que dressStage (7 de velas apagadas, 4 de héroes y 2 de efectos) para no recompilar shaders. */
+  function dressOpen(walls,holes,w,h){
+    for(let pos=0;pos<w*h;pos++){
+      if(walls.has(pos)||holes.has(pos)||state.water?.includes(pos)||state.traps?.some(t=>t.pos===pos))continue;
+      const v=random(state.mapSeed,pos+5003),c=logical(state,pos),ox=(random(state.mapSeed,pos+71)-.5)*.55,oz=(random(state.mapSeed,pos+13)-.5)*.55;
+      if(v<.1){                                    // hojas secas
+        for(let i=0;i<4;i++){const l=piece(stage,'cube',['#7a5a32','#8a6a3a','#5e4a2c'][i%3],c.x+ox+(random(state.mapSeed,pos+i*3)-.5)*.35,.008,c.z+oz+(random(state.mapSeed,pos+i*5)-.5)*.35,.09,.01,.06);l.rotation.y=i*1.7+v*20;}
+      }else if(v<.16){                             // ramitas secas
+        for(let i=0;i<2;i++){const b=piece(stage,'column','#4a3e30',c.x+ox,.02,c.z+oz+i*.08,.025,.34,.025);b.rotation.set(Math.PI/2,v*30+i,0);b.castShadow=true;}
+      }else if(v<.22){                             // piedras
+        for(let i=0;i<3;i++){const r=piece(stage,'orb',i?'#7c817a':'#6a6f68',c.x+ox+(i-1)*.12,.03,c.z+oz+(i%2)*.1,.12-.02*i,.07,.1);r.castShadow=true;}
+      }else if(v<.32){                             // mata de hierba alta
+        for(let i=0;i<5;i++){const g=piece(stage,'cone',i%2?'#5d6a46':'#6b7a50',c.x+ox+(i-2)*.05,.09,c.z+oz+((i*7)%3-1)*.05,.05,.18+.06*(i%3),.05);g.rotation.z=(i-2)*.18;}
+      }
+    }
+    for(let i=0;i<7;i++){const l=new T.PointLight('#ffb15a',0,3.2,2);l.position.set(0,-6,0);stage.add(l);}
+    heroLamps.length=0;
+    for(let i=0;i<4;i++){const l=new T.PointLight('#ffe6c4',0,2.6,2);l.position.set(0,-6,0);stage.add(l);heroLamps.push(l);}
+    fxLights.length=0;
+    for(let i=0;i<2;i++){const l=new T.PointLight('#ff8a3a',0,5,2);l.position.set(0,-6,0);stage.add(l);fxLights.push(l);}
+  }
   function rebuild(){
     if(dust){dust.geometry.dispose();dust.material.dispose();dust=null;}
     for(const id of models.keys())removeModel(id);
@@ -678,18 +904,26 @@ export function createIso(mount,onCell){
     torches.length=0;
     torchLights.length=0;
     gasPuffs.length=0;
+    fogVeils=[];
     pan.x=pan.z=0;
     const mode=state.biome||'crypt';
+    const open=openBiomes[mode]||null;
     scene.fog.color.set(biomeFog[mode]||'#100d1a');
     // Luz de cada acto: mazmorra fría y oscura, jungla verde y húmeda, infierno rojo.
     const mood={crypt:['#9aa2d8','#140c1c',1.6,'#ffc890',2.1,'#7a82e0',1.0]}[mode]||['#d9dcff','#2a1a33',2.3,'#ffd6a8',2.7,'#9fa6ff',1.35];
     sky.color.set(mood[0]);sky.groundColor.set(mood[1]);sky.intensity=mood[2];
     key.color.set(mood[3]);key.intensity=mood[4];fill.color.set(mood[5]);fill.intensity=mood[6];
     // HD: ambiente oscuro y frío; la luz importante la ponen las antorchas y velas.
-    if(deluxe){sky.intensity*=.55;key.intensity*=.5;key.color.set('#c9d2f2');fill.intensity*=.55;fill.color.set('#8c86b8');scene.fog.color.set('#05040a');}
+    if(deluxe&&!open){sky.intensity*=.55;key.intensity*=.5;key.color.set('#c9d2f2');fill.intensity*=.55;fill.color.set('#8c86b8');scene.fog.color.set('#05040a');}
+    // Bioma abierto: luz de día nublado, fondo del color de la niebla y niebla de profundidad apagada (la pone el shader).
+    if(open){
+      [sky.color,sky.groundColor].forEach((c,i)=>c.set(open.mood[i]));sky.intensity=open.mood[2];
+      key.color.set(open.mood[3]);key.intensity=open.mood[4];fill.color.set(open.mood[5]);fill.intensity=open.mood[6];
+      scene.fog.color.set(open.fog);scene.fog.near=200;scene.fog.far=400;scene.background=new T.Color(open.fog);
+    }else{scene.fog.near=24;scene.fog.far=52;scene.background=null;}
     const palette=tilesets[mode]||tilesets.crypt;
     // HD: piedra con grano en sarcófagos, columnas y escombros (solo biomas de piedra).
-    useObstacleTexture(deluxe&&tileFiles[mode]?(propTexture??=new T.TextureLoader().load('tiles/props.png')):null);
+    useObstacleTexture(deluxe&&(tileFiles[mode]||open)?(propTexture??=new T.TextureLoader().load('tiles/props.png')):null);
     const walls=new Set(state.walls);
     const holes=new Set(state.voids||[]);
     const w=state.width,h=state.height;
@@ -700,7 +934,7 @@ export function createIso(mount,onCell){
       const coord=logical(state,pos);
       const v=random(state.mapSeed,pos);
       const color=palette[Math.floor(v*palette.length)];
-      if(!state.water?.includes(pos)){
+      if(!open&&!state.water?.includes(pos)){
         // Juntas: antes cada losa era un bloque con una ranura honda alrededor; con una luz baja cerca, las caras
         // laterales se iluminaban y la ranura quedaba negra, como si las losas estuvieran muy separadas.
         // Ahora la ranura es poco profunda: debajo hay una capa de mortero casi a ras del suelo.
@@ -714,7 +948,7 @@ export function createIso(mount,onCell){
         if(top){slab.material=top;slab.rotation.y=Math.floor(random(state.mapSeed,pos+37)*4)*Math.PI/2;}
       }
       const x=pos%w,z=Math.floor(pos/w);
-      if(!ground(x-1,z)||!ground(x+1,z)||!ground(x,z-1)||!ground(x,z+1)){
+      if(!open&&(!ground(x-1,z)||!ground(x+1,z)||!ground(x,z-1)||!ground(x,z+1))){
         piece(stage,'cube',ink,coord.x,-.24,coord.z,1,.36,1);
         if(!ground(x,z-1)){
           const side=piece(stage,'cube',palette[(pos+2)%palette.length],coord.x,.21,coord.z-.51,.97,.40,.23);
@@ -769,13 +1003,21 @@ export function createIso(mount,onCell){
         block.position.copy(coord);
         block.rotation.y=((state.wallRotations?.[pos]??pos%4)*Math.PI)/2;
         ps1Obstacle(block,'crypt',state.wallVariants?.[pos]??Math.floor(v*3),pos%7+1);
-      }else if(v<.085&&!state.water?.includes(pos)&&!trap){
+      }else if(!open&&v<.085&&!state.water?.includes(pos)&&!trap){
         const chip=piece(stage,'cube',palette[0],coord.x-.22,.012,coord.z+.21,.22,.022,.035);
         chip.rotation.y=v*12;
       }
     }
+    if(open)fogVeils=buildOpenGround(stage,state,open,mode);
     if(deluxe)dressStage(palette,mode,walls,holes,w,h);
-    const placement=[.09,.49,.87].map(f=>exposed[Math.floor(exposed.length*f)]);
+    // Bioma abierto: sin antorchas, pero con las mismas tres luces (apagadas y con sombra) para que el número de luces no
+    // cambie entre salas: si cambia, Three.js recompila todos los shaders y la entrada al combate se congela.
+    if(open)for(let i=0;i<3;i++){
+      const l=new T.PointLight('#ffb46b',0,deluxe?11:6,2);l.position.set(0,-8,0);
+      if(deluxe){l.castShadow=true;l.shadow.mapSize.set(512,512);}
+      stage.add(l);
+    }
+    const placement=open?[]:[.09,.49,.87].map(f=>exposed[Math.floor(exposed.length*f)]);
     placement.forEach(([x,z],index)=>{
       piece(stage,'column','#475264',x,.52,z,.34,1.13,.34);
       piece(stage,'column','#b18a65',x,1.13,z,.31,.17,.31);
@@ -807,7 +1049,7 @@ export function createIso(mount,onCell){
       geometry.setAttribute('position',new T.BufferAttribute(positions,3));
       geometry.setAttribute('seed',new T.BufferAttribute(seeds,1));
       const material=new T.ShaderMaterial({
-        uniforms:{time:clock,tint:{value:new T.Color({roots:'#d4ff9c',bones:'#c9ffd8'}[mode]||'#ffc98a')}},
+        uniforms:{time:clock,tint:{value:new T.Color({roots:'#d4ff9c',bones:'#c9ffd8',graveyard:'#e6ebe0'}[mode]||'#ffc98a')}},
         vertexShader:`attribute float seed; uniform float time; varying float vFade;
           void main(){
             vec3 p=position;
@@ -3081,6 +3323,11 @@ void main(){
     if(!reduced)for(const [i,mark] of snareGroup.children.entries()){mark.rotation.y=now*.0006+i;const k=1+.06*Math.sin(now*.004+i);mark.scale.set(k,1,k);}
     for(const [index,light] of torchLights.entries()){
       light.intensity=reduced?14:12.5+Math.sin(now*.011+index*2.1)*1.6+Math.sin(now*.027+index)*1.1;
+    }
+    for(const veil of fogVeils){                      // niebla baja que se mece despacio
+      const {x,z,phase}=veil.userData;
+      veil.position.x=x+Math.sin(now*.00012+phase)*.6;veil.position.z=z+Math.cos(now*.0001+phase)*.4;
+      veil.material.opacity=reduced?.28:.26+Math.sin(now*.0004+phase)*.08;
     }
     for(const puff of gasPuffs){
       // Cada voluta sube despacio, se ensancha y se desvanece; luego vuelve a nacer en la rejilla.

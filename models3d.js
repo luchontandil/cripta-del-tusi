@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {glbCreature} from './glbmodels.js?v=271';
+import {glbCreature} from './glbmodels.js?v=272';
 
 const shapes={
   cube:new T.BoxGeometry(1,1,1),

@@ -1269,8 +1269,8 @@ export const MAP_LIMITS={minW:6,maxW:20,minH:5,maxH:14};
 export const ROOM_KINDS={any:'Cualquiera',normal:'Normal',elite:'Élite',boss:'Jefe'};
 export const obstacleNames={
   crypt:['Columna rota','Sarcófago con velas','Huesos y escombros'],
-  // Cada variante sale con uno de dos modelos (isometric.js): lápida o cruz, árbol o tronco, panteón o matorral.
-  graveyard:['Lápida o cruz','Árbol seco o tronco','Panteón o matorral']
+  // Modelos de Meshy (isometric.js): lápida o cruz, árbol seco, matorral o tronco. El panteón solo va en el escenario.
+  graveyard:['Lápida o cruz','Árbol seco','Matorral o tronco']
 };
 let customMaps=[];
 /** Lista de mapas creados que usa el juego (el servidor y el modo solitario la cargan al empezar). */

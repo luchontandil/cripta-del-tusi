@@ -17,6 +17,6 @@
 | `panteon.glb` | 01a26210-53ee-71f5-b985-42ff67271467 | 01a26210-dec2-771e-97d6-796001fda82a |
 | `valla.glb` | 01a26210-6053-7332-89f1-7ae177a0e19c | 01a26210-ee25-7396-ab56-14e8957d7ae0 |
 
-- En el juego (`glbProp` en glbmodels.js, `propSpecs` con el alto de cada uno): las 3 variantes de obstáculo del
-  cementerio salen con uno de dos modelos (lápida o cruz, árbol o tronco, panteón o matorral) y todos se reparten por el
+- En el juego (`glbProp` en glbmodels.js, `propSpecs` con el alto de cada uno; el panteón, a escala real, 2,6): las 3 variantes de obstáculo del
+  cementerio son lápida o cruz, árbol seco, y matorral o tronco; todos (y el panteón, solo fuera: 2 como mucho, mirando al tablero) se reparten por el
   escenario de alrededor, fundidos con la niebla según la distancia (`fadeMaterial`).

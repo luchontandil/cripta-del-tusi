@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=271';
-import {teamTint} from './engine.js?v=271';
-import {glbProp} from './glbmodels.js?v=271';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=272';
+import {teamTint} from './engine.js?v=272';
+import {glbProp} from './glbmodels.js?v=272';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -332,41 +332,79 @@ function buildOpenGround(stage,state,info,mode){
   };
   const plane=new T.Mesh(new T.PlaneGeometry(120,120).rotateX(-Math.PI/2),outer);
   plane.position.y=-.16;plane.receiveShadow=true;stage.add(plane);
-  // Siluetas alrededor: lápidas, cruces, árboles secos, tramos de valla y matorrales, cada vez más velados por la niebla.
   const fogC=new T.Color(info.fog),tmp=new T.Color();
   const tone=(hex,d)=>'#'+tmp.set(hex).lerp(fogC,Math.min(.92,Math.max(0,(d-radius*.8)/9))).getHexString();
   const P=info.props;
-  for(let i=0;i<70;i++){
-    const a=random(state.mapSeed,i*7+11)*Math.PI*2,extra=.8+random(state.mapSeed,i*7+12)**1.4*10;
-    // Fuera del rectángulo del tablero: se sale por el lado que toque del ángulo.
-    const ex=w/2+extra,ez=h/2+extra,t=Math.min(ex/Math.abs(Math.cos(a)||1e-3),ez/Math.abs(Math.sin(a)||1e-3));
-    const x=Math.cos(a)*t,z=Math.sin(a)*t,d=Math.hypot(x,z),kind=random(state.mapSeed,i*7+13),rot=random(state.mapSeed,i*7+14)*Math.PI;
-    const g=new T.Group();g.position.set(x,-.16,z);g.rotation.y=rot;stage.add(g);
-    // Adornos de Meshy (models/cementerio/) si ya cargaron, fundidos con la niebla; si no, las piezas simples de abajo.
-    const pick=kind<.26?'lapida':kind<.38?'cruz':kind<.58?'arbol':kind<.72?'arbusto':kind<.8?'tronco':kind<.9?'valla':kind<.95?'banco':'panteon';
-    const model=glbProp(pick,{color:info.fog,from:radius*.8,to:radius+9});
-    if(model){if(pick==='arbol')model.scale.setScalar(.75+random(state.mapSeed,i*7+15)*.7);g.add(model);continue;}
-    const add=(shape,color,px,py,pz,sx,sy,sz,rz=0)=>{const m=piece(g,shape,tone(color,d),px,py,pz,sx,sy,sz);m.rotation.z=rz;m.castShadow=d<radius+3;return m;};
-    if(kind<.34){                                   // lápida algo torcida
-      add('cube',P.stone,0,.3,0,.42,.6,.12,(random(state.mapSeed,i)-.5)*.3);add('column',P.stoneDark,0,.62,0,.42,.06,.12);
-    }else if(kind<.48){                             // cruz
-      add('cube',P.stone,0,.42,0,.09,.84,.09);add('cube',P.stone,0,.62,0,.42,.09,.09);add('cube',P.stoneDark,0,.04,0,.3,.08,.3);
-    }else if(kind<.66){                             // árbol seco
-      const s=.8+random(state.mapSeed,i*3)*.9,up=new T.Vector3(0,1,0);
-      add('cone',P.wood,0,1*s,0,.34*s,2*s,.34*s);
-      add('cone',P.woodDark,0,.12*s,0,.6*s,.3*s,.6*s);                // raíces
-      for(let b=0;b<5;b++){                                        // ramas que suben abriéndose
-        const by=(.75+b*.28)*s,ba=b*2.4+rot,len=(.75-b*.08)*s;
-        const dir=new T.Vector3(Math.cos(ba)*.75,.85,Math.sin(ba)*.75).normalize();
-        const br=add('cone',P.woodDark,dir.x*len/2,by+dir.y*len/2,dir.z*len/2,.09*s,len,.09*s);
-        br.quaternion.setFromUnitVectors(up,dir);
-      }
-    }else if(kind<.8){                              // tramo de valla de madera rota
-      for(const px of [-.5,0,.5])add('cube',P.woodDark,px,.3,0,.08,.6,.08,(random(state.mapSeed,i+px*7)-.5)*.25);
-      add('cube',P.wood,0,.42,0,1.15,.07,.05,.06);add('cube',P.wood,0,.2,0,1.1,.06,.05,-.08);
-    }else{                                          // matorral
-      add('orb',P.bush,0,.22,0,.7,.45,.6);add('orb',P.bush,.25,.18,.15,.45,.32,.4);
-    }
+  // Escenario de fuera ordenado como un camposanto (concepto en docs/actos/): junto al tablero, filas de tumbas alineadas
+  // y mirando todas al mismo lado (con huecos, alguna torcida y algún árbol grande); una valla de madera que cierra el
+  // camposanto; detrás, un bosque espeso de árboles secos y matorrales que se pierde en la niebla.
+  const floor=[];
+  for(let p=0;p<w*h;p++)if(!holes.has(p))floor.push(logical(state,p));
+  /** Distancia del punto al borde de la casilla de suelo más cercana (0 si está encima). */
+  const edge=(x,z)=>{let best=1e9;for(const c of floor){const dx=Math.max(0,Math.abs(x-c.x)-.5),dz=Math.max(0,Math.abs(z-c.z)-.5);best=Math.min(best,dx*dx+dz*dz);}return Math.sqrt(best);};
+  const R=(i)=>random(state.mapSeed,i);
+  const fog={color:info.fog,from:radius*.8,to:radius+9};
+  const blocked=[];
+  const free=(x,z,r)=>!blocked.some(b=>Math.hypot(b.x-x,b.z-z)<b.r+r);
+  /** Pone un adorno de Meshy (o, si aún no cargó, una pieza simple) en (x,z), girado `rot` y escalado `scale`. */
+  const place=(pick,x,z,rot,scale=1,tilt=0)=>{
+    const g=new T.Group();g.position.set(x,-.16,z);g.rotation.set(tilt,rot,0);g.scale.setScalar(scale);stage.add(g);
+    const model=glbProp(pick,fog);
+    if(model){g.add(model);return;}
+    const d=Math.hypot(x,z);
+    const add=(shape,color,px,py,pz,sx,sy,sz)=>piece(g,shape,tone(color,d),px,py,pz,sx,sy,sz);
+    if(pick==='lapida'){add('cube',P.stone,0,.3,0,.42,.6,.12);add('column',P.stoneDark,0,.62,0,.42,.06,.12);}
+    else if(pick==='cruz'){add('cube',P.stone,0,.42,0,.09,.84,.09);add('cube',P.stone,0,.62,0,.42,.09,.09);add('cube',P.stoneDark,0,.04,0,.3,.08,.3);}
+    else if(pick==='arbol'){add('cone',P.wood,0,1,0,.34,2,.34);add('cone',P.woodDark,0,.12,0,.6,.3,.6);}
+    else if(pick==='valla'){for(const px of [-.5,0,.5])add('cube',P.woodDark,px,.3,0,.08,.6,.08);add('cube',P.wood,0,.42,0,1.15,.07,.05);}
+    else if(pick==='panteon'){add('cube',P.stone,0,1,0,1.8,2,2.2);add('cube',P.stoneDark,0,2.1,0,2,.25,2.4);}
+    else add('orb',P.bush,0,.22,0,.7,.45,.6);
+  };
+  const minX=Math.min(...floor.map(c=>c.x)),maxX=Math.max(...floor.map(c=>c.x)),minZ=Math.min(...floor.map(c=>c.z)),maxZ=Math.max(...floor.map(c=>c.z));
+  const GRAVES=4.2;                                                  // ancho de la franja de tumbas
+  // Lado de la cámara (que mira desde +X+Z): ahí nada alto, que taparía el tablero; solo tumbas, matorrales y valla.
+  const front=(x,z)=>z>maxZ+.3||x>maxX+.3;
+  // Panteones (1 o 2): al fondo de la franja de tumbas, con la puerta hacia el tablero (girados de 90 en 90°).
+  for(let i=0,n=0;i<30&&n<1+(R(3001)<.5?1:0);i++){
+    const a=R(3010+i)*Math.PI*2,x=Math.cos(a)*(radius+2.5),z=Math.sin(a)*(radius+2.5);
+    const e=edge(x,z);if(e<2.2||e>GRAVES+.5||front(x,z)||!free(x,z,2.6))continue;
+    blocked.push({x,z,r:2});n++;
+    place('panteon',x,z,Math.round(Math.atan2(-x,-z)/(Math.PI/2))*Math.PI/2);
+  }
+  // Filas de tumbas: rejilla alineada con el tablero (1,25 entre tumbas, 1,75 entre filas), todas mirando a +Z.
+  let k=0;
+  for(let z=minZ-GRAVES-.5;z<=maxZ+GRAVES+.5;z+=1.75)for(let x=minX-GRAVES-.5;x<=maxX+GRAVES+.5;x+=1.25){
+    k++;const e=edge(x,z);
+    if(e<.45||e>GRAVES||R(4000+k)>.72)continue;
+    const jx=x+(R(4100+k)-.5)*.2,jz=z+(R(4200+k)-.5)*.15;
+    if(!free(jx,jz,.45))continue;
+    const r=R(4300+k);
+    if(r<.1&&e>1&&!front(jx,jz)&&free(jx,jz,1.4)){blocked.push({x:jx,z:jz,r:1.1});place('arbol',jx,jz,R(4400+k)*6.3,1.2+R(4500+k)*.5);continue;}
+    if(r<.17){place('arbusto',jx,jz,R(4400+k)*6.3,.8+R(4500+k)*.4);continue;}
+    place(r<.72?'lapida':'cruz',jx,jz,(R(4600+k)-.5)*.25,.9+R(4700+k)*.2,(R(4800+k)-.5)*.14);
+  }
+  // Valla que cierra el camposanto, con tramos caídos o que faltan.
+  const fx0=minX-GRAVES-1,fx1=maxX+GRAVES+1,fz0=minZ-GRAVES-1,fz1=maxZ+GRAVES+1;
+  k=0;
+  for(let x=fx0;x<=fx1;x+=1.3)for(const z of [fz0,fz1]){k++;if(R(5000+k)<.7&&free(x,z,.5))place('valla',x,z,(R(5100+k)-.5)*.12);}
+  for(let z=fz0+.65;z<=fz1;z+=1.3)for(const x of [fx0,fx1]){k++;if(R(5200+k)<.7&&free(x,z,.5))place('valla',x,z,Math.PI/2+(R(5300+k)-.5)*.12);}
+  // Un par de bancos y troncos caídos a lo largo de la valla, por dentro.
+  for(let i=0;i<4;i++){
+    const side=Math.floor(R(5400+i)*4),t=R(5500+i);
+    const x=side<2?fx0+1+t*(fx1-fx0-2):(side===2?fx0+.9:fx1-.9),z=side<2?(side===0?fz0+.9:fz1-.9):fz0+1+t*(fz1-fz0-2);
+    if(edge(x,z)<.6||!free(x,z,.8))continue;
+    blocked.push({x,z,r:.8});place(i<2?'banco':'tronco',x,z,side<2?(side===0?0:Math.PI):(side===2?Math.PI/2:-Math.PI/2));
+  }
+  // Bosque de fuera: árboles secos espesos y matorrales, en una rejilla con mucho desorden.
+  k=0;
+  for(let z=fz0-12;z<=fz1+12;z+=2)for(let x=fx0-12;x<=fx1+12;x+=2){
+    k++;const jx=x+(R(6000+k)-.5)*1.4,jz=z+(R(6100+k)-.5)*1.4;
+    if(jx>fx0-.6&&jx<fx1+.6&&jz>fz0-.6&&jz<fz1+.6)continue;
+    if(Math.hypot(jx,jz)>radius+GRAVES+13)continue;
+    const r=R(6200+k);
+    if(r<.62&&!(front(jx,jz)&&Math.hypot(jx,jz)<radius+GRAVES+9))place('arbol',jx,jz,R(6300+k)*6.3,.8+R(6400+k)*.7);
+    else if(r<.85)place('arbusto',jx,jz,R(6300+k)*6.3,.9+R(6400+k)*.6);
+    else if(r<.9)place(R(6500+k)<.6?'lapida':'cruz',jx,jz,(R(6600+k)-.5)*.5,1,(R(6700+k)-.5)*.2);
   }
   // Velos de niebla baja en el borde del tablero (planos con un degradado suave); se mueven en draw().
   const veil=document.createElement('canvas');veil.width=veil.height=128;
@@ -1008,8 +1046,11 @@ export function createIso(mount,onCell){
         block.position.copy(coord);
         block.rotation.y=((state.wallRotations?.[pos]??pos%4)*Math.PI)/2;
         const variant=state.wallVariants?.[pos]??Math.floor(v*3);
-        // Cementerio: cada variante tiene dos modelos de Meshy (lápida o cruz, árbol o tronco, panteón o matorral).
-        const prop=open?glbProp([['lapida','cruz'],['arbol','tronco'],['panteon','arbusto']][variant]?.[random(state.mapSeed,pos+61)<.5?0:1]):null;
+        // Cementerio: lápida o cruz, árbol seco, matorral o tronco (modelos de Meshy). El panteón no va en el tablero: a
+        // escala real ocupa más de una casilla; solo sale en el escenario de alrededor.
+        const prop=open?glbProp([['lapida','cruz'],['arbol','arbol'],['arbusto','tronco']][variant]?.[random(state.mapSeed,pos+61)<.5?0:1]):null;
+        // Lápidas y cruces alineadas con las filas del camposanto (mirando a +Z, como las de fuera), apenas torcidas.
+        if(prop&&variant===0)prop.rotation.y=-block.rotation.y+(random(state.mapSeed,pos+67)-.5)*.25;
         if(prop)block.add(prop);else ps1Obstacle(block,'crypt',variant,pos%7+1);
       }else if(!open&&v<.085&&!state.water?.includes(pos)&&!trap){
         const chip=piece(stage,'cube',palette[0],coord.x-.22,.012,coord.z+.21,.22,.022,.035);

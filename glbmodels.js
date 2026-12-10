@@ -420,7 +420,7 @@ const propSpecs={
   arbusto:{file:'./models/cementerio/arbusto.glb',height:.7},
   tronco:{file:'./models/cementerio/tronco.glb',length:1.4},
   banco:{file:'./models/cementerio/banco.glb',length:1.2},
-  panteon:{file:'./models/cementerio/panteon.glb',height:1.35},
+  panteon:{file:'./models/cementerio/panteon.glb',height:2.6},          // a escala real: casi el doble que un héroe
   valla:{file:'./models/cementerio/valla.glb',length:1.3}
 };
 const props=new Map();

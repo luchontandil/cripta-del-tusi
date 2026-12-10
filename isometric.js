@@ -1,15 +1,13 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=268';
-import {teamTint} from './engine.js?v=268';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=269';
+import {teamTint} from './engine.js?v=269';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
 const tilesets={
   crypt:['#2f3446','#383c50','#2c3142','#41435a','#343a4c'],
-  jungle:['#2c4322','#344d27','#283d1f','#3c572c','#304824'],
   roots:['#3c524e','#465c50','#384a4a','#4e5f55','#415450'],
-  bones:['#4e4840','#5a5246','#474036','#625a4c','#514a3e'],
-  hell:['#2a2624','#322c29','#262220','#3a3330','#2e2826']
+  bones:['#4e4840','#5a5246','#474036','#625a4c','#514a3e']
 };
 // Tileset en archivo (prueba): tiles/<bioma>.png, cuadrícula de 4×4 casillas (32×32 o más):
 // filas 1-3 = 12 variantes de suelo ordenadas de más sana a más destruida, fila 4 = 4 variantes de pared.
@@ -19,9 +17,9 @@ const query=(()=>{try{return new URLSearchParams(location.search);}catch{return 
 // ?classic vuelve al aspecto anterior de colores planos.
 const deluxe=!query.has('classic');
 /** Color del mortero entre losas, por bioma. */
-const groutColor={crypt:'#2e2a38',hell:'#3a2420',jungle:'#2a3424'};
+const groutColor={crypt:'#2e2a38'};
 const useTiles=deluxe||query.has('tiles')||(()=>{try{return localStorage.getItem('tiles')==='1';}catch{return false;}})();
-const tileFiles={crypt:'tiles/crypt.png',hell:'tiles/hell.png'};
+const tileFiles={crypt:'tiles/crypt.png'};
 const TILE_COLS=4,TILE_ROWS=4,FLOOR_TILES=12,WALL_ROW=3;
 const FLOOR_WEIGHTS=[10,9,8,7,6,5,4,3,2.5,2,1.5,1],FLOOR_WEIGHT_TOTAL=FLOOR_WEIGHTS.reduce((a,b)=>a+b,0);
 const tileSheets={},tileMats={};
@@ -37,19 +35,17 @@ function tileMaterial(mode,col,row){
   // En HD el propio dibujo hace de relieve: las juntas oscuras quedan hundidas y atrapan sombra.
   return tileMats[key]=new T.MeshStandardMaterial({map:t,roughness:.86,metalness:0,...(deluxe?{bumpMap:t,bumpScale:row===WALL_ROW?3:2.2}:{})});
 }
-const biomeLight={crypt:'#ffa45a',jungle:'#e8ff8a',roots:'#c1f195',bones:'#9dffb8',hell:'#ff8a3a'};
-const biomeFog={crypt:'#07060d',jungle:'#0c1a0e',roots:'#0d1412',bones:'#12110e',hell:'#0e0b0a'};
+const biomeLight={crypt:'#ffa45a',roots:'#c1f195',bones:'#9dffb8'};
+const biomeFog={crypt:'#07060d',roots:'#0d1412',bones:'#12110e'};
 const overlayColors={walk:'#62d68e',cast:'#9484b8',aim:'#e9c48a',route:'#bfe6f2',area:'#ff8a4a',blocked:'#b06070',damage:'#ea6a50',poison:'#9abe56',slow:'#9a86ff',foe:'#c97a6e',guard:'#d8c27a',snare:'#8fe3ff',snareToxic:'#a6d64a'};
 const ink='#121423';
 const flatTile=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
 const waterGeometry=new T.PlaneGeometry(1,1,6,6).rotateX(-Math.PI/2);
 let waterMaterial=null;
 /** Agua animada: olas suaves, reflejos y espuma en los bordes de la casilla. */
-/** Colores del líquido: agua en la mazmorra, ciénaga en la jungla, lava en el infierno. */
+/** Colores del líquido por bioma (hoy solo el agua de la cripta). */
 const liquids={
-  crypt:{deep:[.02,.13,.24],mid:[.06,.36,.52],sky:[.55,.75,.95],foam:[.85,.95,1],glow:0},
-  jungle:{deep:[.02,.08,.03],mid:[.1,.24,.08],sky:[.3,.42,.22],foam:[.5,.62,.32],glow:0},
-  hell:{deep:[.45,.05,0],mid:[1,.42,.05],sky:[1,.85,.35],foam:[1,.95,.6],glow:1}
+  crypt:{deep:[.02,.13,.24],mid:[.06,.36,.52],sky:[.55,.75,.95],foam:[.85,.95,1],glow:0}
 };
 const waterMaterials={};
 function makeWater(clockUniform,mode='crypt'){
@@ -686,8 +682,7 @@ export function createIso(mount,onCell){
     const mode=state.biome||'crypt';
     scene.fog.color.set(biomeFog[mode]||'#100d1a');
     // Luz de cada acto: mazmorra fría y oscura, jungla verde y húmeda, infierno rojo.
-    const mood={crypt:['#9aa2d8','#140c1c',1.6,'#ffc890',2.1,'#7a82e0',1.0],jungle:['#c8e8b0','#142010',1.9,'#ffe8a0',2.4,'#6ab890',1.0],
-      hell:['#c8b8b0','#1a1210',1.5,'#ffc890',1.9,'#8a7ab8',.8]}[mode]||['#d9dcff','#2a1a33',2.3,'#ffd6a8',2.7,'#9fa6ff',1.35];
+    const mood={crypt:['#9aa2d8','#140c1c',1.6,'#ffc890',2.1,'#7a82e0',1.0]}[mode]||['#d9dcff','#2a1a33',2.3,'#ffd6a8',2.7,'#9fa6ff',1.35];
     sky.color.set(mood[0]);sky.groundColor.set(mood[1]);sky.intensity=mood[2];
     key.color.set(mood[3]);key.intensity=mood[4];fill.color.set(mood[5]);fill.intensity=mood[6];
     // HD: ambiente oscuro y frío; la luz importante la ponen las antorchas y velas.
@@ -773,7 +768,7 @@ export function createIso(mount,onCell){
         stage.add(block);
         block.position.copy(coord);
         block.rotation.y=((state.wallRotations?.[pos]??pos%4)*Math.PI)/2;
-        ps1Obstacle(block,['jungle','hell'].includes(mode)?mode:'crypt',state.wallVariants?.[pos]??Math.floor(v*3),pos%7+1);
+        ps1Obstacle(block,'crypt',state.wallVariants?.[pos]??Math.floor(v*3),pos%7+1);
       }else if(v<.085&&!state.water?.includes(pos)&&!trap){
         const chip=piece(stage,'cube',palette[0],coord.x-.22,.012,coord.z+.21,.22,.022,.035);
         chip.rotation.y=v*12;
@@ -794,7 +789,7 @@ export function createIso(mount,onCell){
       torchLights.push(light);
       const halo=piece(stage,'orb',color,x,1.36,z,.5,.5,.5,true);
       halo.material=new T.MeshBasicMaterial({color,transparent:true,opacity:.16,depthWrite:false,blending:T.AdditiveBlending});
-      const crystal=piece(stage,'gem',{jungle:'#7acb4a',roots:'#7da38f',bones:'#c9c0a8',hell:'#ff7a3a'}[mode]||'#8479b5',x+(index===0?.65:-.41),.19,z+.35,.22,.38,.20);
+      const crystal=piece(stage,'gem',{roots:'#7da38f',bones:'#c9c0a8'}[mode]||'#8479b5',x+(index===0?.65:-.41),.19,z+.35,.22,.38,.20);
       crystal.rotation.z=.32;
     });
     stage.add(hoverMarker);
@@ -812,7 +807,7 @@ export function createIso(mount,onCell){
       geometry.setAttribute('position',new T.BufferAttribute(positions,3));
       geometry.setAttribute('seed',new T.BufferAttribute(seeds,1));
       const material=new T.ShaderMaterial({
-        uniforms:{time:clock,tint:{value:new T.Color({jungle:'#e8ff6a',roots:'#d4ff9c',bones:'#c9ffd8',hell:'#ff8a3a'}[mode]||'#ffc98a')}},
+        uniforms:{time:clock,tint:{value:new T.Color({roots:'#d4ff9c',bones:'#c9ffd8'}[mode]||'#ffc98a')}},
         vertexShader:`attribute float seed; uniform float time; varying float vFade;
           void main(){
             vec3 p=position;
@@ -1237,7 +1232,7 @@ export function createIso(mount,onCell){
     if(warmed||active||state)return;
     warmed=true;
     const units=['guardia','tirador','mago','mistico','sombra'].map((c,i)=>({id:'w'+i,classId:c,name:'',hp:1,max:1,pos:8+i,effects:{},color:'p1'}))
-      .concat(['skeleton','bat','slug'].map((l,i)=>({id:'e'+i,look:l,enemy:true,name:'',hp:1,max:1,pos:20+i,effects:{}})));
+      .concat(['skeleton','bat','slime'].map((l,i)=>({id:'e'+i,look:l,enemy:true,name:'',hp:1,max:1,pos:20+i,effects:{}})));
     const aborted=()=>active||state?.floor!==-1;
     const cleanup=()=>{if(aborted())return;for(const id of [...models.keys()])removeModel(id);state=null;stageKey='';};
     try{
@@ -3042,7 +3037,7 @@ void main(){
       const elementColor={fire:'#ff7a2e',ice:'#8fe3ff',lightning:'#ffe45c',chaos:'#9be05a',magic:'#c9a6ff'}[event.element];
       const tint=elementColor||color;
       const actorUnit=state.units.find(u=>u.id===event.actor);
-      const lift=actorUnit&&['skull','bat','imp','oracle','umbralking','succubus','vampqueen'].includes(actorUnit.look)?.35:0;
+      const lift=actorUnit&&['skull','bat','oracle','umbralking'].includes(actorUnit.look)?.35:0;
       const arrow=event.effect==='arrow';
       const shot=piece(transient,arrow?'cone':'orb',tint,from.x,.68+lift,from.z,arrow?.12:.27,arrow?.42:.27,arrow?.12:.27,true);
       const halo=arrow?null:piece(shot,'orb',tint,0,0,0,1.9,1.9,1.9,true);

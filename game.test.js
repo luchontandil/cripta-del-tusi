@@ -551,7 +551,7 @@ test('los enemigos se adaptan al poder real del grupo',()=>{
 });
 
 test('cada jefe usa sus poderes sin romper el combate',()=>{
-  for(const [boss,floor] of [['skeletonking',4],['umbralking',8],['cerberus',12],['sporemother',16],['oracle',20],['vampqueen',20],['firedemon',24]]){
+  for(const [boss,floor] of [['skeletonking',4],['umbralking',8],['oracle',20]]){
     const s=battle('guardia','mago');
     s.walls=[];s.water=[];s.traps=[];
     s.floor=floor;
@@ -569,8 +569,6 @@ test('cada jefe usa sus poderes sin romper el combate',()=>{
     }
     assert.equal(s.phase,'combat',boss);
     if(boss==='skeletonking')assert.ok(s.units.some(u=>u.minion),'el Rey Osario invoca');
-    if(boss==='cerberus')assert.ok(heroes.some(h=>h.hp<999),'Cancerbero muerde');
-    if(boss==='sporemother')assert.ok(s.units.some(u=>u.minion&&u.look==='plant'),'la Madre Espora hace brotar plantas');
   }
 });
 test('una partida completa recorre los 3 actos y termina en victoria',()=>{
@@ -821,13 +819,15 @@ test('Valkyria: Estocada empuja la línea, Liberación aparta alrededor, choques
 });
 
 test('cada acto tiene su ambientación, su fauna y salas generadas al azar',()=>{
-  assert.deepEqual(actBiomes,['crypt','jungle','hell']);
+  // Provisional (docs/actos.md): los tres actos usan la cripta hasta tener el Cementerio y el Santuario arcano.
+  assert.deepEqual(actBiomes,['crypt','crypt','crypt']);
   const looks=act=>new Set(Array.from({length:8},(_,i)=>encounter(actStart(act)+1+i,4,{elite:i%3===0})).flat().map(u=>u.look));
-  const crypt=looks(1),jungle=looks(2),hell=looks(3);
+  const [graveyard,crypt,arcane]=[looks(1),looks(2),looks(3)];
+  assert.ok(graveyard.has('skeleton')&&graveyard.has('bat'));
   assert.ok(crypt.has('skeleton')&&crypt.has('slime'));
-  assert.ok(jungle.has('slug')&&jungle.has('bat')&&jungle.has('plant'));
-  assert.ok(hell.has('lavaslime')&&hell.has('imp'));
-  assert.ok(!jungle.has('skeleton')&&!hell.has('slug')&&!crypt.has('lavaslime'));
+  assert.ok(arcane.has('slime')&&arcane.has('skull'));
+  // Nada de la Jungla ni del Infierno (eliminados).
+  for(const set of [graveyard,crypt,arcane])for(const gone of ['slug','plant','lavaslime','vampire','imp','succubus'])assert.ok(!set.has(gone),gone);
   // Una partida real: cada sala nueva sale distinta (obstáculos, contorno, estilo y nombre).
   let r=7;
   const seq=()=>{r=(r*16807)%2147483647;return r/2147483647;};
@@ -922,20 +922,20 @@ test('los glifos de jefe se pueden lanzar pegados a un muro y escalan con el pis
   assert.ok(cells.every(pos=>!s.walls.includes(pos)));
   assert.ok(glyphPower('damage',20).damage>glyphPower('damage',1).damage);
 });
-test('cada monstruo tiene una habilidad propia: el diablillo estalla en cruz y la calavera maldice',()=>{
+test('cada monstruo tiene una habilidad propia: el esqueleto empuja con el escudo y la calavera maldice',()=>{
   const s=battle('guardia');
   s.walls=[];s.water=[];s.traps=[];
   const hero=s.units.find(u=>!u.enemy);
   for(const u of s.units.filter(u=>u.enemy))u.hp=0;
   const imp=s.units.find(u=>u.enemy);
-  Object.assign(imp,{hp:30,max:30,look:'imp',name:'Diablillo',range:6,cd:1,damage:4,effects:{},stats:{ward:0,movement:0}});
-  hero.pos=3*s.width+5;imp.pos=3*s.width+8;
+  Object.assign(imp,{hp:30,max:30,look:'skeleton',name:'Esqueleto',range:1,cd:1,damage:4,effects:{},stats:{ward:0,movement:0}});
+  hero.pos=3*s.width+5;imp.pos=3*s.width+6;
   s.turn=s.units.indexOf(imp);s.enemyPlan=null;s.mp=3;s.ap=4;
   const before=hero.hp;
   timeout(s);while(s.units[s.turn]===imp)timeout(s);
   assert.ok(hero.hp<before);
   assert.equal(imp.cd,3);
-  Object.assign(imp,{look:'skull',name:'Calavera',cd:0});
+  Object.assign(imp,{look:'skull',name:'Calavera',range:6,cd:0});
   hero.effects={};
   s.turn=s.units.indexOf(imp);s.enemyPlan=null;
   timeout(s);while(s.units[s.turn]===imp)timeout(s);
@@ -972,13 +972,13 @@ test('resistencias, debilidades, drenaje de PA/PM y variantes',()=>{
   // Cada especie normal tiene al menos una resistencia o debilidad.
   for(const [species,t] of Object.entries(monsterTraits))assert.ok(Object.keys(t.resist||{}).length,species);
   assert.ok(Object.keys(monsterVariants).length>=8);
-  // Un vampiro drena PA y un murciélago quita PM.
-  for(const [look,key] of [['vampire','weak'],['bat','slow']]){
+  // Un monstruo «maldito» drena PA y un murciélago quita PM.
+  for(const [look,key] of [['skeleton','weak'],['bat','slow']]){
     const t=battle('guardia');
     const h=t.units.find(u=>!u.enemy);
     for(const u of t.units.filter(u=>u.enemy))u.hp=0;
     const m=t.units.find(u=>u.enemy);
-    Object.assign(m,{hp:30,max:30,look,range:1,cd:5,damage:2,effects:{},resist:{},stats:{ward:0,movement:0}});
+    Object.assign(m,{hp:30,max:30,look,range:1,cd:5,damage:2,effects:{},resist:{},stats:{ward:0,movement:0},drain:look==='skeleton'});
     t.walls=[];t.water=[];t.traps=[];
     m.pos=h.pos-1;h.effects={};
     t.turn=t.units.indexOf(m);t.enemyPlan=null;t.mp=0;t.ap=4;
@@ -987,7 +987,7 @@ test('resistencias, debilidades, drenaje de PA/PM y variantes',()=>{
   }
 });
 test('hay más tipos de sala y cada acto tiene los suyos',()=>{
-  const seen=new Set(),byBiome={crypt:new Set(),jungle:new Set(),hell:new Set()};
+  const seen=new Set(),byBiome={crypt:new Set()};
   let seed=12345;const rng=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
   for(let actNo=1;actNo<=3;actNo++)for(let i=0;i<25;i++){
     const s=battle('guardia');
@@ -1004,44 +1004,9 @@ test('hay más tipos de sala y cada acto tiene los suyos',()=>{
     seen.add(s.layoutStyle);byBiome[s.biome]?.add(s.layoutStyle);
   }
   assert.ok(seen.size>=10,'estilos: '+[...seen].join(','));
-  assert.ok(byBiome.crypt.size&&byBiome.jungle.size&&byBiome.hell.size,JSON.stringify(Object.fromEntries(Object.entries(byBiome).map(([k,v])=>[k,[...v]]))));
+  assert.ok(byBiome.crypt.size,JSON.stringify(Object.fromEntries(Object.entries(byBiome).map(([k,v])=>[k,[...v]]))));
 });
 
-test('planta carnívora: liana en línea recta, alcance infinito, con visión y camino libre',()=>{
-  const setup=()=>{
-    const t=battle('guardia');
-    const h=t.units.find(u=>!u.enemy);
-    for(const u of t.units.filter(u=>u.enemy))u.hp=0;
-    const m=t.units.find(u=>u.enemy);
-    Object.assign(m,{hp:30,max:30,look:'plant',name:'Planta',range:4,cd:5,vineCd:0,damage:2,effects:{},resist:{},stats:{ward:0,movement:-2}});
-    t.walls=[];t.water=[];t.traps=[];t.voids=[];
-    const row=2*t.width;
-    m.pos=row+1;h.pos=row+t.width-2;      // misma fila, lejos (más allá de su alcance normal)
-    t.turn=t.units.indexOf(m);t.enemyPlan=null;t.mp=0;t.ap=4;
-    return {t,h,m};
-  };
-  // Camino libre: lo arrastra hasta pegarlo a la planta.
-  let {t,h,m}=setup();
-  timeout(t);while(t.units[t.turn]===m)timeout(t);
-  assert.equal(distance(t,m.pos,h.pos),1);
-  assert.equal(m.vineCd,monsterExtraSkills.plant.cd);
-  // Un muro, líquido o unidad en medio lo impide.
-  for(const block of ['wall','water','unit']){
-    ({t,h,m}=setup());
-    const mid=m.pos+3;
-    if(block==='wall')t.walls=[mid];
-    if(block==='water')t.water=[mid];
-    if(block==='unit')t.units.push({...h,id:'ally',pos:mid,enemy:false});
-    const start=h.pos;
-    timeout(t);while(t.units[t.turn]===m)timeout(t);
-    assert.equal(h.pos,start,block);
-  }
-  // Fuera de línea recta no la usa.
-  ({t,h,m}=setup());
-  h.pos+=t.width;const start=h.pos;
-  timeout(t);while(t.units[t.turn]===m)timeout(t);
-  assert.equal(h.pos,start);
-});
 
 test('forja: re-tirar todo, solo afijos o solo sufijos y mejorar rareza, cobrando tusi',()=>{
   let seed=99;const random=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
@@ -1526,7 +1491,7 @@ test('laboratorio: héroes, habilidades y enemigos a elegir, muñeco que no atac
   const s=create();join(s,'lab0','A','guardia');join(s,'lab1','B','mago');
   const ranks=classes.guardia.skills.map((_,i)=>i===5?3:0);
   labCombat(s,{act:2,room:'normal',heroes:[{classId:'sombra',level:7,ranks:classes.sombra.skills.map((_,i)=>i===6?2:0)},{classId:'guardia',level:3,ranks,passives:['guardia.baluarte','x']}],
-    enemies:[{kind:'dummy',hp:500},{kind:'skull',elite:true},{kind:'boss:cerberus'}],immortal:true,infinite:true},rng);
+    enemies:[{kind:'dummy',hp:500},{kind:'skull',elite:true},{kind:'boss:oracle'}],immortal:true,infinite:true},rng);
   assert.equal(s.phase,'combat');assert.equal(s.act,2);
   const [a,b]=['lab0','lab1'].map(id=>s.units.find(u=>u.id===id));
   assert.equal(a.classId,'sombra');assert.equal(a.level,7);assert.equal(a.skillRanks[6],2);assert.equal(a.skillRanks[0],0);
@@ -1534,7 +1499,7 @@ test('laboratorio: héroes, habilidades y enemigos a elegir, muñeco que no atac
   const foes=s.units.filter(u=>u.enemy);
   assert.equal(foes.length,3);
   const dummy=foes.find(u=>u.dummy);assert.equal(dummy.hp,500);
-  assert.ok(foes.some(u=>u.look==='skull'&&u.elite));assert.ok(foes.some(u=>u.boss&&u.look==='cerberus'));
+  assert.ok(foes.some(u=>u.look==='skull'&&u.elite));assert.ok(foes.some(u=>u.boss&&u.look==='oracle'));
   // El muñeco pasa su turno sin hacer nada.
   s.turn=s.units.indexOf(dummy);s.deadline=0;s.enemyPlan=null;const before=s.turn;
   tick(s,rng);assert.notEqual(s.turn,before);
@@ -1542,7 +1507,7 @@ test('laboratorio: héroes, habilidades y enemigos a elegir, muñeco que no atac
   s.turn=s.units.indexOf(a);s.enemyPlan=null;
   a.hp=1;
   const options=labEnemyOptions();
-  assert.ok(options.some(o=>o.id==='dummy')&&options.some(o=>o.id==='boss:cerberus')&&options.some(o=>o.id==='imp'));
+  assert.ok(options.some(o=>o.id==='dummy')&&options.some(o=>o.id==='boss:oracle')&&options.some(o=>o.id==='bat')&&!options.some(o=>o.id==='imp'));
   // Al morir todos los enemigos termina sin recompensas.
   for(const f of foes)f.hp=0;
   act(s,'lab0',{type:'end'},rng);

@@ -799,7 +799,7 @@ export function runPoints(summary){
   return floor*10+kills*40+acts*100+(summary.won?300:0);
 }
 export const monsterNames={slime:'Limo',bat:'Murciélago',skull:'Calavera flotante',worm:'Gusano de cripta',slimeking:'Limo colosal',
-  skeleton:'Esqueleto',succubus:'Súcubo',vampire:'Vampiro',imp:'Diablillo',slug:'Babosa',plant:'Planta escupidora',lavaslime:'Limo de lava'};
+  skeleton:'Esqueleto'};
 /**
  * Pisos de cada acto. El jefe intermedio está a mitad del acto y el final en el último piso:
  * acto 1 → 4 y 8; acto 2 → 5 y 10 (una sala más antes de cada jefe); acto 3 → 6 y 12 (dos más).
@@ -812,46 +812,38 @@ export const actLength=act=>ACT_FLOORS[act-1];
 export const midBossFloor=act=>ACT_FLOORS[act-1]/2;
 export const actOf=floor=>{let act=1;while(act<ACTS&&Math.max(1,floor)>actStart(act+1))act++;return act;};
 export const actFloor=floor=>floor-actStart(actOf(floor));
-export const actNames=['La Mazmorra','La Jungla','El Infierno'];
-/** Ambientación de cada acto: mazmorra oscura, jungla y infierno. */
-export const actBiomes=['crypt','jungle','hell'];
-/** Fauna de cada acto: cuerpo a cuerpo, a distancia, élite y refuerzo de élite. */
+// Actos nuevos (docs/actos.md): Cementerio → Cripta → Santuario arcano. La Jungla y el Infierno se eliminaron
+// (10/12/2026). Mientras el Cementerio y el Santuario no tengan losetas, enemigos ni jefes propios, los tres actos usan
+// la cripta y su fauna (PROVISIONAL): al hacer cada acto se cambian su bioma, su fauna y sus jefes aquí.
+export const actNames=['El Cementerio','La Cripta','El Santuario arcano'];
+/** Ambientación de cada acto (provisional: todo cripta hasta tener `graveyard` y `arcane`). */
+export const actBiomes=['crypt','crypt','crypt'];
+/** Fauna de cada acto: cuerpo a cuerpo, a distancia, élite y refuerzo de élite (provisional, con lo que ya existe). */
 const fauna=[
+  {melee:['skeleton','bat'],ranged:['skull'],elite:'worm',extra:'slime'},
   {melee:['skeleton','slime'],ranged:['skull'],elite:'worm',extra:'slimeking'},
-  {melee:['slug','bat'],ranged:['plant'],elite:'slimeking',extra:'slug'},
-  {melee:['lavaslime','vampire'],ranged:['imp','succubus'],elite:'lavaslime',extra:'vampire'}
+  {melee:['slime','bat'],ranged:['skull'],elite:'slimeking',extra:'worm'}
 ];
-/** Jefes: dos por acto (a mitad y al final), con sus poderes. */
+/** Jefes: dos por acto (a mitad y al final), con sus poderes. `act`: el acto donde aparecen normalmente. */
 export const bosses={
-  cerberus:{name:'Cancerbero',act:2,range:1,initiative:18,hp:1.05,powers:'Embestida sobre el héroe más lejano y aullido que resta PM a todo el grupo.'},
   oracle:{name:'Oráculo de Ceniza',act:3,range:4,initiative:16,hp:1,element:'fire',powers:'Mirada ardiente a distancia.'},
-  skeletonking:{name:'Rey Osario',act:1,range:1,initiative:12,hp:1.1,powers:'Invoca esqueletos.'},
-  umbralking:{name:'Rey del Umbral',act:1,range:4,initiative:16,hp:1,element:'magic',powers:'Cadena que arrastra a un héroe hacia él.'},
-  sporemother:{name:'Madre Espora',act:2,range:3,initiative:14,hp:1.1,powers:'Hace brotar plantas escupidoras a su alrededor.'},
-  firedemon:{name:'Demonio de Fuego',act:3,range:2,initiative:15,hp:1.1,element:'fire',powers:'Nova de fuego a su alrededor.'},
-  vampqueen:{name:'Reina Vampira',act:3,range:3,initiative:17,hp:1.05,element:'chaos',powers:'Roba vida con cada golpe e invoca murciélagos.'}
+  skeletonking:{name:'Rey Osario',act:2,range:1,initiative:12,hp:1.1,powers:'Invoca esqueletos.'},
+  umbralking:{name:'Rey del Umbral',act:2,range:4,initiative:16,hp:1,element:'magic',powers:'Cadena que arrastra a un héroe hacia él.'}
 };
-/** Jefes de cada acto: [opciones a mitad, opciones al final]. */
-const actBosses=[[['skeletonking'],['umbralking']],[['cerberus'],['sporemother']],[['oracle','vampqueen'],['firedemon']]];
+/** Jefes de cada acto: [opciones a mitad, opciones al final] (provisional hasta tener los jefes nuevos). */
+const actBosses=[[['skeletonking'],['umbralking']],[['umbralking'],['skeletonking']],[['oracle'],['skeletonking','umbralking']]];
 /** Rasgos de cada monstruo: elemento de su ataque, robo de vida, encanto, armadura, movimiento. */
 export const monsterTraits={
   bat:{movement:1,initiative:9,hamstring:true,resist:{lightning:-30,physical:-15}},
   // Calavera: quita PA solo con su Maldición (cada 3 turnos), no con cada golpe; alcance algo menor.
   skull:{element:'magic',range:5,resist:{chaos:60,magic:30,physical:20}},
   skeleton:{ward:2,initiative:7,resist:{chaos:50,ice:30,fire:-25}},
-  succubus:{element:'chaos',charm:true,range:5,initiative:12,resist:{chaos:40,magic:25,ice:-25}},
-  vampire:{lifesteal:.5,element:'chaos',initiative:10,drain:true,resist:{chaos:50,fire:-30}},
-  imp:{element:'fire',range:6,initiative:13,resist:{fire:75,ice:-30}},
   worm:{ward:2,resist:{physical:15,ice:-25}},
   slimeking:{ward:2,resist:{physical:30,lightning:-30}},
-  slime:{resist:{physical:25,fire:-25}},
-  slug:{ward:0,slime:true,initiative:5,resist:{chaos:30,ice:-30}},
-  plant:{range:4,movement:-2,poison:true,initiative:8,resist:{chaos:50,fire:-50}},
-  lavaslime:{element:'fire',ward:0,initiative:7,resist:{fire:80,ice:-50}}
+  slime:{resist:{physical:25,fire:-25}}
 };
 /** Resistencias de los jefes. */
-export const bossResist={skeletonking:{chaos:50,fire:-20},umbralking:{magic:30,lightning:-20},cerberus:{fire:30,ice:-20},
-  sporemother:{chaos:50,fire:-40},oracle:{fire:50,ice:-25},vampqueen:{chaos:50,fire:-25},firedemon:{fire:80,ice:-40}};
+export const bossResist={skeletonking:{chaos:50,fire:-20},umbralking:{magic:30,lightning:-20},oracle:{fire:50,ice:-25}};
 /**
  * Variantes de monstruo (campeones): aparecen más a menudo en actos avanzados.
  * Suman armadura, velocidad, daño, resistencias o efectos al golpear (−PA, −PM, robo de vida).
@@ -885,18 +877,11 @@ export const monsterSkills={
   skull:{name:'Maldición',cd:3,text:'Cada 3 turnos su rayo maldice: −1 PA en el próximo turno del objetivo.'},
   worm:{name:'Excavar',cd:3,text:'Cada 3 turnos se entierra y emerge junto al héroe más débil.'},
   slimeking:{name:'Aplastar',cd:2,text:'Cada 2 turnos se deja caer y golpea a todos los héroes pegados a él.'},
-  bat:{name:'Picar y huir',cd:0,text:'Tras morder, se aleja volando con el movimiento que le quede.'},
-  slug:{name:'Escupitajo de baba',cd:3,text:'Cada 3 turnos escupe hasta 3 casillas: daño y −2 PM.'},
-  plant:{name:'Raíces',cd:3,text:'Cada 3 turnos sus raíces inmovilizan al objetivo (−3 PM).'},
-  lavaslime:{name:'Erupción',cd:3,text:'Cada 3 turnos estalla: daño de fuego a todos los héroes pegados a él.'},
-  vampire:{name:'Paso de niebla',cd:3,text:'Cada 3 turnos se vuelve niebla y aparece junto al héroe con menos vida.'},
-  imp:{name:'Bola de fuego',cd:3,text:'Cada 3 turnos su ataque estalla en cruz alrededor del objetivo.'},
-  succubus:{name:'Beso',cd:3,text:'Cada 3 turnos atrae al objetivo 2 casillas hacia ella.'}
+  bat:{name:'Picar y huir',cd:0,text:'Tras morder, se aleja volando con el movimiento que le quede.'}
 };
-/** Segundas habilidades (con su propia recarga). */
-export const monsterExtraSkills={
-  plant:{name:'Liana devoradora',cd:3,text:'Atrapa a un héroe en línea recta, a cualquier distancia, y lo arrastra hasta ella; necesita visión y el camino totalmente libre (sin muros, líquidos ni unidades). Lista desde su primer turno, luego cada 3.'}
-};
+/** Segundas habilidades (con su propia recarga). Vacío desde que se quitó la planta de la Jungla; aquí irán las de los
+ *  enemigos nuevos (docs/actos.md). */
+export const monsterExtraSkills={};
 const skillReady=unit=>!unit.boss&&monsterSkills[unit.look]&&(unit.cd??1)<=0;
 function useSkill(s,unit){
   unit.cd=monsterSkills[unit.look].cd;
@@ -998,11 +983,7 @@ export function roomForms(extra=0,rng=Math.random){
 /** Nombres de sala por ambientación: se combinan al azar. */
 const roomNames={
   crypt:[['Galería','Osario','Capilla','Pasaje','Cámara','Nave','Sepulcro','Calabozo','Cripta','Mazmorra'],
-    ['de los ecos','del silencio','de los pilares','de las cadenas','del guardián','de huesos','sin nombre','de la vela negra','del carcelero','del eco roto']],
-  jungle:[['Claro','Ciénaga','Espesura','Ruinas','Senda','Templo','Manglar','Charca','Bosque','Altar'],
-    ['de las lianas','de los helechos','del jaguar','de las esporas','de la niebla verde','de raíces','de las ranas','del musgo','de la serpiente','de las flores carnívoras']],
-  hell:[['Forja','Caldera','Pozo','Puente','Altar','Grieta','Trono','Horno','Cráter','Río'],
-    ['de azufre','de las almas','de brasas','del tormento','de la ceniza','de los condenados','de lava','del pacto','de cadenas al rojo','del diablo']]
+    ['de los ecos','del silencio','de los pilares','de las cadenas','del guardián','de huesos','sin nombre','de la vela negra','del carcelero','del eco roto']]
 };
 /** Estilos de sala: cada uno coloca los obstáculos con reglas distintas y al azar. */
 const roomStyles={
@@ -1101,19 +1082,6 @@ const biomeStyles={
     nichos(cells,area,rng){
       for(let y=area.y0+roll(0,1,rng);y<=area.y1;y+=3)for(let x=area.x0;x<=area.x1;x++)if(rng()<.6&&(x-area.x0)%4!==3)cells.push([x,y]);
     }
-  },
-  jungle:{
-    // Arboleda densa: muchos troncos sueltos.
-    arboleda(cells,area,rng){
-      for(let i=roll(7,10,rng);i>0;i--)cells.push([roll(area.x0,area.x1,rng),roll(area.y0,area.y1,rng)]);
-    }
-  },
-  hell:{
-    // Picos de obsidiana en dos frentes enfrentados.
-    frentes(cells,area,rng){
-      const a=area.x0+1,b=area.x1-1;
-      for(let y=area.y0;y<=area.y1;y++){if(rng()<.5)cells.push([a,y]);if(rng()<.5)cells.push([b,y]);}
-    }
   }
 };
 function makeLayout(s,rng){
@@ -1198,24 +1166,13 @@ function makeLayout(s,rng){
   // Agua: charcas que bloquean el paso pero no la visión. El mapa sigue conectado.
   const water=[];
   const open=candidates.filter(pos=>!boundary.has(pos));
-  // Charcas en la mazmorra, ciénagas grandes en la jungla y ríos de lava en el infierno.
-  // Infierno: a veces un río de lava vertical con uno o dos puentes.
-  if(biome==='hell'&&s.floor>1&&rng()<.45){
-    const x=roll(area.x0+1,Math.max(area.x0+1,area.x1-1),rng);
-    const bridges=new Set([roll(0,h-1,rng),roll(0,h-1,rng)]);
-    for(let y=0;y<h;y++){
-      const pos=y*w+x;
-      if(bridges.has(y)||!open.includes(pos)||boundary.has(pos))continue;
-      boundary.add(pos);
-      if(passable())water.push(pos);else boundary.delete(pos);
-    }
-  }
-  const pools=s.floor===1?1:biome==='jungle'?roll(1,3,rng):biome==='hell'?roll(1,2,rng):roll(0,2,rng);
+  // Charcas: una en el primer piso, de 0 a 2 después.
+  const pools=s.floor===1?1:roll(0,2,rng);
   // El agua (o lava) tampoco puede comerse la sala: como mucho ≈8 % del mapa.
   const waterCap=Math.max(3,Math.round(boardCells*.06))+water.length;
   for(let i=0;i<pools&&open.length&&water.length<waterCap;i++){
     let pos=open[roll(0,open.length-1,rng)];
-    const size=biome==='jungle'?roll(3,5,rng):roll(2,4,rng);
+    const size=roll(2,4,rng);
     for(let j=0;j<size&&pos!==undefined&&water.length<waterCap;j++){
       if(!boundary.has(pos)){
         boundary.add(pos);
@@ -1309,9 +1266,7 @@ export function enemyScaling(floor,heroes){
 export const MAP_LIMITS={minW:6,maxW:20,minH:5,maxH:14};
 export const ROOM_KINDS={any:'Cualquiera',normal:'Normal',elite:'Élite',boss:'Jefe'};
 export const obstacleNames={
-  crypt:['Columna rota','Sarcófago con velas','Huesos y escombros'],
-  jungle:['Árbol retorcido','Helechos con flores','Ídolo con musgo'],
-  hell:['Agujas de obsidiana','Brasero de azufre','Roca de lava']
+  crypt:['Columna rota','Sarcófago con velas','Huesos y escombros']
 };
 let customMaps=[];
 /** Lista de mapas creados que usa el juego (el servidor y el modo solitario la cargan al empezar). */
@@ -1446,6 +1401,8 @@ function applyCustomMap(s,map){
   return {name:map.name,style:'custom',walls:[...map.walls],water:[...map.water],traps:map.traps.map(t=>({...t}))};
 }
 function openFloor(s,rng,elite=false,boss=null) {
+  // Partidas guardadas con un jefe que ya no existe (Jungla e Infierno, eliminados): el jefe final de su acto.
+  if(boss&&!bosses[boss])boss=actBosses[actOf(s.floor+1)-1][1][0];
   s.phase='combat';
   s.vote=null;
   s.event=null;
@@ -1999,7 +1956,7 @@ function castGlyph(s,boss,heroes) {
   note(s,boss.name+' anuncia '+glyphInfo[kind].name.toLowerCase()+'.');
 }
 /** Alcance actual de un monstruo (el escupitajo de la babosa llega más lejos cuando está listo). */
-const reachOf=unit=>Math.max(1,(unit.look==='slug'&&skillReady(unit)?3:unit.range)-(unit.effects?.blind?.value||0));
+const reachOf=unit=>Math.max(1,unit.range-(unit.effects?.blind?.value||0));
 /** Qué tan apetecible es un héroe: remata a quien pueda matar, va a por sanadores y frágiles. */
 function priority(s,unit,hero,pos){
   const ward=armorPoints(hero);
@@ -2420,16 +2377,6 @@ export function tick(s,rng=Math.random) {
         if(consumed||!heroes.some(alive)){advance(s,rng);return true;}
       }
       if(!unit.boss&&monsterSkills[unit.look])unit.cd=(unit.cd??2)-1;
-      // Planta carnívora: liana que arrastra y luego muerde.
-      if(unit.look==='plant'){
-        const caught=plantVine(s,unit,heroes);
-        unit.vineCd=Math.max(0,(unit.vineCd??0)-(caught?0:1));
-        if(caught){
-          if(alive(unit)&&alive(caught))monsterAttack(s,unit,caught,rng);
-          advance(s,rng);
-          return true;
-        }
-      }
       const canAttack=[[unit.pos],...paths(s,unit,s.mp)].some(([pos])=>attackOptions(s,unit,heroes,pos).length);
       const leapt=!unit.boss&&monsterLeap(s,unit,heroes,canAttack);
       if(leapt){
@@ -2485,25 +2432,17 @@ function monsterAttack(s,unit,target,rng){
   const trait=monsterTraits[unit.look]||{};
   const element=unit.element||trait.element||'physical';
   const cue=element==='fire'?'blast':element==='chaos'?'venom':element==='magic'||element==='lightning'?'arcane':unit.range>1?'arrow':'slash';
-  const special=skillReady(unit)&&!['slime','worm','vampire','bat'].includes(unit.look)?unit.look:null;
+  const special=skillReady(unit)&&!['slime','worm','bat'].includes(unit.look)?unit.look:null;
   if(special)useSkill(s,unit);
-  // Golpes en área: aplastar, erupción y bola de fuego.
-  if(special==='slimeking'||special==='lavaslime'){
+  // Golpe en área: aplastar del Limo colosal.
+  if(special==='slimeking'){
     const victims=s.units.filter(u=>!u.enemy&&alive(u)&&distance(s,unit.pos,u.pos)===1);
     const cells=[unit.pos,...adjacent(s,unit.pos)];
-    emit(s,{kind:'spell',effect:special==='lavaslime'?'blast':'push',actor:unit.id,from:unit.pos,pos:unit.pos,area:cells});
+    emit(s,{kind:'spell',effect:'push',actor:unit.id,from:unit.pos,pos:unit.pos,area:cells});
     for(const v of victims)hit(s,unit,v,unit.damage+1+roll(0,2,rng),'damage',false,element);
     return;
   }
-  if(special==='imp'){
-    const cells=[target.pos,...adjacent(s,target.pos)];
-    emit(s,{kind:'spell',effect:'blast',actor:unit.id,from:unit.pos,pos:target.pos,area:cells});
-    hit(s,unit,target,unit.damage+1+roll(0,2,rng),'damage',false,element);
-    for(const v of s.units.filter(u=>!u.enemy&&alive(u)&&u!==target&&distance(s,target.pos,u.pos)===1))
-      hit(s,unit,v,Math.max(1,unit.damage-1),'damage',false,element);
-    return;
-  }
-  emit(s,{kind:'spell',effect:special==='slug'||special==='plant'?'poison':special==='skull'?'arcane':special==='succubus'?'pull':special==='skeleton'?'push':cue,actor:unit.id,from:unit.pos,pos:target.pos,...(element!=='physical'?{element}:{})});
+  emit(s,{kind:'spell',effect:special==='skull'?'arcane':special==='skeleton'?'push':cue,actor:unit.id,from:unit.pos,pos:target.pos,...(element!=='physical'?{element}:{})});
   const before=target.hp;
   hit(s,unit,target,unit.damage+roll(0,2,rng)+(special==='skeleton'?1:0),'damage',false,element);
   const dealt=before-target.hp;
@@ -2514,11 +2453,8 @@ function monsterAttack(s,unit,target,rng){
       if(adjacent(s,target.pos).includes(to)&&freeCell(s,to))move(s,target,[to],false);
     }
     if(special==='skull'){effect(target,'weak',1,1);note(s,target.name+' queda maldito: −1 PA en su próximo turno.');}
-    if(special==='slug'){drainMp(s,target,2,1);note(s,target.name+' queda pringado: −2 PM.');}
-    if(special==='plant'){drainMp(s,target,3,1);note(s,target.name+' queda atrapado por raíces.');}
-    if(special==='succubus')drag(s,unit,target,2);
   }
-  const steal=unit.look==='vampqueen'?1:Math.max(trait.lifesteal||0,unit.lifesteal||0);
+  const steal=Math.max(trait.lifesteal||0,unit.lifesteal||0);
   if(steal&&dealt){
     const amount=Math.min(unit.max-unit.hp,Math.ceil(dealt*steal));
     if(amount>0){
@@ -2582,41 +2518,13 @@ function drag(s,puller,target,n){
   if(steps.length)move(s,target,steps,false);
 }
 /**
- * Liana devoradora: si hay un héroe en la misma fila o columna con el camino totalmente libre
- * (sin muros, líquidos ni unidades entre ambos) y a la vista, lo arrastra hasta el cuerpo a cuerpo.
- */
-function plantVine(s,unit,heroes){
-  if(unit.look!=='plant'||(unit.vineCd??0)>0)return null;
-  const options=[];
-  for(const hero of heroes.filter(alive)){
-    const sameRow=Math.floor(hero.pos/s.width)===Math.floor(unit.pos/s.width),sameCol=hero.pos%s.width===unit.pos%s.width;
-    if(!sameRow&&!sameCol)continue;
-    const d=distance(s,unit.pos,hero.pos);
-    if(d<2)continue;
-    const step=sameRow?Math.sign(hero.pos-unit.pos):Math.sign(hero.pos-unit.pos)*s.width;
-    const between=[];
-    for(let pos=unit.pos+step;pos!==hero.pos;pos+=step)between.push(pos);
-    if(!between.every(pos=>freeCell(s,pos)))continue;
-    if(!lineOfSight(s,unit.pos,hero.pos,unit.id))continue;
-    options.push({hero,path:[...between].reverse()});
-  }
-  if(!options.length)return null;
-  const {hero,path}=options.sort((a,b)=>priority(s,unit,b.hero,unit.pos)-priority(s,unit,a.hero,unit.pos))[0];
-  unit.vineCd=monsterExtraSkills.plant.cd;
-  emit(s,{kind:'spell',effect:'pull',actor:unit.id,from:unit.pos,pos:hero.pos,element:'chaos'});
-  note(s,unit.name+' usa liana devoradora y arrastra a '+hero.name+'.');
-  move(s,hero,path,false);
-  return hero;
-}
-/**
- * Habilidades de movimiento (salto, excavar, niebla). Devuelve el objetivo junto al que cae, o null.
+ * Habilidades de movimiento (salto del limo, excavar del gusano). Devuelve el objetivo junto al que cae, o null.
  */
 function monsterLeap(s,unit,heroes,canAttack){
-  if(!skillReady(unit)||!['slime','worm','vampire'].includes(unit.look))return null;
+  if(!skillReady(unit)||!['slime','worm'].includes(unit.look))return null;
   if(unit.look==='slime'&&canAttack)return null;
   const living=heroes.filter(alive);
-  const pool=unit.look==='slime'?living.filter(h=>distance(s,unit.pos,h.pos)<=6)
-    :unit.look==='vampire'?living.filter(h=>distance(s,unit.pos,h.pos)<=7):living;
+  const pool=unit.look==='slime'?living.filter(h=>distance(s,unit.pos,h.pos)<=6):living;
   const target=[...pool].sort((a,b)=>a.hp-b.hp)[0];
   if(!target)return null;
   const landing=adjacent(s,target.pos).filter(pos=>freeCell(s,pos)&&!s.traps?.some(t=>t.pos===pos))
@@ -2635,25 +2543,6 @@ function bossPower(s,boss,heroes,rng){
   if(!alivePlayers.length)return false;
   const cycle=boss.cycle||0;
   const near=[...alivePlayers].sort((a,b)=>distance(s,boss.pos,a.pos)-distance(s,boss.pos,b.pos));
-  if(boss.look==='cerberus'){
-    if(cycle%2===0){
-      for(const hero of alivePlayers){drainMp(s,hero,1,1);emit(s,{kind:'spell',effect:'slow',actor:boss.id,from:boss.pos,pos:hero.pos});}
-      note(s,'Cancerbero aúlla: todo el grupo pierde 1 PM en su próximo turno.');
-      return false;
-    }
-    const target=near.at(-1);
-    const landing=adjacent(s,target.pos).filter(pos=>freeCell(s,pos)).sort((a,b)=>distance(s,boss.pos,a)-distance(s,boss.pos,b))[0];
-    if(landing===undefined)return false;
-    const from=boss.pos;
-    boss.pos=landing;
-    emit(s,{kind:'move',unit:boss.id,look:boss.look,from,path:[landing]});
-    note(s,'Cancerbero embiste a '+target.name+'.');
-    emit(s,{kind:'spell',effect:'slash',actor:boss.id,from:landing,pos:target.pos});
-    hit(s,boss,target,boss.damage+3+roll(0,2,rng));
-    const to=target.pos+(target.pos-landing);
-    if(alive(target)&&adjacent(s,target.pos).includes(to)&&freeCell(s,to))move(s,target,[to],false);
-    return true;
-  }
   if(boss.look==='skeletonking'){
     const minions=s.units.filter(u=>alive(u)&&u.minion===boss.id);
     // Invoca cada 3 ciclos (antes cada 2).
@@ -2667,24 +2556,6 @@ function bossPower(s,boss,heroes,rng){
     note(s,'El Rey del Umbral encadena a '+target.name+' y lo arrastra.');
     drag(s,boss,target,2);
     if(alive(target))hit(s,boss,target,3+Math.floor(s.floor/2),'damage',false,'magic');
-    return false;
-  }
-  if(boss.look==='firedemon'&&cycle%2===0){
-    const area=alivePlayers.filter(h=>distance(s,boss.pos,h.pos)<=2);
-    const cells=Array.from({length:s.width*s.height},(_,i)=>i).filter(pos=>onBoard(s,pos)&&distance(s,boss.pos,pos)<=2&&!s.walls.includes(pos));
-    emit(s,{kind:'spell',effect:'blast',actor:boss.id,from:boss.pos,pos:boss.pos,area:cells});
-    note(s,'Nova de fuego del Demonio.');
-    for(const hero of area)hit(s,boss,hero,4+Math.floor(s.floor*.6),'damage',false,'fire');
-    return false;
-  }
-  if(boss.look==='sporemother'&&cycle%2===0){
-    const sprouts=s.units.filter(u=>alive(u)&&u.minion===boss.id);
-    if(sprouts.length<3)summon(s,boss,'plant',2);
-    return false;
-  }
-  if(boss.look==='vampqueen'&&cycle%3===0){
-    const bats=s.units.filter(u=>alive(u)&&u.minion===boss.id);
-    if(bats.length<4)summon(s,boss,'bat',2);
     return false;
   }
   return false;

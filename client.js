@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=268';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=268';
-import {setupSfx} from './music.js?v=268';
-import {icon} from './icons.js?v=268';
-import {openMapEditor} from './mapeditor.js?v=268';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=269';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=269';
+import {setupSfx} from './music.js?v=269';
+import {icon} from './icons.js?v=269';
+import {openMapEditor} from './mapeditor.js?v=269';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=268').then(({createIso})=>{
+import('./isometric.js?v=269').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=268',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=269',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -922,7 +922,7 @@ function terrainNodes(pos){
   const trap=state.traps?.find(t=>t.pos===pos);
   if(trap)return [h('div','tip-glyph terrain-'+trap.kind,icon(trap.kind),h('div',null,h('strong',null,trapInfo[trap.kind].name),h('p',null,trapInfo[trap.kind].description(state.floor)),h('small',null,'Afecta a héroes y monstruos')))];
   if(state.water?.includes(pos)){
-    const liquid={jungle:'Ciénaga',hell:'Río de lava'}[state.biome]||'Agua';
+    const liquid='Agua';
     return [h('div','tip-glyph terrain-water',icon('water'),h('div',null,h('strong',null,liquid),h('p',null,'No se puede cruzar, pero no bloquea la línea de visión.')))];
   }
   return [];
@@ -2421,10 +2421,9 @@ function resetAnimation(){
   el('animations').replaceChildren();
 }
 /** Voz de cada criatura (banco de sonidos). */
-const voices={skeleton:'v_skeleton',skeletonking:'v_boss',slime:'v_slime',slimeking:'v_slime',lavaslime:'v_slime',skull:'v_ghost',oracle:'v_ghost',
-  umbralking:'v_ghost',worm:'v_worm',slug:'v_worm',bat:'v_bat',plant:'v_plant',sporemother:'v_plant',cerberus:'v_beast',imp:'v_imp',
-  vampire:'v_shade',succubus:'v_shade',vampqueen:'v_shade',firedemon:'v_boss'};
-const flying=new Set(['bat','skull','imp','oracle','umbralking','succubus','vampqueen','slime','slimeking','lavaslime','slug','worm','plant','sporemother']);
+const voices={skeleton:'v_skeleton',skeletonking:'v_boss',slime:'v_slime',slimeking:'v_slime',skull:'v_ghost',oracle:'v_ghost',
+  umbralking:'v_ghost',worm:'v_worm',bat:'v_bat'};
+const flying=new Set(['bat','skull','oracle','umbralking','slime','slimeking','worm']);
 /** Sonidos de un evento del combate: acción, voz, golpe, muerte, trampas y glifos. */
 function eventSound(event){
   const unitOf=id=>state?.units.find(u=>u.id===id);
@@ -2470,9 +2469,8 @@ function eventSound(event){
 function stepSounds(event){
   const unit=state?.units.find(u=>u.id===event.unit);
   if(!unit||flying.has(unit.look))return;
-  const wet=state.biome==='jungle';
   const gap=unit.enemy?.135:.225;
-  event.path.forEach((_,i)=>sfx(wet?'step_wet':'step',{volume:wet?.25:.35,delay:i*gap+.05,rate:unit.look==='cerberus'?.8:1}));
+  event.path.forEach((_,i)=>sfx('step',{volume:.35,delay:i*gap+.05,rate:1}));
 }
 function impact(event){
   eventSound(event);
@@ -2731,8 +2729,7 @@ function drawBoard(turn,walking,skill){
   board.style.setProperty('--cols',state.width);
   board.className=(state.biome||'crypt')+(state.voids?.length?' shaped':'');
   const fragment=document.createDocumentFragment();
-  const shades={jungle:['#3d5a2c','#4a6a32','#36502a','#56763a'],crypt:['#353a4c','#2f3444','#3a3e52','#2b3040'],roots:['#55513a','#4d573b','#60573d','#3f4938'],bones:['#5a5246','#4e473c','#625a4c','#474036'],
-    hell:['#2e2826','#2a2624','#3a3330','#262220']}[state.biome]||['#49524c','#3d4845','#515650','#3b4540'];
+  const shades={crypt:['#353a4c','#2f3444','#3a3e52','#2b3040'],roots:['#55513a','#4d573b','#60573d','#3f4938'],bones:['#5a5246','#4e473c','#625a4c','#474036']}[state.biome]||['#49524c','#3d4845','#515650','#3b4540'];
   for(let pos=0;pos<state.width*state.height;pos++){
     const unit=state.units.find(u=>u.hp>0&&u.pos===pos);
     const voidCell=!onBoard(state,pos);
@@ -2801,7 +2798,7 @@ function drawBoard(turn,walking,skill){
   }
 }
 function render(){
-  sfx.ambient?.(state?.phase==='combat'?{crypt:'amb_crypt',jungle:'amb_jungle',hell:'amb_hell'}[state.biome]||'amb_crypt':'');
+  sfx.ambient?.(state?.phase==='combat'?{crypt:'amb_crypt'}[state.biome]||'amb_crypt':'');
   el('entry').hidden=!!state;
   el('game').hidden=!state;
   document.body.classList.toggle('in-expedition',!!state);

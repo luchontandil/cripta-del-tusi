@@ -1,11 +1,12 @@
 // Editor de mapas (solo administradores): estilo «modo construcción», con catálogo de casillas abajo.
 // Crea, edita, prueba y guarda mapas; cada mapa pertenece a una zona (acto + tipo de sala) y tiene una frecuencia.
-import {cleanMap,mapWarnings,MAP_LIMITS,ROOM_KINDS,obstacleNames,actNames,actBiomes,ACTS,setCustomMaps,adjacent,classes,passiveCards,labEnemyOptions} from './engine.js?v=268';
+import {cleanMap,mapWarnings,MAP_LIMITS,ROOM_KINDS,obstacleNames,actNames,actBiomes,ACTS,setCustomMaps,adjacent,classes,passiveCards,labEnemyOptions} from './engine.js?v=269';
 
-const liquidNames={crypt:'Agua',jungle:'Ciénaga',hell:'Lava'};
-const floorColors={crypt:['#2f3446','#383c50'],jungle:['#2c4322','#344d27'],hell:['#2a2624','#322c29']};
-const liquidColors={crypt:'#2c6f95',jungle:'#3d5a22',hell:'#e0601c'};
-const obstacleGlyphs={crypt:['🏛','⚰','💀'],jungle:['🌳','🌿','🗿'],hell:['🔺','🔥','🪨']};
+// Por bioma (hoy solo la cripta; al añadir el cementerio y el santuario arcano, sus entradas van aquí).
+const liquidNames={crypt:'Agua'};
+const floorColors={crypt:['#2f3446','#383c50']};
+const liquidColors={crypt:'#2c6f95'};
+const obstacleGlyphs={crypt:['🏛','⚰','💀']};
 const categories={all:'Todo',ground:'Suelo',obstacle:'Obstáculos',liquid:'Líquidos',trap:'Trampas',spawn:'Aparición'};
 
 /** Catálogo de casillas para el acto actual (los obstáculos y el líquido cambian con el bioma). */
@@ -153,7 +154,7 @@ export function openMapEditor(api){
         if(kind==='water'){ctx.fillStyle=liquidColors[b];ctx.fillRect(x+2,y+2,cell-4,cell-4);ctx.fillStyle='#ffffff30';ctx.fillRect(x+cell*.2,y+cell*.3,cell*.35,2);ctx.fillRect(x+cell*.45,y+cell*.62,cell*.3,2);}
         else if(kind.startsWith('wall')){
           ctx.fillStyle='#00000066';ctx.fillRect(x+4,y+6,cell-6,cell-6);
-          ctx.fillStyle={crypt:'#565c72',jungle:'#4c6a32',hell:'#4a3a34'}[b];ctx.fillRect(x+3,y+3,cell-7,cell-8);
+          ctx.fillStyle={crypt:'#565c72'}[b];ctx.fillRect(x+3,y+3,cell-7,cell-8);
           // Hacia dónde mira: el emoji gira y una muesca dorada marca el frente.
           const r=preview.has(pos)?turn:rotationAt(pos);
           ctx.save();ctx.translate(x+cell/2,y+cell/2);ctx.rotate(r*Math.PI/2);
@@ -208,7 +209,7 @@ export function openMapEditor(api){
     const g=(text,size,color='#fff',weight='')=>{target.font=weight+Math.round(c*size)+'px system-ui, "Segoe UI Emoji", "Apple Color Emoji", sans-serif';target.textAlign='center';target.textBaseline='middle';target.fillStyle=color;target.fillText(text,c/2,c/2+1);};
     if(kind==='void'){target.strokeStyle='#2a2833';target.beginPath();target.moveTo(0,c);target.lineTo(c,0);target.stroke();return;}
     if(kind==='water'){target.fillStyle=liquidColors[b];target.fillRect(3,3,c-6,c-6);return;}
-    if(kind.startsWith('wall')){target.fillStyle={crypt:'#565c72',jungle:'#4c6a32',hell:'#4a3a34'}[b];target.fillRect(5,5,c-11,c-12);g(obstacleGlyphs[b][Number(kind.slice(4))],.56);return;}
+    if(kind.startsWith('wall')){target.fillStyle={crypt:'#565c72'}[b];target.fillRect(5,5,c-11,c-12);g(obstacleGlyphs[b][Number(kind.slice(4))],.56);return;}
     if(kind==='spikes'){g('▲▲',.4,'#c9c3d6');return;}
     if(kind==='gas'){target.fillStyle='#8fd14a55';target.beginPath();target.arc(c/2,c/2,c*.34,0,7);target.fill();g('☁',.5,'#c6ec8a');return;}
     if(kind==='hero'||kind==='enemy'){target.fillStyle=kind==='hero'?'#3fb6ff':'#ff5a5a';target.beginPath();target.arc(c/2,c/2,c*.3,0,7);target.fill();g(kind==='hero'?'H':'E',.38,'#0b0d14','bold ');}

@@ -122,6 +122,8 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
 - Venenos de héroe: 2 de base × (1 + % de daño caótico).
 - Actos de 8/10/12 pisos (30 en total). Normal → mejora de habilidad; jefe intermedio («élite») y jefe → 3
   habilidades nuevas. Los jefes **ya no usan glifos** (el código de glifos sigue, sin uso).
+- **Actos nuevos** (plan en `docs/actos.md`): Cementerio → Cripta → Santuario arcano. La Jungla y el Infierno se
+  eliminaron; mientras tanto los tres actos usan la cripta y su fauna (`actBiomes`, `fauna`, `actBosses`, provisional).
 
 ### Checklist para una habilidad nueva
 1. Tupla en `classes.<id>.skills` (engine.js) y mecánica en `applySkill`/rama de `act`.
@@ -180,7 +182,7 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 - Cuadrícula **4×4** de casillas de 32×32 (128×128; vale cualquier múltiplo manteniendo la cuadrícula).
 - Filas 1–3: **12 suelos**, la misma losa de **más sana (1) a más destruida (12)**; salen con peso decreciente
   (`FLOOR_WEIGHTS`) y giradas al azar. Fila 4: 4 paredes de ladrillo.
-- Vista cenital, sin luces ni sombras pintadas, bordes que encajen. Biomas con archivo: `crypt`, `hell`.
+- Vista cenital, sin luces ni sombras pintadas, bordes que encajen. Biomas con archivo: `crypt` (luego `graveyard` y `arcane`).
 - `props.png`: 64×64, gris neutro, repetible; se tiñe con el color de cada pieza de los obstáculos.
 - Los generadores de prueba eran scripts de Python/PIL; el usuario mejorará los PNG con IA y los reemplazará.
 

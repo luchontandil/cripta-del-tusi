@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {glbCreature} from './glbmodels.js?v=268';
+import {glbCreature} from './glbmodels.js?v=269';
 
 const shapes={
   cube:new T.BoxGeometry(1,1,1),
@@ -51,8 +51,8 @@ function staff(parent,color,arcane){
   piece(parent,'gem',color,0,.42,0,.19,.26,.19,true);
   if(arcane)piece(parent,'ring','#93c7ff',0,.42,0,.29,.29,.29,true);
 }
-const creatures={slime:slime,slimeking:slime,lavaslime:slime,slug:slug,plant:plant,sporemother:plant,bat:bat,skull:skull,worm:worm,oracle:oracle,umbralking:umbralKing,
-  skeleton:skeleton,succubus:succubus,vampire:vampire,imp:imp,cerberus:cerberus,skeletonking:skeletonKing,firedemon:fireDemon,vampqueen:vampQueen};
+const creatures={slime:slime,slimeking:slime,bat:bat,skull:skull,worm:worm,oracle:oracle,umbralking:umbralKing,
+  skeleton:skeleton,skeletonking:skeletonKing};
 const boneMat=()=>new T.MeshStandardMaterial({color:'#e6dfcc',roughness:.6});
 /** Esqueleto: huesos que traquetean, mandíbula que castañetea y espada oxidada. */
 function skeleton(){
@@ -82,133 +82,6 @@ function skeleton(){
     hips.rotation.y=Math.sin(t*1.3)*.08;
   };
   return {root,figure,legs:[],arms:[],head:1.35,animate};
-}
-/** Súcubo: flota con alas de murciélago, cola ondulante y un aura rosada. */
-function succubus(){
-  const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
-  const skin=new T.MeshStandardMaterial({color:'#c76a9a',roughness:.5}),cloth=solid('#3a1030');
-  add(body,'cone',cloth,0,.42,0,.36,.5,.3).rotation.x=Math.PI;
-  add(body,'orb',skin,0,.68,0,.26,.3,.22);
-  const head=add(body,'orb',skin,0,.95,.02,.24,.26,.24);
-  add(body,'orb',solid('#2a0a20'),0,1.0,-.04,.28,.24,.28);
-  for(const side of [-1,1]){
-    add(body,'cone',solid('#1a0818'),side*.08,1.12,0,.05,.18,.05).rotation.z=side*-.4;
-    add(body,'orb',solid('#ff7ad9',true),side*.05,.96,.12,.035,.03,.02);
-  }
-  const membrane=new T.MeshStandardMaterial({color:'#5a1846',roughness:.7,side:T.DoubleSide,emissive:'#2a0820',emissiveIntensity:.4});
-  const wings=[-1,1].map(side=>{const wing=new T.Group();wing.position.set(side*.12,.75,-.12);body.add(wing);
-    const shape=new T.Shape();shape.moveTo(0,0);shape.lineTo(side*.5,.28);shape.lineTo(side*.46,.02);shape.lineTo(side*.3,-.12);shape.lineTo(side*.1,-.05);
-    wing.add(new T.Mesh(new T.ShapeGeometry(shape),membrane));return wing;});
-  const tail=[0,1,2,3].map(i=>add(body,'orb',skin,0,.3-i*.05,-.14-i*.08,.06-i*.008,.06-i*.008,.06-i*.008));
-  add(body,'cone',solid('#ff7ad9',true),0,.14,-.48,.06,.1,.06);
-  const aura=add(figure,'ring',new T.MeshBasicMaterial({color:'#ff7ad9',transparent:true,opacity:.35,depthWrite:false}),0,.04,0,1,1,1);
-  aura.rotation.x=-Math.PI/2;aura.castShadow=false;
-  figure.scale.setScalar(1.2);
-  const animate=(t,{swing,walking,phase})=>{
-    body.position.y=.18+Math.sin(t*2+phase)*.07;
-    body.rotation.z=Math.sin(t*1.2+phase)*.06;
-    const flap=Math.sin(t*(walking?12:5)+phase);
-    wings[0].rotation.y=.3+flap*.4;wings[1].rotation.y=-.3-flap*.4;
-    tail.forEach((seg,i)=>seg.position.x=Math.sin(t*3-i*.8+phase)*.05*(i+1));
-    head.rotation.y=Math.sin(t*.8+phase)*.3;
-    body.rotation.x=-swing*.4;
-    aura.scale.setScalar(1+Math.sin(t*2.4)*.08+swing*.3);
-    aura.material.opacity=.25+Math.sin(t*3)*.1+swing*.3;
-  };
-  return {root,figure,legs:[],arms:[],head:1.55,animate};
-}
-/** Vampiro: capa alta que ondea, ojos rojos y garras; se inclina al morder. */
-function vampire(){
-  const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
-  const pale=new T.MeshStandardMaterial({color:'#d9d4e6',roughness:.5});
-  add(body,'cone',solid('#1c1426'),0,.5,0,.46,.95,.36);
-  add(body,'cube',solid('#7a1020'),0,.7,.16,.16,.36,.04);
-  const head=new T.Group();head.position.set(0,1.05,0);body.add(head);
-  add(head,'orb',pale,0,0,0,.26,.3,.26);
-  add(head,'cube',solid('#151018'),0,.12,-.02,.27,.08,.26);
-  for(const x of [-.06,.06]){add(head,'orb',solid('#ff2a3a',true),x,.02,.12,.035,.03,.02);add(head,'cone',solid('#ffffff'),x*.6,-.1,.11,.015,.05,.015).rotation.x=Math.PI;}
-  const collar=[-1,1].map(side=>{const c=add(body,'cube',solid('#2a1838'),side*.16,1.02,-.06,.12,.32,.04);c.rotation.z=side*.35;return c;});
-  const cape=new T.Group();cape.position.set(0,.98,-.14);body.add(cape);
-  const capeMesh=add(cape,'cube',solid('#4a0a1a'),0,-.45,0,.7,.92,.04);
-  const arms=[-1,1].map(side=>{const arm=new T.Group();arm.position.set(side*.24,.82,0);body.add(arm);
-    add(arm,'cube',solid('#1c1426'),0,-.16,0,.1,.32,.1);for(let k=-1;k<=1;k++)add(arm,'cone',pale,k*.025,-.36,.03,.015,.08,.015).rotation.x=Math.PI;return arm;});
-  figure.scale.setScalar(1.12);
-  const animate=(t,{gait,swing,walking,phase})=>{
-    body.position.y=Math.sin(t*1.6+phase)*.02;
-    cape.rotation.x=.12+Math.sin(t*2+phase)*.07+(walking?.3:0);
-    capeMesh.rotation.z=Math.sin(t*1.5+phase)*.05;
-    head.rotation.y=Math.sin(t*.7+phase)*.35;
-    body.rotation.x=-swing*.45;
-    arms[0].rotation.x=-.4+gait*.3+Math.sin(t*1.4)*.08;arms[1].rotation.x=-.4-gait*.3-swing*1.2;
-    collar.forEach((c,i)=>c.rotation.x=Math.sin(t*2+i)*.05);
-  };
-  return {root,figure,legs:[],arms:[],head:1.5,animate};
-}
-/** Diablillo: pequeño demonio que levita con alitas y una bola de fuego en la mano. */
-function imp(){
-  const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
-  const red=new T.MeshStandardMaterial({color:'#c2402a',roughness:.5});
-  add(body,'orb',red,0,.42,0,.34,.36,.3);
-  const head=add(body,'orb',red,0,.7,.02,.3,.28,.28);
-  for(const side of [-1,1]){
-    add(body,'cone',solid('#2a1410'),side*.1,.86,0,.05,.14,.05).rotation.z=side*-.5;
-    add(body,'orb',solid('#ffe04a',true),side*.06,.72,.13,.04,.035,.02);
-  }
-  const wings=[-1,1].map(side=>{const w=add(body,'cone',solid('#5a1a14'),side*.2,.55,-.1,.2,.06,.14);w.rotation.z=side*1.2;return w;});
-  const fire=add(body,'orb',new T.MeshBasicMaterial({color:'#ffb347'}),.26,.46,.12,.14,.14,.14);
-  const core=add(body,'orb',new T.MeshBasicMaterial({color:'#fff2b0'}),.26,.46,.12,.07,.07,.07);
-  const tail=add(body,'cone',red,0,.3,-.22,.05,.3,.05);tail.rotation.x=-1;
-  figure.scale.setScalar(1.15);
-  const animate=(t,{swing,walking,phase})=>{
-    body.position.y=.25+Math.sin(t*3+phase)*.08;
-    wings[0].rotation.y=Math.sin(t*16+phase)*.5;wings[1].rotation.y=-Math.sin(t*16+phase)*.5;
-    const s=.14+Math.sin(t*8)*.03+swing*.1;fire.scale.setScalar(s);core.scale.setScalar(s*.5);
-    head.rotation.z=Math.sin(t*1.5+phase)*.15;
-    tail.rotation.z=Math.sin(t*3+phase)*.4;
-    body.rotation.x=-swing*.5+(walking?.2:0);
-  };
-  return {root,figure,legs:[],arms:[],head:1.25,animate};
-}
-/** Cancerbero: perro gigante de tres cabezas, respiración pesada y fauces humeantes. */
-function cerberus(){
-  const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
-  const fur=new T.MeshStandardMaterial({color:'#2a1e1c',roughness:.85}),furLight=solid('#4a3530');
-  const ember=new T.MeshStandardMaterial({color:'#ff6a2a',emissive:'#ff4a10',emissiveIntensity:1.4});
-  add(body,'orb',fur,0,.62,-.05,.62,.5,.95);
-  add(body,'orb',furLight,0,.72,.32,.55,.5,.4);
-  for(let i=0;i<5;i++)add(body,'cone',furLight,0,.95-i*.02,-.35+i*.15,.08,.18,.08);
-  const legs=[[-.22,.3],[.22,.3],[-.22,-.38],[.22,-.38]].map(([x,z])=>{const leg=new T.Group();leg.position.set(x,.48,z);body.add(leg);
-    add(leg,'cube',fur,0,-.22,0,.16,.42,.16);add(leg,'cube',solid('#1a1210'),0,-.44,.05,.18,.06,.22);return leg;});
-  const heads=[-.32,0,.32].map((x,i)=>{const head=new T.Group();head.position.set(x,.95+(i===1?.08:0),.55);body.add(head);
-    add(head,'orb',fur,0,0,0,.3,.28,.32);
-    add(head,'cube',furLight,0,-.05,.2,.2,.14,.24);
-    const jaw=add(head,'cube',fur,0,-.13,.19,.18,.05,.22);
-    for(const side of [-1,1]){add(head,'cone',fur,side*.1,.17,-.02,.07,.14,.06).rotation.z=side*-.3;add(head,'orb',ember,side*.08,.05,.13,.04,.035,.02);}
-    add(head,'cube',ember,0,-.1,.31,.12,.02,.02);
-    return {head,jaw};});
-  const tail=add(body,'cone',fur,0,.85,-.6,.08,.42,.08);tail.rotation.x=-.9;
-  const smoke=[0,1,2,3,4].map(()=>add(figure,'orb',new T.MeshBasicMaterial({color:'#ff8a3a',transparent:true,opacity:.4,depthWrite:false}),0,0,0,.08,.08,.08));
-  figure.scale.setScalar(1.35);
-  const animate=(t,{gait,swing,walking,phase})=>{
-    const breath=Math.sin(t*2.2+phase);
-    body.position.y=breath*.02+(walking?Math.abs(gait)*.08:0);
-    body.scale.set(1,1+breath*.02,1);
-    legs.forEach((leg,i)=>leg.rotation.x=(i%2?1:-1)*(i<2?1:-1)*gait*.6);
-    heads.forEach(({head,jaw},i)=>{
-      head.rotation.y=Math.sin(t*.9+i*1.7+phase)*.35;
-      head.rotation.x=Math.sin(t*1.3+i)*.08-swing*.5;
-      jaw.rotation.x=Math.max(0,Math.sin(t*2.5+i*2))*.35+swing*.6;
-    });
-    tail.rotation.z=Math.sin(t*4+phase)*.5;
-    smoke.forEach((puff,i)=>{
-      const k=(t*.6+i/5)%1;
-      const h=heads[i%3].head;
-      puff.position.set(h.position.x*1.35,(1.2+k*.8)*1.35,(h.position.z+.35)*1.35);
-      puff.scale.setScalar(.06+k*.18);
-      puff.material.opacity=.45*(1-k);
-    });
-  };
-  return {root,figure,legs:[],arms:[],head:2.0,animate};
 }
 /** Rey Osario: esqueleto gigante con corona de hueso, capa raída y espadón; ojos de llama verde. */
 function skeletonKing(){
@@ -251,73 +124,6 @@ function skeletonKing(){
     wisps.forEach((w,i)=>{const a=t*1.2+i*1.57;w.position.set(Math.cos(a)*.7,1.2+Math.sin(t*2+i)*.2,Math.sin(a)*.7);w.rotation.y=t*3;});
   };
   return {root,figure,legs:[],arms:[],head:2.5,animate};
-}
-/** Demonio de Fuego: coloso de roca y lava con cuernos, brazos llameantes y corona de fuego. */
-function fireDemon(){
-  const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
-  const rock=new T.MeshStandardMaterial({color:'#2a1612',roughness:.8,emissive:'#4a1006',emissiveIntensity:.6});
-  const lava=new T.MeshStandardMaterial({color:'#ff7a1a',emissive:'#ff5a00',emissiveIntensity:1.6});
-  add(body,'orb',rock,0,.95,0,.75,.75,.6);
-  add(body,'orb',lava,0,.95,.2,.32,.4,.2);
-  add(body,'cone',rock,0,.45,0,.6,.6,.5).rotation.x=Math.PI;
-  for(const side of [-1,1])add(body,'orb',rock,side*.42,1.2,0,.36,.3,.34);
-  const head=new T.Group();head.position.set(0,1.45,.05);body.add(head);
-  add(head,'orb',rock,0,0,0,.36,.34,.34);
-  for(const side of [-1,1]){
-    const horn=add(head,'cone',solid('#1a0a08'),side*.2,.2,0,.09,.38,.09);horn.rotation.z=side*-.6;
-    add(head,'orb',solid('#fff2a0',true),side*.08,.02,.15,.05,.04,.03);
-  }
-  add(head,'cube',lava,0,-.1,.16,.18,.03,.02);
-  const arms=[-1,1].map(side=>{const arm=new T.Group();arm.position.set(side*.5,1.15,0);body.add(arm);
-    add(arm,'cube',rock,0,-.25,0,.22,.5,.22);const fist=add(arm,'orb',lava,0,-.55,.04,.24,.24,.24);return {arm,fist};});
-  const flames=Array.from({length:9},(_,i)=>add(figure,'gem',new T.MeshBasicMaterial({color:i%2?'#ffd36b':'#ff6a1a',transparent:true,opacity:.9}),0,0,0,.1,.24,.1));
-  const ring=add(figure,'ring',new T.MeshBasicMaterial({color:'#ff6a1a',transparent:true,opacity:.5,depthWrite:false}),0,.04,0,2.3,2.3,2.3);
-  ring.rotation.x=-Math.PI/2;ring.castShadow=false;
-  figure.scale.setScalar(1.3);
-  const animate=(t,{gait,swing,walking,phase})=>{
-    body.position.y=Math.sin(t*1.5+phase)*.03;
-    lava.emissiveIntensity=1.4+Math.sin(t*3)*.5+swing*2;
-    head.rotation.y=Math.sin(t*.7+phase)*.25;
-    arms[0].arm.rotation.x=gait*.3+Math.sin(t*1.4)*.1-swing*1.4;
-    arms[1].arm.rotation.x=-gait*.3+Math.sin(t*1.4+1)*.1-swing*1.4;
-    arms.forEach(({fist},i)=>fist.scale.setScalar(.24+Math.sin(t*6+i)*.03));
-    flames.forEach((f,i)=>{const a=i/flames.length*Math.PI*2+t*.4;f.position.set(Math.cos(a)*.42,1.95+Math.sin(t*7+i)*.06,Math.sin(a)*.42);f.scale.y=.24+Math.sin(t*9+i*2)*.08;});
-    ring.scale.setScalar(2.3+Math.sin(t*2)*.1+swing*.6);
-    ring.material.opacity=.35+Math.sin(t*3)*.1+swing*.4;
-  };
-  return {root,figure,legs:[],arms:[],head:2.75,animate};
-}
-/** Reina Vampira: levita con un vestido de sangre, alas enormes, corona y orbes de sangre en órbita. */
-function vampQueen(){
-  const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
-  const pale=new T.MeshStandardMaterial({color:'#e8e0ee',roughness:.45});
-  const blood=new T.MeshStandardMaterial({color:'#8a0a1e',roughness:.4,emissive:'#3a0008',emissiveIntensity:.6});
-  const dress=add(body,'cone',blood,0,.65,0,.7,1.3,.6);
-  add(body,'orb',pale,0,1.3,0,.34,.36,.28);
-  add(body,'cube',solid('#1a0810'),0,1.32,.13,.28,.18,.03);
-  const head=new T.Group();head.position.set(0,1.62,.02);body.add(head);
-  add(head,'orb',pale,0,0,0,.3,.34,.3);
-  add(head,'orb',solid('#120a14'),0,.06,-.06,.36,.36,.36);
-  for(const x of [-.07,.07])add(head,'orb',solid('#ff2a3a',true),x,0,.14,.04,.03,.02);
-  const crown=new T.Group();head.add(crown);
-  for(let i=0;i<5;i++){const a=(i-2)*.35;add(crown,'cone',new T.MeshStandardMaterial({color:'#c9a24a',metalness:.7,roughness:.3}),Math.sin(a)*.17,.22,Math.cos(a)*.1,.05,.18,.05);}
-  const membrane=new T.MeshStandardMaterial({color:'#3a0a1a',roughness:.6,side:T.DoubleSide,emissive:'#20000a',emissiveIntensity:.5});
-  const wings=[-1,1].map(side=>{const wing=new T.Group();wing.position.set(side*.15,1.3,-.18);body.add(wing);
-    const shape=new T.Shape();shape.moveTo(0,0);shape.lineTo(side*.95,.55);shape.lineTo(side*.85,.05);shape.lineTo(side*.6,-.2);shape.lineTo(side*.35,-.05);shape.lineTo(side*.15,-.25);
-    wing.add(new T.Mesh(new T.ShapeGeometry(shape),membrane));return wing;});
-  const orbs=[0,1,2,3,4].map(()=>add(figure,'orb',new T.MeshStandardMaterial({color:'#ff1a3a',emissive:'#ff0020',emissiveIntensity:1.4}),0,0,0,.09,.09,.09));
-  figure.scale.setScalar(1.25);
-  const animate=(t,{swing,walking,phase})=>{
-    body.position.y=.12+Math.sin(t*1.6+phase)*.06;
-    dress.rotation.y=Math.sin(t*.9)*.08;
-    const flap=Math.sin(t*(walking?8:2.6)+phase);
-    wings[0].rotation.y=.4+flap*.3;wings[1].rotation.y=-.4-flap*.3;
-    head.rotation.y=Math.sin(t*.6+phase)*.3;
-    crown.position.y=Math.sin(t*2.2)*.02;
-    body.rotation.x=-swing*.35;
-    orbs.forEach((o,i)=>{const a=t*1.1+i/5*Math.PI*2;o.position.set(Math.cos(a)*.8,1.2+Math.sin(a*2+t)*.25,Math.sin(a)*.8);o.scale.setScalar(.08+Math.sin(t*4+i)*.02+swing*.05);});
-  };
-  return {root,figure,legs:[],arms:[],head:2.6,animate};
 }
 const glow=(color,opacity=1)=>new T.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity>=1});
 /** Oráculo de Ceniza: un gran ojo flotante de obsidiana con corona de brasas y fragmentos en órbita. */
@@ -484,17 +290,11 @@ function add(parent,shape,material,x,y,z,sx,sy,sz){
 /** Limo: cuerpo gelatinoso que respira, rebota al moverse y se estira al atacar. */
 function slime(kind){
   const king=kind==='slimeking';
-  const lava=kind==='lavaslime';
-  const tone=king?'#c77dff':lava?'#ff6a1a':'#6fdc8c';
+  const tone=king?'#c77dff':'#6fdc8c';
   const root=new T.Group(),figure=new T.Group(),body=new T.Group();
   root.add(figure);figure.add(body);
   const jelly=add(body,'orb',glass(tone),0,.3,0,.74,.58,.74);
-  add(body,'gem',solid(king?'#ffe27a':lava?'#ffe08a':'#d9ff9e',true),0,.28,0,.16,.2,.16);
-  if(lava){
-    // Costra de roca volcánica y gotas incandescentes.
-    for(const [x,z] of [[-.22,-.1],[.18,-.2],[.05,.22],[-.1,.12]])add(body,'gem',solid('#3a1a12'),x,.52,z,.16,.1,.14).rotation.y=x*9;
-    for(const x of [-.3,.3])add(body,'orb',solid('#ffd36b',true),x,.08,.18,.07,.1,.07);
-  }
+  add(body,'gem',solid(king?'#ffe27a':'#d9ff9e',true),0,.28,0,.16,.2,.16);
   if(king){
     add(body,'column',solid('#f2c45c'),0,.62,0,.3,.07,.3);
     for(const a of [0,1.26,2.51,3.77,5.03])add(body,'cone',solid('#ffd977'),Math.sin(a)*.14,.71,Math.cos(a)*.14,.07,.12,.07);
@@ -508,7 +308,7 @@ function slime(kind){
     const squash=1+breath*.07-hop*.12+swing*.25;
     body.scale.set(1/Math.sqrt(squash)*(1+(walking?(1-hop)*.12:0)),squash,1/Math.sqrt(squash));
     body.position.z=swing*.22;
-    jelly.material.emissiveIntensity=(lava?.7+Math.sin(t*5)*.15:.18)+swing*.6;
+    jelly.material.emissiveIntensity=.18+swing*.6;
   };
   return {root,figure,legs:[],arms:[],head:.75*size,animate};
 }
@@ -625,81 +425,6 @@ function worm(){
   return {root,figure,legs:[],arms:[],head:.95*1.15,animate};
 }
 
-/** Babosa: se arrastra ondulando, con caparazón y antenas con ojos que se balancean. */
-function slug(){
-  const root=new T.Group(),figure=new T.Group(),body=new T.Group();
-  root.add(figure);figure.add(body);
-  const skin=new T.MeshStandardMaterial({color:'#a8cf4a',roughness:.3,emissive:'#3a5a10',emissiveIntensity:.25});
-  const segments=[0,1,2,3].map(i=>add(body,'orb',skin,0,.16-i*.015,.18-i*.17,.42-i*.06,.3-i*.04,.36));
-  const shell=new T.Group();shell.position.set(0,.36,-.12);body.add(shell);
-  add(shell,'orb',solid('#8a5a2a'),0,0,0,.48,.42,.4);
-  add(shell,'ring',solid('#d9a45a'),0,.02,.0,.5,.5,.5).rotation.y=Math.PI/2;
-  add(shell,'orb',solid('#b07a3a'),.0,.04,.0,.28,.24,.42);
-  const head=new T.Group();head.position.set(0,.3,.34);body.add(head);
-  add(head,'orb',skin,0,0,0,.3,.26,.28);
-  add(head,'cube',solid('#2a3a10'),0,-.04,.14,.1,.02,.02);
-  const stalks=[-1,1].map(side=>{
-    const stalk=new T.Group();stalk.position.set(side*.07,.08,.04);head.add(stalk);
-    add(stalk,'column',skin,0,.13,0,.04,.26,.04);
-    add(stalk,'orb',solid('#f6fff0'),0,.28,0,.09,.09,.09);
-    add(stalk,'orb',solid('#14200a'),0,.28,.04,.045,.045,.03);
-    return stalk;
-  });
-  // Rastro de baba brillante.
-  const trail=add(figure,'disc',glass('#c8f0a0',.35),0,.01,-.35,.5,.01,.9);
-  figure.scale.setScalar(1.25);
-  const animate=(t,{gait,swing,walking,phase})=>{
-    const speed=walking?9:2.4;
-    segments.forEach((seg,i)=>{const wave=Math.sin(t*speed-i*1.1+phase);seg.scale.y=(.3-i*.04)*(1+wave*.12);seg.position.z=.18-i*.17+wave*.02;});
-    shell.position.y=.36+Math.sin(t*speed+phase)*.025;
-    head.position.z=.34+swing*.3+(walking?Math.sin(t*speed)*.04:0);
-    head.rotation.x=-swing*.5;
-    stalks.forEach((stalk,i)=>{stalk.rotation.z=Math.sin(t*2.3+phase+i*1.7)*.35+(i?-.15:.15);stalk.rotation.x=Math.sin(t*1.7+phase+i)*.2;});
-    trail.material.opacity=.25+Math.sin(t*2+phase)*.08;
-  };
-  return {root,figure,legs:[],arms:[],head:.75*1.25,animate};
-}
-/** Planta escupidora (y la Madre Espora, su versión gigante): maceta de raíces, tallo que se mece y fauces con dientes. */
-function plant(kind){
-  const mother=kind==='sporemother';
-  const root=new T.Group(),figure=new T.Group();
-  root.add(figure);
-  add(figure,'column',solid('#4a3020'),0,.07,0,.7,.14,.7);
-  for(const a of [0,1.6,3.1,4.6])add(figure,'cone',solid('#3a2416'),Math.sin(a)*.32,.05,Math.cos(a)*.32,.1,.2,.1).rotation.set(Math.PI/2,a,0);
-  const leaves=[0,1,2,3].map(i=>{
-    const leaf=new T.Group();leaf.rotation.y=i*Math.PI/2+.4;leaf.position.y=.14;figure.add(leaf);
-    add(leaf,'orb',solid(i%2?'#4f9a34':'#7acb4a'),0,.03,.32,.22,.05,.5);
-    return leaf;
-  });
-  const stem=new T.Group();stem.position.y=.14;figure.add(stem);
-  const stalk=[0,1,2].map(i=>add(stem,'column',solid('#3f7a2a'),0,.12+i*.2,0,.09,.22,.09));
-  const head=new T.Group();head.position.y=.72;stem.add(head);
-  const petal=mother?'#7a2a8a':'#b8324a';
-  add(head,'orb',solid(petal),0,.08,0,.5,.34,.44);
-  const jaw=new T.Group();jaw.position.set(0,0,.05);head.add(jaw);
-  add(jaw,'orb',solid(petal),0,-.06,0,.46,.22,.42);
-  add(head,'orb',solid('#3a0a14'),0,0,.12,.34,.12,.24);
-  for(const x of [-.12,-.04,.04,.12]){add(head,'cone',solid('#f4ece0'),x,.04,.2,.04,.08,.04).rotation.x=Math.PI;add(jaw,'cone',solid('#f4ece0'),x+.04,-.02,.2,.04,.08,.04);}
-  const spots=[];
-  for(const [x,y,z] of [[-.16,.2,-.05],[.14,.22,.0],[0,.25,-.15],[.2,.08,-.1]])spots.push(add(head,'orb',solid(mother?'#e7f07a':'#f2e07a',true),x,y,z,.07,.07,.07));
-  const spores=[];
-  if(mother){
-    for(let i=0;i<6;i++)spores.push(add(figure,'orb',solid('#c8f07a',true),0,0,0,.07,.07,.07));
-    for(const a of [.8,2.4,4,5.6]){const vine=add(figure,'column',solid('#3f7a2a'),Math.sin(a)*.45,.35,Math.cos(a)*.45,.07,.7,.07);vine.rotation.set(Math.cos(a)*.5,0,-Math.sin(a)*.5);}
-  }
-  const size=mother?1.75:1.15;
-  figure.scale.setScalar(size);
-  const animate=(t,{swing,walking,phase})=>{
-    const sway=Math.sin(t*1.6+phase);
-    stem.rotation.z=sway*.12;stem.rotation.x=-swing*.6+Math.sin(t*1.1+phase)*.06;
-    head.rotation.x=-swing*.4;
-    jaw.rotation.x=.15+Math.max(0,Math.sin(t*2.4+phase))*.25+swing*.6;
-    leaves.forEach((leaf,i)=>{leaf.rotation.z=Math.sin(t*1.3+phase+i)*.08;});
-    spores.forEach((spore,i)=>{const a=t*.6+i*1.05;spore.position.set(Math.sin(a)*.6,.5+((t*.25+i*.17)%1)*.9,Math.cos(a)*.6);});
-    spots.forEach((spot,i)=>spot.scale.setScalar(.07*(1+.2*Math.sin(t*3+i))));
-  };
-  return {root,figure,legs:[],arms:[],head:(mother?1.15:1.05)*size,animate};
-}
 export function miniature(kind,tint=null) {
   const glb=glbCreature(kind,{skeletonGear,bowGear,spearGear,valkyrieCape,daggerGear,staffGear,tint});if(glb)return glb;   // modelo de Meshy si ya cargó (glbmodels.js)
   if(creatures[kind])return creatures[kind](kind);
@@ -812,10 +537,8 @@ export function miniature(kind,tint=null) {
   return {root,figure,legs,arms,head:(kind==='mago'?1.36:1.23)*size};
 }
 export function obstacle(root,kind,variant) {
-  if(kind==='jungle'){jungleObstacle(root,variant);return;}
-  if(kind==='hell'&&variant===2){hellObstacle(root);return;}
   const palette={crypt:['#4a5268','#2a3044','#6a7590','#a58ae8'],roots:['#58635d','#333e43','#77a681','#b7ed91'],
-    bones:['#7a6e5e','#4a4036','#d6c9a8','#9dffb8'],hell:['#3a3230','#1e1a19','#5a4a44','#ff8a3a']}[kind]||[];
+    bones:['#7a6e5e','#4a4036','#d6c9a8','#9dffb8']}[kind]||[];
   const [stone,dark,trim]=palette.length?palette:['#59667b','#354159','#8292ac'];
   piece(root,'cube',dark,0,.10,0,.82,.22,.82);
   if(variant===0){
@@ -836,39 +559,6 @@ export function obstacle(root,kind,variant) {
 }
 
 
-/** Jungla: árbol con copa, matorral de helechos o roca cubierta de musgo. */
-function jungleObstacle(root,variant){
-  piece(root,'cube','#3a2a1a',0,.06,0,.84,.12,.84);
-  if(variant===0){
-    piece(root,'column','#5a3a22',0,.55,0,.32,1.05,.32);
-    piece(root,'cone','#4a3020',0,.12,0,.6,.25,.6);
-    piece(root,'orb','#2f6a2a',0,1.15,0,.95,.6,.95);
-    piece(root,'orb','#3f8a34',.15,1.38,-.1,.62,.45,.62);
-    piece(root,'orb','#57a83f',-.1,1.5,.1,.36,.3,.36);
-    piece(root,'column','#4f7a2a',.2,.5,.17,.03,.8,.03);
-  }else if(variant===1){
-    for(const [x,z,h] of [[-.2,-.15,.55],[.2,-.1,.7],[0,.2,.6],[-.15,.2,.45],[.22,.2,.5]]){
-      const leaf=piece(root,'cone',h>.55?'#3f8a34':'#57a83f',x,h/2+.1,z,.32,h,.32);leaf.rotation.z=x*1.2;leaf.rotation.x=z*1.2;
-    }
-    piece(root,'orb','#ff5a8a',.1,.62,.05,.12,.12,.12,true);
-    piece(root,'orb','#ffd36b',-.18,.5,.18,.1,.1,.1,true);
-  }else{
-    piece(root,'cube','#5d6658',0,.36,0,.74,.6,.7).rotation.y=.3;
-    piece(root,'cube','#3f8a34',0,.7,0,.78,.08,.74).rotation.y=.3;
-    piece(root,'gem','#4f9a34',.2,.72,.2,.3,.2,.3);
-    piece(root,'column','#3f7a2a',-.3,.35,.3,.04,.6,.04);
-  }
-  root.traverse(mesh=>{if(mesh.isMesh&&mesh.material.isMeshStandardMaterial)mesh.castShadow=true;});
-}
-/** Infierno: aguja de obsidiana con grietas de magma. */
-function hellObstacle(root){
-  piece(root,'cube','#2a1210',0,.08,0,.84,.16,.84);
-  piece(root,'cone','#1e1418',0,.62,0,.62,1.1,.62);
-  piece(root,'cone','#2a1c22',.22,.4,-.18,.3,.6,.3);
-  piece(root,'cube','#ff6a1a',0,.45,.2,.04,.5,.04,true);
-  piece(root,'cube','#ffb347',-.12,.3,.18,.03,.28,.03,true);
-  root.traverse(mesh=>{if(mesh.isMesh&&mesh.material.isMeshStandardMaterial)mesh.castShadow=true;});
-}
 
 // ───────────── Héroes estilo PS1 (decisión de Lucho, 17-11-2026: ~4–5 cabezas) ─────────────
 // Low-poly facetado con color por vértice (una sola textura pequeña para la cara).
@@ -1570,19 +1260,18 @@ function ps1Skeleton(){
 }
 /** Limo (y limo colosal): masa facetada translúcida con núcleo y gotas; sin cara (es gelatina). */
 function ps1Slime(kind){
-  const king=kind==='slimeking',lava=kind==='lavaslime';
-  const tone=king?'#9a4ad0':lava?'#ff5a1a':'#4fbf5a',dark=king?'#5a2a86':lava?'#7a1a08':'#1f6b2a';
+  const king=kind==='slimeking';
+  const tone=king?'#9a4ad0':'#4fbf5a',dark=king?'#5a2a86':'#1f6b2a';
   const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
-  const jellyMat=new T.MeshStandardMaterial({color:tone,flatShading:true,transparent:true,opacity:lava?1:.82,roughness:.35,emissive:lava?'#ff4a10':tone,emissiveIntensity:lava?.6:.12});
+  const jellyMat=new T.MeshStandardMaterial({color:tone,flatShading:true,transparent:true,opacity:.82,roughness:.35,emissive:tone,emissiveIntensity:.12});
   const jellyGeo=P.ico.clone();
   const p=jellyGeo.attributes.position;                                              // aplastado y deformado
   for(let i=0;i<p.count;i++){const y=p.getY(i);p.setY(i,y<0?y*.55:y*.85);p.setX(i,p.getX(i)*(1+Math.sin(i*1.7)*.06));}
   jellyGeo.computeVertexNormals();
   const jelly=new T.Mesh(jellyGeo,jellyMat);jelly.scale.set(.7,.62,.7);jelly.position.y=.24;jelly.castShadow=true;body.add(jelly);
   const d=[];
-  lp(d,P.oct,king?'#ffe27a':lava?'#ffe08a':'#d9ff9e',[0,.22,0],[0,0,0],[.16,.2,.16]);   // núcleo
+  lp(d,P.oct,king?'#ffe27a':'#d9ff9e',[0,.22,0],[0,0,0],[.16,.2,.16]);   // núcleo
   if(king){lp(d,P.prism6,'#d9a441',[0,.58,0],[0,0,0],[.3,.07,.3]);for(let i=0;i<5;i++){const a=i*Math.PI*2/5;lp(d,P.cone6,'#ffd977',[Math.sin(a)*.12,.67,Math.cos(a)*.12],[0,0,0],[.06,.12,.06]);}}
-  if(lava)for(const [x,z] of [[-.2,-.1],[.15,-.18],[.05,.2],[-.1,.12]])lp(d,P.oct,'#2a1410',[x,.42,z],[0,x*9,0],[.14,.08,.12]);
   body.add(fuse(d,'details'));
   const size=king?1.5:1;figure.scale.setScalar(size);
   const animate=(t,{gait,swing,walking,phase})=>{
@@ -1591,7 +1280,7 @@ function ps1Slime(kind){
     const squash=1+breath*.06-hop*.12+swing*.25;
     body.scale.set(1/Math.sqrt(squash)*(1+(walking?(1-hop)*.1:0)),squash,1/Math.sqrt(squash));
     body.position.z=swing*.2;
-    jellyMat.emissiveIntensity=(lava?.6+Math.sin(t*5)*.15:.12)+swing*.5;
+    jellyMat.emissiveIntensity=.12+swing*.5;
   };
   return {root,figure,legs:[],arms:[],head:.72*size,animate};
 }
@@ -1644,7 +1333,7 @@ function ps1Worm(){
   };
   return {root,figure,legs:[],arms:[],head:.95*1.1,animate};
 }
-Object.assign(creatures,{skeleton:ps1Skeleton,slime:ps1Slime,slimeking:ps1Slime,lavaslime:ps1Slime,skull:ps1Skull,worm:ps1Worm});
+Object.assign(creatures,{skeleton:ps1Skeleton,slime:ps1Slime,slimeking:ps1Slime,skull:ps1Skull,worm:ps1Worm});
 /** Rey Osario: esqueleto gigante con corona de hueso, capa raída, espadón y ojos de llama verde. */
 function ps1SkeletonKing(){
   const m=ps1Skeleton();
@@ -1792,130 +1481,12 @@ function ps1Bat(){
   };
   return {root,figure,legs:[],arms:[],head:.92*1.5,animate};
 }
-function ps1Slug(){
-  const root=new T.Group(),figure=new T.Group();root.add(figure);
-  const skin='#9ac43a',dark='#6a8a2a';
-  const segs=[0,1,2,3].map(i=>{const p=[];lp(p,P.ico0,i%2?skin:'#a8d44a',[0,0,0],[0,0,0],[.42-i*.06,.28-i*.04,.34]);const m=fuse(p,'seg');m.position.set(0,.13,.2-i*.17);figure.add(m);return m;});
-  const s=[];lp(s,P.ico0,'#8a5a2a',[0,0,0],[0,0,0],[.44,.38,.4]);lp(s,P.prism6,'#d9a45a',[0,0,0],[0,0,Math.PI/2],[.42,.06,.42]);lp(s,P.ico0,'#b07a3a',[.05,.05,0],[0,0,0],[.26,.22,.36]);
-  const shell=fuse(s,'shell');shell.position.set(0,.36,-.1);figure.add(shell);
-  const head=new T.Group();head.position.set(0,.26,.36);figure.add(head);
-  const h=[];lp(h,P.ico0,skin,[0,0,0],[0,0,0],[.26,.22,.24]);lp(h,P.box,'#2a3a10',[0,-.04,.12],[0,0,0],[.1,.02,.01]);
-  for(const x of [-1,1]){lp(h,P.prism6,dark,[x*.06,.15,.02],[0,0,x*-.25],[.03,.24,.03]);lp(h,P.oct,'#f6fff0',[x*.09,.27,.02],[0,0,0],[.08,.08,.08]);lp(h,P.box,'#101010',[x*.09,.27,.055],[0,0,0],[.03,.03,.01]);}
-  head.add(fuse(h,'head'));
-  const trail=new T.Mesh(P.prism6,new T.MeshStandardMaterial({color:'#c8f0a0',transparent:true,opacity:.35,flatShading:true}));trail.scale.set(.4,.01,.8);trail.position.set(0,.01,-.35);figure.add(trail);
-  figure.scale.setScalar(1.25);
-  const animate=(t,{swing,walking,phase})=>{const sp=walking?9:2.4;
-    segs.forEach((g,i)=>{const w=Math.sin(t*sp-i*1.1+phase);g.scale.y=1+w*.12;g.position.z=.2-i*.17+w*.02;});
-    shell.position.y=.36+Math.sin(t*sp+phase)*.02;head.position.z=.36+swing*.3;head.rotation.x=-swing*.5;head.rotation.z=Math.sin(t*2+phase)*.12;};
-  return {root,figure,legs:[],arms:[],head:.75*1.25,animate};
-}
 const sporeMaterial=new T.MeshBasicMaterial({color:'#c8f07a'});
-function ps1Plant(kind){
-  const mother=kind==='sporemother';
-  const root=new T.Group(),figure=new T.Group();root.add(figure);
-  const base=[];
-  lp(base,P.taper8,'#4a3020',[0,.07,0],[0,0,0],[.7,.14,.7]);
-  for(let i=0;i<5;i++){const a=i*Math.PI*2/5;lp(base,P.cone6,'#3a2416',[Math.sin(a)*.32,.05,Math.cos(a)*.32],[Math.PI/2,a,0],[.09,.22,.09]);}
-  for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;lp(base,P.box,i%2?'#4f9a34':'#7acb4a',[Math.sin(a)*.3,.16,Math.cos(a)*.3],[0,a,-.5],[.06,.04,.42]);}
-  if(mother)for(const a of [.8,2.4,4,5.6])lp(base,P.prism6,'#3f7a2a',[Math.sin(a)*.42,.35,Math.cos(a)*.42],[Math.cos(a)*.5,0,-Math.sin(a)*.5],[.06,.7,.06]);
-  figure.add(fuse(base,'base'));
-  const stem=new T.Group();stem.position.y=.14;figure.add(stem);
-  const st=[];for(let i=0;i<3;i++)lp(st,P.prism6,'#3f7a2a',[0,.12+i*.2,0],[0,0,0],[.08,.22,.08]);
-  stem.add(fuse(st,'stem'));
-  const head=new T.Group();head.position.y=.72;stem.add(head);
-  const petal=mother?'#7a2a8a':'#b8324a',spot=mother?'#e7f07a':'#f2e07a';
-  const hp=[];lp(hp,P.ico0,petal,[0,.08,0],[0,0,0],[.5,.32,.44]);lp(hp,P.box,'#3a0a14',[0,0,.14],[0,0,0],[.32,.1,.16]);
-  for(const x of [-.12,-.04,.04,.12])lp(hp,P.cone6,'#f4ece0',[x,.04,.2],[Math.PI,0,0],[.04,.08,.04]);
-  for(const [x,y,z] of [[-.16,.2,-.05],[.14,.22,0],[0,.25,-.15],[.2,.08,-.1]])lp(hp,P.oct,spot,[x,y,z],[0,0,0],[.07,.07,.07]);
-  head.add(fuse(hp,'head'));
-  const jaw=new T.Group();jaw.position.set(0,0,.05);head.add(jaw);
-  const jp=[];lp(jp,P.ico0,petal,[0,-.06,0],[0,0,0],[.46,.2,.4]);for(const x of [-.08,0,.08])lp(jp,P.cone6,'#f4ece0',[x,-.02,.18],[0,0,0],[.04,.08,.04]);
-  jaw.add(fuse(jp,'jaw'));
-  const spores=mother?[0,1,2,3,4,5].map(()=>{const m=new T.Mesh(P.oct,sporeMaterial);m.scale.setScalar(.07);figure.add(m);return m;}):[];
-  const size=mother?1.75:1.15;figure.scale.setScalar(size);
-  const animate=(t,{swing,phase})=>{stem.rotation.z=Math.sin(t*1.6+phase)*.12;stem.rotation.x=-swing*.6+Math.sin(t*1.1+phase)*.06;head.rotation.x=-swing*.4;
-    jaw.rotation.x=.15+Math.max(0,Math.sin(t*2.4+phase))*.25+swing*.6;
-    spores.forEach((s,i)=>{const a=t*.6+i*1.05;s.position.set(Math.sin(a)*.6,.5+((t*.25+i*.17)%1)*.9,Math.cos(a)*.6);});};
-  return {root,figure,legs:[],arms:[],head:(mother?1.15:1.05)*size,animate};
-}
-function ps1Cerberus(){
-  const root=new T.Group(),figure=new T.Group();root.add(figure);
-  const fur='#3a2a2a',furDark='#241818',ember='#ff5a1a';
-  const b=[];
-  lp(b,P.taper8,fur,[0,.62,-.05],[Math.PI/2,Math.PI/8,0],[.5,.9,.44]);              // cuerpo
-  lp(b,P.ico0,fur,[0,.72,.3],[0,0,0],[.56,.5,.42]);                                 // pecho
-  for(let i=0;i<5;i++)lp(b,P.cone6,furDark,[0,.95,.2-i*.16],[-.3,0,0],[.07,.16,.07]); // cresta
-  lp(b,P.prism6,'#5a3a2a',[0,.86,.32],[0,0,0],[.6,.06,.4]);                          // collar
-  for(let i=0;i<6;i++){const a=i*Math.PI/3;lp(b,P.cone6,'#c8c0a8',[Math.sin(a)*.3,.86,.32+Math.cos(a)*.2],[0,0,0],[.04,.1,.04]);}
-  figure.add(fuse(b,'body'));
-  const heads=[-1,0,1].map(s=>{const g=new T.Group();g.position.set(s*.22,.92+(s?0:.08),.46);g.rotation.y=s*.35;figure.add(g);const p=[];
-    lp(p,P.ico0,fur,[0,0,0],[0,0,0],[.28,.26,.3]);lp(p,P.box,fur,[0,-.04,.2],[0,0,0],[.16,.12,.22]);lp(p,P.box,'#1a1010',[0,-.02,.315],[0,0,0],[.08,.05,.02]);
-    for(const x of [-1,1]){lp(p,P.cone6,furDark,[x*.09,.16,-.02],[0,0,x*-.3],[.07,.16,.06]);lp(p,P.box,ember,[x*.07,.05,.14],[0,0,0],[.04,.025,.01]);}
-    g.add(fuse(p,'head'));
-    const jaw=new T.Group();jaw.position.set(0,-.1,.12);g.add(jaw);const j=[];lp(j,P.box,furDark,[0,0,.08],[0,0,0],[.14,.04,.2]);for(const x of [-.05,.05])lp(j,P.cone6,'#f2ead2',[x,.04,.16],[0,0,0],[.025,.06,.025]);jaw.add(fuse(j,'jaw'));
-    g.userData.jaw=jaw;return g;});
-  const legs=[[-1,.3],[1,.3],[-1,-.38],[1,-.38]].map(([s,z])=>{const g=new T.Group();g.position.set(s*.18,.5,z);figure.add(g);const p=[];
-    lp(p,P.taper6,fur,[0,-.2,0],[Math.PI,0,0],[.15,.42,.15]);lp(p,P.box,furDark,[0,-.45,.04],[0,0,0],[.15,.09,.2]);for(const x of [-.04,0,.04])lp(p,P.cone6,'#c8c0a8',[x,-.46,.15],[Math.PI/2,0,0],[.02,.05,.02]);
-    g.add(fuse(p,'leg'));return g;});
-  const tail=new T.Group();tail.position.set(0,.72,-.5);figure.add(tail);const tp=[];lp(tp,P.cone6,fur,[0,.1,-.15],[-1,0,0],[.08,.4,.08]);lp(tp,P.oct,ember,[0,.22,-.32],[0,0,0],[.08,.12,.08]);tail.add(fuse(tp,'tail'));
-  figure.scale.setScalar(1.3);
-  const animate=(t,{gait,swing,walking,phase})=>{
-    const breath=Math.sin(t*3+phase);
-    legs.forEach((l,i)=>{l.rotation.x=(i===0||i===3?1:-1)*gait*.6;});
-    figure.position.y=Math.abs(gait)*.04;
-    heads.forEach((h,i)=>{h.rotation.x=-swing*.5+Math.sin(t*1.5+i*2+phase)*.12;h.position.z=.46+swing*.25;h.userData.jaw.rotation.x=.1+Math.max(0,breath)*.25+swing*.7;});
-    tail.rotation.y=Math.sin(t*3+phase)*.5;
-  };
-  return {root,figure,legs,arms:[],head:1.15*1.3,animate};
-}
 // ── Acto III ──
 function hornedHead(b,skin,horn,eye,y=1.2,{size=1}={}){
   lp(b,P.head,skin,[0,y,0],[0,Math.PI/8,0],[.24*size,.25*size,.24*size]);
   for(const s of [-1,1]){lp(b,P.cone6,horn,[s*.1*size,y+.17*size,-.02],[0,0,s*-.45],[.06*size,.2*size,.06*size]);lp(b,P.box,eye,[s*.05*size,y+.01,.115*size],[0,0,0],[.04*size,.025*size,.01]);}
   lp(b,P.box,'#2a0a0a',[0,y-.07*size,.115*size],[0,0,0],[.08*size,.02,.01]);
-}
-function ps1Imp(){
-  const k={cloth:'#b8402a',clothDark:'#7a2418',leather:'#3a1a14',brass:'#ffb347',steel:'#b8402a',steelDark:'#7a2418',skin:'#c84a30'};
-  const m=ps1Base(k,{});
-  hornedHead(m.body,'#c84a30','#2a1410','#ffe08a');
-  lp(m.body,P.box,'#3a1a14',[0,.62,.12],[0,0,0],[.22,.16,.03]);                     // taparrabos
-  m.arms.forEach((arm,i)=>ps1Arm(arm,i?1:-1,k,{sleeve:'#c84a30',bracer:'#c84a30'}));
-  const torso=fuse(m.body,'body');m.figure.add(torso);
-  const tail=[];lp(tail,P.cone6,'#a83a24',[0,.6,-.2],[-1.2,0,0],[.05,.4,.05]);lp(tail,P.cone6,'#2a1410',[0,.62,-.42],[-1.2,0,0],[.07,.1,.03]);m.figure.add(fuse(tail,'tail'));
-  const w=wings(m.figure,'#7a2418','#3a1410',{y:1.0,span:.42,drop:.22});
-  const fire=new T.Mesh(P.oct,new T.MeshStandardMaterial({color:'#ffb347',emissive:'#ff6a1a',emissiveIntensity:1,flatShading:true}));
-  fire.scale.setScalar(.14);m.arms[1].getObjectByName('held').add(fire);
-  m.figure.scale.set(.7,.7,.7);
-  const base=monsterAnimate(m,{float:.25,wingsList:w,flap:9});
-  const animate=(t,o)=>{base(t,o);fire.rotation.y=t*4;fire.scale.setScalar(.14+Math.sin(t*9)*.02+o.swing*.08);};
-  return {root:m.root,figure:m.figure,legs:m.legs,arms:m.arms,head:1.45*.7+.25,animate};
-}
-function ps1Vampire(){
-  const k={cloth:'#1c1426',clothDark:'#120c18',leather:'#2a1830',brass:'#c9a04f',steel:'#1c1426',steelDark:'#120c18',skin:'#d9d4e6'};
-  const m=ps1Base(k,{});
-  lp(m.body,P.head,'#d9d4e6',[0,1.2,0],[0,Math.PI/8,0],[.24,.27,.24]);
-  lp(m.body,P.dome,'#151018',[0,1.27,-.01],[0,Math.PI/8,0],[.27,.18,.27]);           // pelo
-  for(const s of [-1,1]){lp(m.body,P.box,'#ff2a3a',[s*.05,1.21,.12],[0,0,0],[.045,.02,.01]);lp(m.body,P.cone6,'#ffffff',[s*.025,1.12,.12],[Math.PI,0,0],[.015,.04,.01]);}
-  lp(m.body,P.box,'#7a1020',[0,.86,.135],[0,0,0],[.08,.3,.01]);                       // chaleco
-  lp(m.body,P.box,'#4a0a1a',[0,.7,-.16],[.06,0,0],[.5,.95,.03]);                      // capa
-  for(const s of [-1,1])lp(m.body,P.box,'#4a0a1a',[s*.2,1.2,-.08],[0,s*.4,0],[.04,.38,.24]); // cuello alto de la capa
-  m.arms.forEach((arm,i)=>{ps1Arm(arm,i?1:-1,k,{});const c=[];for(const x of [-.03,0,.03])lp(c,P.cone6,'#e8e2f0',[x,-.52,.02],[Math.PI,0,0],[.015,.07,.015]);arm.add(fuse(c,'claws'));});
-  m.figure.add(fuse(m.body,'body'));
-  m.figure.scale.set(.95,.95,.95);
-  return {root:m.root,figure:m.figure,legs:m.legs,arms:m.arms,head:1.45*.95,animate:monsterAnimate(m)};
-}
-function ps1Succubus(){
-  const k={cloth:'#5a1846',clothDark:'#3a1030',leather:'#2a0820',brass:'#ff7ad9',steel:'#5a1846',steelDark:'#3a1030',skin:'#c76a9a'};
-  const m=ps1Base(k,{robe:true});
-  hornedHead(m.body,'#c76a9a','#1a0818','#ff7ad9');
-  lp(m.body,P.dome,'#2a0a20',[0,1.26,-.02],[0,Math.PI/8,0],[.27,.2,.27]);              // pelo
-  lp(m.body,P.box,'#2a0a20',[0,1.08,-.13],[0,0,0],[.22,.3,.05]);
-  m.arms.forEach((arm,i)=>ps1Arm(arm,i?1:-1,k,{sleeve:'#c76a9a',bracer:'#3a1030'}));
-  m.figure.add(fuse(m.body,'body'));
-  const tail=[];lp(tail,P.cone6,'#c76a9a',[0,.55,-.22],[-1.4,0,0],[.04,.45,.04]);lp(tail,P.oct,'#ff7ad9',[0,.52,-.45],[0,0,0],[.07,.07,.03]);m.figure.add(fuse(tail,'tail'));
-  const w=wings(m.figure,'#7a2a62','#3a1030',{y:1.05,span:.55,drop:.3});
-  m.figure.scale.setScalar(.95);
-  return {root:m.root,figure:m.figure,legs:m.legs,arms:m.arms,head:1.5*.95+.15,animate:monsterAnimate(m,{float:.15,wingsList:w,flap:3})};
 }
 function ps1Oracle(){
   const root=new T.Group(),figure=new T.Group(),eye=new T.Group();root.add(figure);figure.add(eye);
@@ -1932,43 +1503,7 @@ function ps1Oracle(){
     shards.forEach((s,i)=>{const a=t*.8+i*1.26;s.position.set(Math.sin(a)*.6,1+Math.sin(t*2+i)*.2,Math.cos(a)*.6);s.rotation.set(t+i,t*1.3,0);});};
   return {root,figure,legs:[],arms:[],head:1.5*1.3,animate};
 }
-function ps1VampQueen(){
-  const k={cloth:'#7a0a1a',clothDark:'#4a0610',leather:'#2a0610',brass:'#d9a441',steel:'#7a0a1a',steelDark:'#4a0610',skin:'#e0d8ea'};
-  const m=ps1Base(k,{robe:true});
-  lp(m.body,P.taper8,'#7a0a1a',[0,.3,0],[0,Math.PI/8,0],[.6,.6,.5]);                 // vestido amplio
-  lp(m.body,P.head,'#e0d8ea',[0,1.2,0],[0,Math.PI/8,0],[.23,.26,.23]);
-  lp(m.body,P.dome,'#1a0a10',[0,1.27,-.02],[0,Math.PI/8,0],[.27,.2,.27]);
-  lp(m.body,P.box,'#1a0a10',[0,1.0,-.14],[0,0,0],[.26,.4,.05]);                       // melena
-  for(const s of [-1,1])lp(m.body,P.box,'#ff2a3a',[s*.05,1.21,.115],[0,0,0],[.045,.02,.01]);
-  lp(m.body,P.prism6,'#d9a441',[0,1.36,0],[0,Math.PI/6,0],[.24,.04,.24]);
-  for(let i=0;i<5;i++){const a=i*Math.PI*2/5;lp(m.body,P.cone6,'#d9a441',[Math.sin(a)*.1,1.43,Math.cos(a)*.1],[0,0,0],[.04,.12,.04]);}
-  lp(m.body,P.oct,'#ff2a3a',[0,1.37,.12],[0,0,0],[.05,.06,.03]);
-  for(const s of [-1,1])lp(m.body,P.box,'#4a0610',[s*.2,1.18,-.08],[0,s*.4,0],[.04,.4,.26]);
-  m.arms.forEach((arm,i)=>ps1Arm(arm,i?1:-1,k,{sleeve:'#7a0a1a',bracer:'#e0d8ea'}));
-  m.figure.add(fuse(m.body,'body'));
-  const w=wings(m.figure,'#3a0610','#1a0408',{y:1.1,span:.85,drop:.45});
-  const orbs=[0,1,2].map(()=>{const o=new T.Mesh(P.ico0,new T.MeshStandardMaterial({color:'#c8102a',emissive:'#7a0010',emissiveIntensity:.8,flatShading:true}));o.scale.setScalar(.13);m.figure.add(o);return o;});
-  m.figure.scale.setScalar(1.35);
-  const base=monsterAnimate(m,{float:.12,wingsList:w,flap:2.2});
-  const animate=(t,o)=>{base(t,o);orbs.forEach((b,i)=>{const a=t*1.1+i*2.1;b.position.set(Math.sin(a)*.55,.9+Math.sin(t*2+i)*.12,Math.cos(a)*.5);});};
-  return {root:m.root,figure:m.figure,legs:m.legs,arms:m.arms,head:1.6*1.35,animate};
-}
-function ps1FireDemon(){
-  const k={cloth:'#2a1a18',clothDark:'#1a100e',leather:'#1a100e',brass:'#ff6a1a',steel:'#3a2420',steelDark:'#1a100e',skin:'#3a2420'};
-  const m=ps1Base(k,{armored:true});
-  const b=m.body;
-  lp(b,P.ico0,'#3a2420',[0,.92,.02],[0,0,0],[.52,.42,.38]);                          // torso de roca
-  for(const [x,y,r] of [[-.08,.9,.4],[.1,.82,-.5],[0,1.0,.1],[-.12,.76,-.2]])lp(b,P.box,'#ff7a1a',[x,y,.19],[0,0,r],[.03,.16,.01]); // grietas de lava
-  lp(b,P.oct,'#ffd36b',[0,.88,.2],[0,0,0],[.1,.12,.05]);                              // núcleo
-  hornedHead(b,'#3a2420','#1a100e','#ffd36b',1.2,{size:1.1});
-  for(let i=0;i<5;i++){const a=i*Math.PI*2/5;lp(b,P.cone6,'#ff6a1a',[Math.sin(a)*.1,1.42,Math.cos(a)*.1],[0,0,0],[.06,.2,.06]);} // corona de fuego
-  m.arms.forEach((arm,i)=>{ps1Arm(arm,i?1:-1,k,{armored:true});const f=[];lp(f,P.cone6,'#ff6a1a',[0,-.5,.02],[Math.PI,0,0],[.12,.2,.12]);lp(f,P.cone6,'#ffd36b',[0,-.48,.02],[Math.PI,0,0],[.06,.12,.06]);arm.add(fuse(f,'flames'));});
-  m.figure.add(fuse(b,'body'));
-  m.figure.scale.setScalar(1.55);
-  return {root:m.root,figure:m.figure,legs:m.legs,arms:m.arms,head:1.62*1.55,animate:monsterAnimate(m)};
-}
-Object.assign(creatures,{bat:ps1Bat,slug:ps1Slug,plant:ps1Plant,sporemother:ps1Plant,cerberus:ps1Cerberus,
-  imp:ps1Imp,vampire:ps1Vampire,succubus:ps1Succubus,oracle:ps1Oracle,vampqueen:ps1VampQueen,firedemon:ps1FireDemon});
+Object.assign(creatures,{bat:ps1Bat,oracle:ps1Oracle});
 
 // ───────────── Obstáculos estilo PS1 (bajos para no tapar la visión, ~0,6–0,9 de alto) ─────────────
 const glowMaterials=new Map();
@@ -1997,46 +1532,6 @@ const obstacleBuilders={
       for(const s of [-1,1])lp(p,P.box,SHADOW,[-.08+s*.035,.49,.18],[0,.4,0],[.04,.04,.02]);
       for(let i=0;i<5;i++){const a=i*1.3+seed;lp(p,P.prism6,BONE,[Math.sin(a)*.24,.3+i*.03,Math.cos(a)*.2],[a,0,Math.PI/2.4],[.035,.3,.035]);}
       rubble(p,'#4a5066','#2c3142',seed,4);
-    }
-  ],
-  jungle:[
-    (p,root,seed)=>{ // árbol bajo y retorcido
-      lp(p,P.taper6,'#5a3a22',[0,.3,0],[0,0,.15],[.26,.6,.26]);lp(p,P.cone6,'#4a3020',[0,.08,0],[0,0,0],[.5,.16,.5]);
-      for(const [x,z,r] of [[.22,.1,.6],[-.2,-.08,-.5]])lp(p,P.prism6,'#4a3020',[x,.06,z],[0,0,Math.PI/2+r],[.06,.3,.06]);
-      lp(p,P.ico0,'#2f5a26',[0,.72,0],[0,seed,0],[.86,.34,.8]);lp(p,P.ico0,'#3f7a30',[.12,.84,-.06],[0,seed+1,0],[.56,.26,.52]);
-      lp(p,P.ico0,'#57983a',[-.14,.88,.1],[0,seed+2,0],[.3,.18,.3]);
-      for(let i=0;i<3;i++)lp(p,P.box,'#3f6a2a',[-.3+i*.28,.42,.32-i*.12],[0,0,0],[.02,.42,.02]);
-    },
-    (p,root,seed)=>{ // helechos con flores
-      for(let i=0;i<7;i++){const a=i*Math.PI*2/7+seed;lp(p,P.box,i%2?'#3f7a30':'#57983a',[Math.sin(a)*.18,.24,Math.cos(a)*.18],[Math.cos(a)*.7,a,0],[.1,.04,.5]);}
-      lp(p,P.ico0,'#2f5a26',[0,.14,0],[0,0,0],[.4,.24,.4]);
-      glowPart(root,'oct','#ff6a9a',[.14,.42,.08],[.07,.07,.07]);glowPart(root,'oct','#ffd36b',[-.16,.36,-.12],[.06,.06,.06]);
-    },
-    (p,root,seed)=>{ // ídolo de piedra cubierto de musgo
-      lp(p,P.box,'#4a5246',[0,.08,0],[0,0,0],[.7,.16,.66]);lp(p,P.box,'#6a7466',[0,.42,0],[0,.15,0],[.5,.56,.46]);
-      lp(p,P.box,'#3f7a30',[0,.71,0],[0,.15,0],[.54,.06,.5]);lp(p,P.box,'#3f7a30',[.18,.45,.2],[0,.15,0],[.12,.4,.08]);
-      for(const s of [-1,1])lp(p,P.box,'#2a2e28',[s*.11,.5,.23],[0,.15,0],[.08,.06,.04]);
-      lp(p,P.box,'#2a2e28',[0,.34,.23],[0,.15,0],[.22,.05,.04]);glowPart(root,'oct','#9be05a',[-.11,.5,.25],[.03,.03,.02]);
-      rubble(p,'#5d6658','#3a4236',seed,3);
-    }
-  ],
-  hell:[
-    (p,root,seed)=>{ // agujas de obsidiana
-      lp(p,P.ico0,'#5e524c',[0,.1,0],[0,0,0],[.7,.2,.66]);
-      for(const [x,z,h] of [[0,0,.85],[.2,-.12,.55],[-.18,.14,.6],[.12,.22,.4]])lp(p,P.cone6,'#4e4440',[x,h/2+.05,z],[x*.4,0,-z*.4],[.2,h,.2]);
-      glowPart(root,'box','#ff7a1a',[0,.35,.08],[.03,.4,.02]);glowPart(root,'box','#ff7a1a',[.2,.22,-.04],[.02,.22,.02]);
-    },
-    (p,root)=>{ // brasero de azufre
-      lp(p,P.taper8,'#4e4440',[0,.12,0],[0,0,0],[.5,.24,.5]);lp(p,P.prism6,'#5e524c',[0,.32,0],[0,0,0],[.16,.2,.16]);
-      lp(p,P.taper8,'#5e524c',[0,.5,0],[Math.PI,0,0],[.56,.16,.56]);lp(p,P.prism6,'#7a685e',[0,.58,0],[0,0,0],[.6,.03,.6]);
-      for(let i=0;i<4;i++){const a=i*Math.PI/2+.4;lp(p,P.cone6,'#5e524c',[Math.sin(a)*.27,.66,Math.cos(a)*.27],[0,0,0],[.05,.14,.05]);}
-      glowPart(root,'cone6','#ff7a1a',[0,.72,0],[.38,.32,.38]);glowPart(root,'cone6','#ffd36b',[0,.76,0],[.2,.22,.2]);
-    },
-    (p,root,seed)=>{ // roca de lava enfriada con huesos
-      lp(p,P.ico0,'#4e4440',[0,.24,0],[0,seed,0],[.72,.48,.64]);lp(p,P.ico0,'#5e524c',[.14,.42,-.08],[0,seed+1,0],[.4,.3,.38]);
-      for(let i=0;i<3;i++)lp(p,P.prism6,'#c8c0a8',[-.25+i*.12,.08,.3],[0,i,Math.PI/2],[.03,.24,.03]);
-      glowPart(root,'box','#ff7a1a',[-.05,.3,.3],[.3,.02,.02]);glowPart(root,'box','#ff7a1a',[.2,.4,.12],[.02,.18,.02]);
-      rubble(p,'#5e524c','#5e524c',seed,3);
     }
   ]
 };

@@ -1,12 +1,12 @@
 // Editor de mapas (solo administradores): estilo «modo construcción», con catálogo de casillas abajo.
 // Crea, edita, prueba y guarda mapas; cada mapa pertenece a una zona (acto + tipo de sala) y tiene una frecuencia.
-import {cleanMap,mapWarnings,MAP_LIMITS,ROOM_KINDS,obstacleNames,actNames,actBiomes,ACTS,setCustomMaps,adjacent,classes,passiveCards,labEnemyOptions} from './engine.js?v=270';
+import {cleanMap,mapWarnings,MAP_LIMITS,ROOM_KINDS,obstacleNames,actNames,actBiomes,ACTS,setCustomMaps,adjacent,classes,passiveCards,labEnemyOptions} from './engine.js?v=271';
 
 // Por bioma (hoy solo la cripta; al añadir el cementerio y el santuario arcano, sus entradas van aquí).
 const liquidNames={crypt:'Agua',graveyard:'Charco'};
 const floorColors={crypt:['#2f3446','#383c50'],graveyard:['#4e5a3e','#56634a']};
 const liquidColors={crypt:'#2c6f95',graveyard:'#4a6a78'};
-const obstacleGlyphs={crypt:['🏛','⚰','💀'],graveyard:['🏛','⚰','💀']};
+const obstacleGlyphs={crypt:['🏛','⚰','💀'],graveyard:['🪦','🌳','🏚']};
 const categories={all:'Todo',ground:'Suelo',obstacle:'Obstáculos',liquid:'Líquidos',trap:'Trampas',spawn:'Aparición'};
 
 /** Catálogo de casillas para el acto actual (los obstáculos y el líquido cambian con el bioma). */

@@ -409,3 +409,60 @@ export function glbCreature(kind,helpers){
   const data=loaded.get(kind);
   return data&&builders[kind]?builders[kind](data,helpers):null;
 }
+
+// ───────────────────── Decorado estático (obstáculos y escenario de los biomas abiertos) ─────────────────────
+/** Obstáculos y adornos de Meshy (models/<bioma>/, hechos con tools/meshy/props.mjs). `height`: alto en el juego (una
+ *  casilla mide 1), salvo los que se miden por lo largo (`length`, p. ej. el tronco caído). */
+const propSpecs={
+  lapida:{file:'./models/cementerio/lapida.glb',height:.78},
+  cruz:{file:'./models/cementerio/cruz.glb',height:.95},
+  arbol:{file:'./models/cementerio/arbol.glb',height:2.3},
+  arbusto:{file:'./models/cementerio/arbusto.glb',height:.7},
+  tronco:{file:'./models/cementerio/tronco.glb',length:1.4},
+  banco:{file:'./models/cementerio/banco.glb',length:1.2},
+  panteon:{file:'./models/cementerio/panteon.glb',height:1.35},
+  valla:{file:'./models/cementerio/valla.glb',length:1.3}
+};
+const props=new Map();
+for(const [name,spec] of Object.entries(propSpecs)){
+  loader.loadAsync(new URL(spec.file,import.meta.url).href).then(gltf=>{
+    const scene=gltf.scene;scene.updateMatrixWorld(true);
+    const box=new T.Box3().setFromObject(scene),size=box.getSize(new T.Vector3());
+    const k=spec.length?spec.length/Math.max(size.x,size.z):spec.height/size.y;
+    // Pivote abajo y en el centro: se apoya en el suelo de su casilla.
+    const center=box.getCenter(new T.Vector3());
+    scene.position.set(-center.x*k,-box.min.y*k,-center.z*k);scene.scale.setScalar(k);
+    scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.metalness=0;o.material.roughness=.95;}});
+    props.set(name,scene);
+  }).catch(err=>console.warn('No se pudo cargar',spec.file,err));
+}
+/** Materiales del escenario fundidos con la niebla, por material original y color de niebla (ver fadeMaterial). */
+const fadeCache=new Map();
+/**
+ * Copia de un material que se funde con la niebla según la distancia al centro del tablero (como el terreno exterior
+ * de los biomas abiertos): de `from` a `to` pasa del color propio al de la niebla.
+ */
+function fadeMaterial(mat,fog){
+  const key=mat.uuid+fog.color+fog.from+fog.to;
+  if(fadeCache.has(key))return fadeCache.get(key);
+  const m=mat.clone();
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.fadeColor={value:new T.Color(fog.color)};sh.uniforms.fadeFrom={value:fog.from};sh.uniforms.fadeTo={value:fog.to};
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;')
+      .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;uniform vec3 fadeColor;uniform float fadeFrom,fadeTo;')
+      .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fadeColor,smoothstep(fadeFrom,fadeTo,length(vWorld.xz)));');
+  };
+  m.customProgramCacheKey=()=>'fade';
+  fadeCache.set(key,m);return m;
+}
+/**
+ * Copia de un adorno de Meshy lista para colocar (comparte geometría y textura con el original), o null si aún no ha
+ * cargado. Con `fog` ({color, from, to}) se funde con la niebla según la distancia al centro, para el escenario de fuera.
+ */
+export function glbProp(name,fog=null){
+  const base=props.get(name);if(!base)return null;
+  const copy=base.clone();
+  if(fog)copy.traverse(o=>{if(o.isMesh){o.material=fadeMaterial(o.material,fog);o.castShadow=false;}});
+  const holder=new T.Group();holder.add(copy);return holder;
+}

@@ -1,6 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=270';
-import {teamTint} from './engine.js?v=270';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=271';
+import {teamTint} from './engine.js?v=271';
+import {glbProp} from './glbmodels.js?v=271';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -341,6 +342,10 @@ function buildOpenGround(stage,state,info,mode){
     const ex=w/2+extra,ez=h/2+extra,t=Math.min(ex/Math.abs(Math.cos(a)||1e-3),ez/Math.abs(Math.sin(a)||1e-3));
     const x=Math.cos(a)*t,z=Math.sin(a)*t,d=Math.hypot(x,z),kind=random(state.mapSeed,i*7+13),rot=random(state.mapSeed,i*7+14)*Math.PI;
     const g=new T.Group();g.position.set(x,-.16,z);g.rotation.y=rot;stage.add(g);
+    // Adornos de Meshy (models/cementerio/) si ya cargaron, fundidos con la niebla; si no, las piezas simples de abajo.
+    const pick=kind<.26?'lapida':kind<.38?'cruz':kind<.58?'arbol':kind<.72?'arbusto':kind<.8?'tronco':kind<.9?'valla':kind<.95?'banco':'panteon';
+    const model=glbProp(pick,{color:info.fog,from:radius*.8,to:radius+9});
+    if(model){if(pick==='arbol')model.scale.setScalar(.75+random(state.mapSeed,i*7+15)*.7);g.add(model);continue;}
     const add=(shape,color,px,py,pz,sx,sy,sz,rz=0)=>{const m=piece(g,shape,tone(color,d),px,py,pz,sx,sy,sz);m.rotation.z=rz;m.castShadow=d<radius+3;return m;};
     if(kind<.34){                                   // lápida algo torcida
       add('cube',P.stone,0,.3,0,.42,.6,.12,(random(state.mapSeed,i)-.5)*.3);add('column',P.stoneDark,0,.62,0,.42,.06,.12);
@@ -1002,7 +1007,10 @@ export function createIso(mount,onCell){
         stage.add(block);
         block.position.copy(coord);
         block.rotation.y=((state.wallRotations?.[pos]??pos%4)*Math.PI)/2;
-        ps1Obstacle(block,'crypt',state.wallVariants?.[pos]??Math.floor(v*3),pos%7+1);
+        const variant=state.wallVariants?.[pos]??Math.floor(v*3);
+        // Cementerio: cada variante tiene dos modelos de Meshy (lápida o cruz, árbol o tronco, panteón o matorral).
+        const prop=open?glbProp([['lapida','cruz'],['arbol','tronco'],['panteon','arbusto']][variant]?.[random(state.mapSeed,pos+61)<.5?0:1]):null;
+        if(prop)block.add(prop);else ps1Obstacle(block,'crypt',variant,pos%7+1);
       }else if(!open&&v<.085&&!state.water?.includes(pos)&&!trap){
         const chip=piece(stage,'cube',palette[0],coord.x-.22,.012,coord.z+.21,.22,.022,.035);
         chip.rotation.y=v*12;

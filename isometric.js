@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=272';
-import {teamTint} from './engine.js?v=272';
-import {glbProp} from './glbmodels.js?v=272';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=273';
+import {teamTint} from './engine.js?v=273';
+import {glbProp} from './glbmodels.js?v=273';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -209,13 +209,35 @@ function groundRepeat(src){
   t.wrapS=t.wrapT=T.RepeatWrapping;t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;
   return groundTextures[src]=t;
 }
+/** Margen de casillas que el suelo pintado de los biomas abiertos se extiende más allá del tablero. */
+const OPEN_MARGIN=6;
 /**
- * Pinta el suelo de un bioma abierto en un canvas: una casilla = `S` píxeles. Hierba de base, tierra en manchas suaves
- * (máscara de degradados radiales), un camino de cemento que cruza el tablero por casillas libres con bordes
- * irregulares, sombra bajo los obstáculos y una cuadrícula muy tenue. Todo sale de la semilla del mapa.
+ * Caminos de cemento de un bioma abierto, en casillas del tablero (pueden salir de él: de -OPEN_MARGIN a w+OPEN_MARGIN-1).
+ * Uno lo cruza de lado a lado y otro de arriba abajo, con desvíos; salen del tablero hasta la valla del camposanto.
+ */
+function openPaths(state){
+  const w=state.width,h=state.height,M=OPEN_MARGIN,seed=state.mapSeed||1,cells=[];
+  let y=Math.floor(random(seed,77)*h);
+  for(let x=-M;x<w+M;x++){
+    if(random(seed,x+300+M)<.28)y=Math.max(0,Math.min(h-1,y+(random(seed,x+400+M)<.5?-1:1)));
+    cells.push([x,y]);
+    if(random(seed,x+500+M)<.22&&y+1<h)cells.push([x,y+1]);
+  }
+  let x=Math.floor(random(seed,78)*w);
+  for(let z=-M;z<h+M;z++){
+    if(random(seed,z+600+M)<.25)x=Math.max(0,Math.min(w-1,x+(random(seed,z+700+M)<.5?-1:1)));
+    cells.push([x,z]);
+  }
+  return cells;
+}
+/**
+ * Pinta el suelo de un bioma abierto en un canvas que cubre el tablero y OPEN_MARGIN casillas alrededor (una casilla =
+ * `S` píxeles): hierba de base, tierra en manchas suaves, caminos de cemento que salen del tablero, sombra bajo los
+ * obstáculos y una cuadrícula tenue solo en las casillas jugables. El borde del canvas se vuelve transparente para fundirse
+ * con el terreno de fuera. Todo sale de la semilla del mapa.
  */
 async function paintOpenGround(canvas,state,info){
-  const S=canvas.width/state.width,w=state.width,h=state.height,seed=state.mapSeed||1;
+  const w=state.width,h=state.height,M=OPEN_MARGIN,W=w+2*M,H=h+2*M,S=canvas.width/W,seed=state.mapSeed||1;
   const [grass,dirt,cement]=await Promise.all([info.textures.grass,info.textures.dirt,info.textures.cement].map(groundImage));
   const ctx=canvas.getContext('2d');
   const pattern=(img,cells)=>{
@@ -233,9 +255,10 @@ async function paintOpenGround(canvas,state,info){
     ctx.drawImage(c,0,0);
   };
   const walls=new Set(state.walls||[]),holes=new Set(state.voids||[]),water=new Set(state.water||[]);
-  // Manchas de tierra.
+  const px=pos=>(pos%w+M+.5)*S,py=pos=>(Math.floor(pos/w)+M+.5)*S;
+  // Manchas de tierra, también fuera del tablero.
   layer(dirt,2.5,m=>{
-    const n=Math.round(w*h/9)+3;
+    const n=Math.round(W*H/9)+3;
     for(let i=0;i<n;i++){
       const x=random(seed,i*5+1)*canvas.width,y=random(seed,i*5+2)*canvas.height,r=(.7+random(seed,i*5+3)*1.6)*S;
       const g=m.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.6,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');
@@ -243,25 +266,20 @@ async function paintOpenGround(canvas,state,info){
     }
     // Tierra removida alrededor de los obstáculos y de los charcos.
     for(const pos of [...walls,...water]){
-      const x=(pos%w+.5)*S,y=(Math.floor(pos/w)+.5)*S,r=S*1.05;
+      const x=px(pos),y=py(pos),r=S*1.05;
       const g=m.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');
       m.fillStyle=g;m.fillRect(x-r,y-r,r*2,r*2);
     }
   });
-  // Camino de cemento roto: cruza el tablero de un lado a otro por casillas libres, con algún desvío.
-  const path=[];
-  let y=Math.floor(random(seed,77)*h);
-  for(let x=0;x<w;x++){
-    if(random(seed,x+300)<.28)y=Math.max(0,Math.min(h-1,y+(random(seed,x+400)<.5?-1:1)));
-    path.push(y*w+x);
-    if(random(seed,x+500)<.22&&y+1<h)path.push((y+1)*w+x);
-  }
-  for(let i=0;i<Math.round(w*h/14);i++)path.push(Math.floor(random(seed,i+900)*w*h));     // losas sueltas
+  // Caminos de cemento roto que salen del tablero, y alguna losa suelta dentro.
+  const slabs=openPaths(state);
+  for(let i=0;i<Math.round(w*h/14);i++){const p=Math.floor(random(seed,i+900)*w*h);slabs.push([p%w,Math.floor(p/w)]);}
   layer(cement,2,m=>{
     m.fillStyle='#fff';
-    for(const pos of path){
-      if(walls.has(pos)||holes.has(pos)||water.has(pos))continue;
-      const cx=(pos%w+.5)*S,cy=(Math.floor(pos/w)+.5)*S,k=pos*13;
+    for(const [x,z] of slabs){
+      const inside=x>=0&&x<w&&z>=0&&z<h,pos=z*w+x;
+      if(inside&&(walls.has(pos)||holes.has(pos)||water.has(pos)))continue;
+      const cx=(x+M+.5)*S,cy=(z+M+.5)*S,k=(x+M)*131+(z+M)*17;
       m.beginPath();
       for(let a=0;a<10;a++){                                 // polígono irregular, más o menos del tamaño de la casilla
         const ang=a/10*Math.PI*2,r=S*(.42+random(seed,k+a)*.2);
@@ -272,66 +290,76 @@ async function paintOpenGround(canvas,state,info){
   },2.5);
   // Sombra suave al pie de los obstáculos.
   for(const pos of walls){
-    const x=(pos%w+.5)*S,y=(Math.floor(pos/w)+.62)*S,r=S*.75;
+    const x=px(pos),y=py(pos)+S*.12,r=S*.75;
     const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(20,24,18,.45)');g.addColorStop(1,'rgba(20,24,18,0)');
     ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
   }
-  // Cuadrícula muy tenue: se intuye sin cortar el terreno.
-  ctx.strokeStyle='rgba(24,30,22,.16)';ctx.lineWidth=Math.max(1,S/48);
+  // Cuadrícula tenue solo en las casillas jugables: marca dónde se puede pisar sin cortar el terreno.
+  const floor=(x,z)=>x>=0&&x<w&&z>=0&&z<h&&!holes.has(z*w+x);
+  // Fuera de las casillas jugables, el suelo algo más apagado (borde difuso): se lee dónde acaba el tablero.
+  const shade=document.createElement('canvas');shade.width=canvas.width;shade.height=canvas.height;
+  const sh=shade.getContext('2d');sh.fillStyle='rgba(18,22,16,.34)';sh.fillRect(0,0,shade.width,shade.height);
+  sh.globalCompositeOperation='destination-out';sh.filter=`blur(${S*.22}px)`;sh.fillStyle='#000';
+  for(let z=0;z<h;z++)for(let x=0;x<w;x++)if(floor(x,z))sh.fillRect((x+M)*S-1,(z+M)*S-1,S+2,S+2);
+  ctx.drawImage(shade,0,0);
+  ctx.strokeStyle='rgba(24,30,22,.32)';ctx.lineWidth=Math.max(1,S/48);
   ctx.beginPath();
-  for(let x=1;x<w;x++){ctx.moveTo(x*S,0);ctx.lineTo(x*S,canvas.height);}
-  for(let z=1;z<h;z++){ctx.moveTo(0,z*S);ctx.lineTo(canvas.width,z*S);}
+  for(let z=0;z<h;z++)for(let x=0;x<w;x++){
+    if(!floor(x,z))continue;
+    const X=(x+M)*S,Y=(z+M)*S;
+    ctx.moveTo(X,Y);ctx.lineTo(X+S,Y);ctx.moveTo(X,Y);ctx.lineTo(X,Y+S);    // lado de arriba e izquierdo de cada casilla
+    if(!floor(x+1,z)){ctx.moveTo(X+S,Y);ctx.lineTo(X+S,Y+S);}
+    if(!floor(x,z+1)){ctx.moveTo(X,Y+S);ctx.lineTo(X+S,Y+S);}
+  }
   ctx.stroke();
+  // Borde transparente y difuso: se funde con el terreno repetido de fuera.
+  const mask=document.createElement('canvas');mask.width=canvas.width;mask.height=canvas.height;
+  const mm=mask.getContext('2d');mm.filter=`blur(${S*.9}px)`;mm.fillStyle='#fff';mm.fillRect(S*1.8,S*1.8,canvas.width-S*3.6,canvas.height-S*3.6);
+  ctx.globalCompositeOperation='destination-in';ctx.drawImage(mask,0,0);ctx.globalCompositeOperation='source-over';
 }
 /**
- * Construye el suelo y el entorno de un bioma abierto: malla única del tablero con la textura pintada, canto de tierra en
- * los bordes, terreno exterior que se funde con la niebla (shader radial), siluetas alrededor y velos de niebla.
- * Devuelve los velos para animarlos.
+ * Construye el suelo y el entorno de un bioma abierto: un terreno único a ras del tablero (el suelo pintado cubre el
+ * tablero y OPEN_MARGIN casillas alrededor, y se funde con la hierba repetida de fuera, que a su vez se funde con la
+ * niebla), el camposanto alrededor y velos de niebla. Devuelve los velos para animarlos.
  */
 function buildOpenGround(stage,state,info,mode){
   const w=state.width,h=state.height,holes=new Set(state.voids||[]),water=new Set(state.water||[]);
-  const S=64,canvas=document.createElement('canvas');canvas.width=w*S;canvas.height=h*S;
-  const c0=canvas.getContext('2d');c0.fillStyle='#56604a';c0.fillRect(0,0,canvas.width,canvas.height);
+  const M=OPEN_MARGIN,W=w+2*M,H=h+2*M,S=Math.min(64,Math.floor(2048/Math.max(W,H)));
+  const canvas=document.createElement('canvas');canvas.width=W*S;canvas.height=H*S;
   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
   paintOpenGround(canvas,state,info).then(()=>{tex.needsUpdate=true;});
-  // Malla del tablero: un cuadrado por casilla (sin huecos ni agua), con UV sobre la textura grande.
+  const radius=Math.hypot(w,h)/2;
+  /** Funde el material con el color de la niebla según la distancia al centro (de `from` a `to`). */
+  const fadeToFog=(mat,from,to)=>{
+    mat.onBeforeCompile=sh=>{
+      sh.uniforms.fadeColor={value:new T.Color(info.fog)};sh.uniforms.fadeFrom={value:from};sh.uniforms.fadeTo={value:to};
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;')
+        .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;uniform vec3 fadeColor;uniform float fadeFrom,fadeTo;')
+        .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fadeColor,smoothstep(fadeFrom,fadeTo,length(vWorld.xz)));');
+    };
+    return mat;
+  };
+  // Malla del suelo pintado: un cuadrado por casilla (tablero y margen), sin los charcos, todo a la altura 0.
   const pos=[],uv=[],idx=[];
-  for(let p=0;p<w*h;p++){
-    if(holes.has(p)||water.has(p))continue;
-    const x=p%w,z=Math.floor(p/w),c=logical(state,p),n=pos.length/3;
-    for(const [dx,dz] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]){
-      pos.push(c.x+dx,0,c.z+dz);uv.push((x+dx+.5)/w,1-(z+dz+.5)/h);
-    }
+  for(let ez=0;ez<H;ez++)for(let ex=0;ex<W;ex++){
+    const x=ex-M,z=ez-M;
+    if(x>=0&&x<w&&z>=0&&z<h&&water.has(z*w+x))continue;
+    const cx=x-(w-1)/2,cz=z-(h-1)/2,n=pos.length/3;
+    for(const [dx,dz] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]){pos.push(cx+dx,0,cz+dz);uv.push((ex+dx+.5)/W,1-(ez+dz+.5)/H);}
     idx.push(n,n+2,n+1,n,n+3,n+2);
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(idx);geo.computeVertexNormals();
-  const board=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,roughness:.96,metalness:0}));
-  board.receiveShadow=true;stage.add(board);
-  // Canto de tierra donde el tablero se corta (huecos de la sala y borde exterior): el terreno de fuera va algo más bajo.
-  const ground=(x,z)=>x>=0&&x<w&&z>=0&&z<h&&!holes.has(z*w+x);
-  for(let p=0;p<w*h;p++){
-    if(holes.has(p))continue;
-    const x=p%w,z=Math.floor(p/w),c=logical(state,p);
-    for(const [dx,dz] of [[0,-1],[0,1],[-1,0],[1,0]]){
-      if(ground(x+dx,z+dz))continue;
-      piece(stage,'cube',info.edge,c.x+dx*.5,-.08,c.z+dz*.5,dx?.06:1,.16,dz?.06:1).receiveShadow=true;
-    }
-  }
-  // Terreno exterior: plano grande con la hierba repetida que se funde con la niebla según la distancia al tablero.
-  const radius=Math.hypot(w,h)/2;
-  const outer=new T.MeshStandardMaterial({map:groundRepeat(info.textures.grass),color:'#aab2a2',roughness:1,metalness:0});
-  outer.map=outer.map.clone();outer.map.repeat.set(30,30);outer.map.needsUpdate=true;
-  outer.onBeforeCompile=sh=>{
-    sh.uniforms.fadeColor={value:new T.Color(info.fog)};sh.uniforms.fadeFrom={value:radius*.75};sh.uniforms.fadeTo={value:radius+7};
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;')
-      .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;uniform vec3 fadeColor;uniform float fadeFrom,fadeTo;')
-      .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fadeColor,smoothstep(fadeFrom,fadeTo,length(vWorld.xz)));');
-  };
+  const board=new T.Mesh(geo,fadeToFog(new T.MeshStandardMaterial({map:tex,transparent:true,roughness:.96,metalness:0}),radius*.75,radius+7));
+  board.receiveShadow=true;board.renderOrder=1;stage.add(board);
+  // Terreno de fuera: la misma hierba repetida (misma escala, 3 casillas por imagen), un pelo por debajo.
+  const outer=new T.MeshStandardMaterial({map:groundRepeat(info.textures.grass),roughness:1,metalness:0});
+  outer.map=outer.map.clone();outer.map.repeat.set(40,40);outer.map.needsUpdate=true;
+  fadeToFog(outer,radius*.75,radius+7);
   const plane=new T.Mesh(new T.PlaneGeometry(120,120).rotateX(-Math.PI/2),outer);
-  plane.position.y=-.16;plane.receiveShadow=true;stage.add(plane);
+  plane.position.y=-.01;plane.receiveShadow=true;stage.add(plane);
   const fogC=new T.Color(info.fog),tmp=new T.Color();
   const tone=(hex,d)=>'#'+tmp.set(hex).lerp(fogC,Math.min(.92,Math.max(0,(d-radius*.8)/9))).getHexString();
   const P=info.props;
@@ -348,7 +376,7 @@ function buildOpenGround(stage,state,info,mode){
   const free=(x,z,r)=>!blocked.some(b=>Math.hypot(b.x-x,b.z-z)<b.r+r);
   /** Pone un adorno de Meshy (o, si aún no cargó, una pieza simple) en (x,z), girado `rot` y escalado `scale`. */
   const place=(pick,x,z,rot,scale=1,tilt=0)=>{
-    const g=new T.Group();g.position.set(x,-.16,z);g.rotation.set(tilt,rot,0);g.scale.setScalar(scale);stage.add(g);
+    const g=new T.Group();g.position.set(x,0,z);g.rotation.set(tilt,rot,0);g.scale.setScalar(scale);stage.add(g);
     const model=glbProp(pick,fog);
     if(model){g.add(model);return;}
     const d=Math.hypot(x,z);
@@ -371,11 +399,16 @@ function buildOpenGround(stage,state,info,mode){
     blocked.push({x,z,r:2});n++;
     place('panteon',x,z,Math.round(Math.atan2(-x,-z)/(Math.PI/2))*Math.PI/2);
   }
-  // Filas de tumbas: rejilla alineada con el tablero (1,25 entre tumbas, 1,75 entre filas), todas mirando a +Z.
+  // Caminos (casillas del tablero, también fuera): ni tumbas ni valla encima; donde cruzan la valla queda una puerta.
+  const road=new Set(openPaths(state).map(([x,z])=>x+','+z));
+  const onRoad=(x,z)=>road.has(Math.round(x+(w-1)/2)+','+Math.round(z+(h-1)/2));
+  // Filas de tumbas sobre la rejilla de casillas (una por casilla, una fila cada dos), como las lápidas del tablero, todas
+  // mirando a +Z. Los huecos de la sala, también con tumba: se ve que ahí no se pisa.
   let k=0;
-  for(let z=minZ-GRAVES-.5;z<=maxZ+GRAVES+.5;z+=1.75)for(let x=minX-GRAVES-.5;x<=maxX+GRAVES+.5;x+=1.25){
-    k++;const e=edge(x,z);
-    if(e<.45||e>GRAVES||R(4000+k)>.72)continue;
+  for(let z=minZ-2*Math.ceil(GRAVES/2);z<=maxZ+GRAVES;z+=1)for(let x=minX-Math.ceil(GRAVES);x<=maxX+GRAVES;x+=1){
+    k++;const e=edge(x,z),hole=e>.4&&e<.6&&x>=minX&&x<=maxX&&z>=minZ&&z<=maxZ;
+    if(!hole&&(Math.round(z-minZ)%2!==0||e<.45||e>GRAVES||R(4000+k)>.62))continue;
+    if(onRoad(x,z))continue;
     const jx=x+(R(4100+k)-.5)*.2,jz=z+(R(4200+k)-.5)*.15;
     if(!free(jx,jz,.45))continue;
     const r=R(4300+k);
@@ -386,13 +419,13 @@ function buildOpenGround(stage,state,info,mode){
   // Valla que cierra el camposanto, con tramos caídos o que faltan.
   const fx0=minX-GRAVES-1,fx1=maxX+GRAVES+1,fz0=minZ-GRAVES-1,fz1=maxZ+GRAVES+1;
   k=0;
-  for(let x=fx0;x<=fx1;x+=1.3)for(const z of [fz0,fz1]){k++;if(R(5000+k)<.7&&free(x,z,.5))place('valla',x,z,(R(5100+k)-.5)*.12);}
-  for(let z=fz0+.65;z<=fz1;z+=1.3)for(const x of [fx0,fx1]){k++;if(R(5200+k)<.7&&free(x,z,.5))place('valla',x,z,Math.PI/2+(R(5300+k)-.5)*.12);}
+  for(let x=fx0;x<=fx1;x+=1.3)for(const z of [fz0,fz1]){k++;if(R(5000+k)<.7&&free(x,z,.5)&&!onRoad(x,z)&&!onRoad(x-.65,z)&&!onRoad(x+.65,z))place('valla',x,z,(R(5100+k)-.5)*.12);}
+  for(let z=fz0+.65;z<=fz1;z+=1.3)for(const x of [fx0,fx1]){k++;if(R(5200+k)<.7&&free(x,z,.5)&&!onRoad(x,z)&&!onRoad(x,z-.65)&&!onRoad(x,z+.65))place('valla',x,z,Math.PI/2+(R(5300+k)-.5)*.12);}
   // Un par de bancos y troncos caídos a lo largo de la valla, por dentro.
   for(let i=0;i<4;i++){
     const side=Math.floor(R(5400+i)*4),t=R(5500+i);
     const x=side<2?fx0+1+t*(fx1-fx0-2):(side===2?fx0+.9:fx1-.9),z=side<2?(side===0?fz0+.9:fz1-.9):fz0+1+t*(fz1-fz0-2);
-    if(edge(x,z)<.6||!free(x,z,.8))continue;
+    if(edge(x,z)<.6||onRoad(x,z)||!free(x,z,.8))continue;
     blocked.push({x,z,r:.8});place(i<2?'banco':'tronco',x,z,side<2?(side===0?0:Math.PI):(side===2?Math.PI/2:-Math.PI/2));
   }
   // Bosque de fuera: árboles secos espesos y matorrales, en una rejilla con mucho desorden.

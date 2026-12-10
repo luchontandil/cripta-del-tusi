@@ -412,7 +412,7 @@ export function glbCreature(kind,helpers){
 
 // ───────────────────── Decorado estático (obstáculos y escenario de los biomas abiertos) ─────────────────────
 /** Obstáculos y adornos de Meshy (models/<bioma>/, hechos con tools/meshy/props.mjs). `height`: alto en el juego (una
- *  casilla mide 1), salvo los que se miden por lo largo (`length`, p. ej. el tronco caído). */
+ *  casilla mide 1), salvo los que se miden por lo largo (`length`, p. ej. el tronco caído). `flat` aplasta el modelo a ese alto. */
 const propSpecs={
   lapida:{file:'./models/cementerio/lapida.glb',height:.78},
   cruz:{file:'./models/cementerio/cruz.glb',height:.95},
@@ -421,7 +421,10 @@ const propSpecs={
   tronco:{file:'./models/cementerio/tronco.glb',length:1.4},
   banco:{file:'./models/cementerio/banco.glb',length:1.2},
   panteon:{file:'./models/cementerio/panteon.glb',height:2.6},          // a escala real: casi el doble que un héroe
-  valla:{file:'./models/cementerio/valla.glb',length:1.3}
+  valla:{file:'./models/cementerio/valla.glb',length:1.3},
+  // Trampas: ocupan casi toda la casilla.
+  estacas:{file:'./models/cementerio/estacas.glb',length:.9},
+  miasma:{file:'./models/cementerio/miasma.glb',length:.9,flat:.1}      // aplastada: fosa a ras de suelo, no caja
 };
 const props=new Map();
 for(const [name,spec] of Object.entries(propSpecs)){
@@ -431,7 +434,8 @@ for(const [name,spec] of Object.entries(propSpecs)){
     const k=spec.length?spec.length/Math.max(size.x,size.z):spec.height/size.y;
     // Pivote abajo y en el centro: se apoya en el suelo de su casilla.
     const center=box.getCenter(new T.Vector3());
-    scene.position.set(-center.x*k,-box.min.y*k,-center.z*k);scene.scale.setScalar(k);
+    const ky=spec.flat?spec.flat/size.y:k;                            // `flat`: alto final fijo (lo demás, a escala)
+    scene.position.set(-center.x*k,-box.min.y*ky,-center.z*k);scene.scale.set(k,ky,k);
     scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.metalness=0;o.material.roughness=.95;}});
     props.set(name,scene);
   }).catch(err=>console.warn('No se pudo cargar',spec.file,err));

@@ -20,3 +20,12 @@
 - En el juego (`glbProp` en glbmodels.js, `propSpecs` con el alto de cada uno; el panteón, a escala real, 2,6): las 3 variantes de obstáculo del
   cementerio son lápida o cruz, árbol seco, y matorral o tronco; todos (y el panteón, solo fuera: 2 como mucho, mirando al tablero) se reparten por el
   escenario de alrededor, fundidos con la niebla según la distancia (`fadeMaterial`).
+
+## Trampas (54 créditos: 2 imágenes + 2 image-to-3d, 2.000 triángulos)
+
+| Modelo | Imagen | 3D | En el juego |
+|---|---|---|---|
+| `estacas.glb` | 01a26224-fe88-74b5-af74-089e067d8be0 | 01a26225-6382-7266-91b5-3e46c69b1503 | Trampa de pinchos: estacas de hierro en tierra removida |
+| `miasma.glb` | 01a26225-0d02-76e1-b2f7-34a57ea44713 | 01a26225-72a6-74f5-9205-83caf1398648 | Trampa de gas: tumba hundida, aplastada a 0,1 de alto (`flat`) para que sea una fosa; las volutas verdes salen igual |
+
+Ocupan 0,9 de la casilla y se giran de 90 en 90°. En la cripta siguen las trampas de piezas simples.

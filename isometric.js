@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=273';
-import {teamTint} from './engine.js?v=273';
-import {glbProp} from './glbmodels.js?v=273';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=274';
+import {teamTint} from './engine.js?v=274';
+import {glbProp} from './glbmodels.js?v=274';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1047,18 +1047,26 @@ export function createIso(mount,onCell){
         stage.add(surface);
       }
       const trap=state.traps?.find(t=>t.pos===pos);
-      if(trap?.kind==='spikes'){
+      // Cementerio: estacas de hierro en tierra removida y tumba hundida con miasma (modelos de Meshy, alineados con la
+      // rejilla); las volutas del gas salen igual. En la cripta, las piezas simples de siempre.
+      const trapModel=open&&trap?glbProp(trap.kind==='gas'?'miasma':'estacas'):null;
+      if(trapModel){
+        trapModel.position.set(coord.x,0,coord.z);trapModel.rotation.y=Math.floor(random(state.mapSeed,pos+83)*4)*Math.PI/2;stage.add(trapModel);
+      }
+      if(trap?.kind==='spikes'&&!trapModel){
         piece(stage,'cube','#2a2433',coord.x,.004,coord.z,.7,.02,.7);
         for(const [dx,dz] of [[-.17,-.17],[.17,-.17],[-.17,.17],[.17,.17],[0,0]])
           piece(stage,'cone','#c9c3d6',coord.x+dx,.11,coord.z+dz,.1,.2,.1).castShadow=true;
       }else if(trap?.kind==='gas'){
         // Respiradero de piedra: aro, rejilla y un brillo verde por debajo; de él salen volutas pequeñas.
-        piece(stage,'disc','#2b2632',coord.x,.008,coord.z,.62,.03,.62);
-        const glow=piece(stage,'disc','#7fbf3a',coord.x,.012,coord.z,.44,.012,.44,true);
-        glow.material=new T.MeshBasicMaterial({color:'#8fd14a',transparent:true,opacity:.55,depthWrite:false});
-        for(const d of [-.13,0,.13]){
-          piece(stage,'cube','#4a4352',coord.x+d,.03,coord.z,.045,.03,.46);
-          piece(stage,'cube','#4a4352',coord.x,.031,coord.z+d,.46,.03,.045);
+        if(!trapModel){
+          piece(stage,'disc','#2b2632',coord.x,.008,coord.z,.62,.03,.62);
+          const glow=piece(stage,'disc','#7fbf3a',coord.x,.012,coord.z,.44,.012,.44,true);
+          glow.material=new T.MeshBasicMaterial({color:'#8fd14a',transparent:true,opacity:.55,depthWrite:false});
+          for(const d of [-.13,0,.13]){
+            piece(stage,'cube','#4a4352',coord.x+d,.03,coord.z,.045,.03,.46);
+            piece(stage,'cube','#4a4352',coord.x,.031,coord.z+d,.46,.03,.045);
+          }
         }
         for(let i=0;i<4;i++){
           const wisp=piece(stage,'orb','#c6ec8a',coord.x,.1,coord.z,.12,.12,.12,true);

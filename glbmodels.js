@@ -127,6 +127,20 @@ function calmClip(clip,k){
   return c;
 }
 
+/** Cuánto se encoge el hueso de la mano para esconder los dedos abiertos bajo el puño. */
+const FIST_SHRINK=.3;
+/** Puño cerrado de pocos polígonos (dedos en un bloque achaflanado, nudillos más oscuros y el pulgar encima), con su eje
+ *  (Y) por donde pasa lo que agarra. Lo usan holdPole y la opción `fists` de riggedCharacter. */
+function makeFist(color){
+  const mat=new T.MeshStandardMaterial({color,flatShading:true,roughness:.85});
+  const dark=new T.MeshStandardMaterial({color:new T.Color(color).multiplyScalar(.8),flatShading:true,roughness:.85});
+  const g=new T.Group();
+  const fingersM=new T.Mesh(new T.CylinderGeometry(.03,.03,.058,6),mat);fingersM.rotation.y=Math.PI/6;
+  const knuckles=new T.Mesh(new T.BoxGeometry(.018,.056,.04),dark);knuckles.position.set(.026,0,0);
+  const thumb=new T.Mesh(new T.BoxGeometry(.022,.026,.024),mat);thumb.position.set(-.006,.036,.012);thumb.rotation.z=.4;
+  g.add(fingersM,knuckles,thumb);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+  return g;
+}
 /** Personaje riggeado de Meshy con clips idle/walk/attack/hit/death. Un AnimationMixer elige el clip según el estado
  *  que manda isometric.js ({walking, swing, hurt, dying}); las acciones de una vez vuelven solas al bucle al acabar.
  *  `gear` pega objetos a huesos: {hueso:[objeto, posición, rotación]} en el espacio del modelo (metros).
@@ -134,12 +148,22 @@ function calmClip(clip,k){
  *  {tipo:{clip, from, release, to, at, yaw}}. Reproduce el clip de `from` a `to` (segundos del clip) a la velocidad que
  *  hace coincidir `release` con `at` ms tras empezar (cuando sale la flecha) y gira la figura `yaw` mientras dura.
  *  `calm` = {clip: k}: calma los giros del tronco de ese clip y lo pone de frente (calmClip); por defecto, el reposo a 0,35. */
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.35}}={}){
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.35},fists={}}={}){
   const root=new T.Group(),figure=new T.Group();root.add(figure);
   const model=cloneSkinned(scene);figure.add(model);applyTint(model,tint,tintBand);
   figure.scale.setScalar(size/height);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
   figure.updateMatrixWorld(true);
+  // Puños: los rigs de Meshy no tienen dedos y la mano queda abierta; en los huesos de `fists` ({hueso: color}) la mano
+  // se encoge (FIST_SHRINK, los dedos se esconden en la muñeca) y se pone un puño cerrado de pocos polígonos que rodea el
+  // agarre (eje Z del hueso, como el asta en holdPole). Lo que cuelga de ese hueso compensa el encogido.
+  const fistBones=[];
+  for(const [bone,color] of Object.entries(fists)){
+    const b=model.getObjectByName(bone);if(!b)continue;
+    const s=b.getWorldScale(new T.Vector3()).x,holder=new T.Group();holder.scale.setScalar(1/(s*FIST_SHRINK));b.add(holder);
+    const f=makeFist(color);f.position.set(0,.03,0);f.rotation.x=Math.PI/2;holder.add(f);
+    b.scale.setScalar(FIST_SHRINK);fistBones.push(b);
+  }
   for(const [bone,[obj,pos=[0,0,0],rot=[0,0,0]]] of Object.entries(gear)){
     const b=model.getObjectByName(bone);if(!b)continue;
     const s=b.getWorldScale(new T.Vector3()).x;                 // los huesos traen su propia escala: compénsala
@@ -182,6 +206,7 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     if(!hurt)hitSeen=false;
     if(!busy)play(walking?'walk':'idle');
     mixer.update(dt);
+    for(const b of fistBones)b.scale.setScalar(FIST_SHRINK);          // después del mixer: dedos abiertos escondidos
     if(move&&busy&&busy.time>=move.to){busy=null;move=null;play(walking?'walk':'idle',.2);}
     yaw+=((move?.yaw||0)-yaw)*Math.min(1,dt*10);figure.rotation.y=yaw;
   };
@@ -266,7 +291,7 @@ function meshyArcher(data,{bowGear,tint}={}){
 function meshyValkyrie(data,{spearGear,valkyrieCape,tint}={}){
   // La lanza la lleva holdPole; su ángulo en cada acción lo marca `aim` (como spearPose).
   const cape=valkyrieCape?.(tint);
-  const m=riggedCharacter(data,{size:1.3,head:1.3,
+  const m=riggedCharacter(data,{size:1.3,head:1.3,fists:{LeftHand:VALKYRIE_GLOVE},   // la derecha la cierra holdPole
     speeds:{walk:1.3,hit:1.6,death:2.3},
     drift:{thrust:.12,throw:.2,slam:.3,sweep:.3,guard:.3,charge:0,leap:[0,.35],hit:.3},
     moves:{
@@ -298,10 +323,12 @@ function meshyValkyrie(data,{spearGear,valkyrieCape,tint}={}){
       cape.userData.update(t,dt);
     };
   }
-  if(spearGear){const mesh=spearGear();mesh.scale.setScalar(.9);holdPole(m,mesh);}
+  if(spearGear){const mesh=spearGear();mesh.scale.setScalar(.9);holdPole(m,mesh,{fist:VALKYRIE_GLOVE});}
   return m;
 }
 
+/** Guantelete de la Valkyria (acero gastado) para su puño cerrado sobre la lanza. */
+const VALKYRIE_GLOVE='#7d7a78';
 /** Arma larga (lanza de la Valkyria, báculo del Mago) en la mano derecha de un personaje de Meshy. No va pegada al
  *  hueso: los clips no saben que la lleva y la girarían a ciegas. Sigue la posición de la mano y su dirección mezcla el eje
  *  del puño (Z del hueso de la mano, por donde pasaría un asta agarrada: se inclina y balancea con la muñeca) con la que
@@ -316,16 +343,7 @@ function holdPole(m,mesh,{idle=.18,walk=.3,rest=.72,ground=null,fist:skin=null}=
   const pole=new T.Group(),hand=m.figure.getObjectByName('RightHand'),p=new T.Vector3();
   mesh.castShadow=true;pole.add(mesh);m.root.add(pole);
   let fistMesh=null;
-  if(skin){
-    // Puño: dedos cerrados (bloque achaflanado) que rodean el asta, nudillos un poco más oscuros y el pulgar encima.
-    const mat=new T.MeshStandardMaterial({color:skin,flatShading:true,roughness:.85});
-    const dark=new T.MeshStandardMaterial({color:new T.Color(skin).multiplyScalar(.8),flatShading:true,roughness:.85});
-    fistMesh=new T.Group();
-    const fingersM=new T.Mesh(new T.CylinderGeometry(.03,.03,.058,6),mat);fingersM.rotation.y=Math.PI/6;
-    const knuckles=new T.Mesh(new T.BoxGeometry(.018,.056,.04),dark);knuckles.position.set(.026,0,0);
-    const thumb=new T.Mesh(new T.BoxGeometry(.022,.026,.024),mat);thumb.position.set(-.006,.036,.012);thumb.rotation.z=.4;
-    fistMesh.add(fingersM,knuckles,thumb);fistMesh.traverse(o=>{if(o.isMesh)o.castShadow=true;});m.root.add(fistMesh);
-  }
+  if(skin){fistMesh=makeFist(skin);m.root.add(fistMesh);}
   let slide=0;
   const curve=(keys,t)=>{
     if(t<=keys[0][0])return keys[0][1];
@@ -338,7 +356,7 @@ function holdPole(m,mesh,{idle=.18,walk=.3,rest=.72,ground=null,fist:skin=null}=
     other=m.figure.getObjectByName('LeftHand'),p2=new T.Vector3(),both=new T.Vector3();
   m.animate=(t,st)=>{
     base(t,st);
-    if(skin)hand.scale.setScalar(.3);                                     // después del mixer: dedos abiertos escondidos
+    if(skin)hand.scale.setScalar(FIST_SHRINK);                                     // después del mixer: dedos abiertos escondidos
     const dt=last===null?1:Math.min(.1,Math.max(0,t-last));last=t;
     const {move,time,dead,walking}=m.current();
     const want=dead?1.5:move?.aim?curve(move.aim,time):walking?walk:idle;
@@ -459,7 +477,8 @@ function skeletonBow(){
 function meshySkeletonArcher(data){
   const bow=skeletonBow();
   return riggedCharacter(data,{size:1.2,head:1.3,speeds:{walk:1.4,attack:1.6,hit:1.6,death:2.3},drift:{hit:.3,attack:.2},
-    gear:bow?{LeftHand:[bow,[0,.05,0],[0,0,0]]}:{}});
+    // El arco atraviesa el puño (eje Z de la mano), con la empuñadura en el puño de hueso.
+    fists:{LeftHand:'#cdbf98'},gear:bow?{LeftHand:[bow,[0,.03,0],[Math.PI/2,0,0]]}:{}});
 }
 const builders={bat:meshyBat,skelarcher:meshySkeletonArcher,
   necro:data=>riggedCharacter(data,{size:1.3,head:1.35,speeds:{walk:1.2,attack:1.5,hit:1.6,death:2.2},drift:{hit:.3,attack:.2}}),

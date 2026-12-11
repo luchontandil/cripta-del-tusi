@@ -14,3 +14,4 @@
   al disparar gira la figura −90° porque el clip apunta a su izquierda. El arco es el del procedural (`bowGear`).
 - Color del jugador (solo multijugador): `tintTexture` en glbmodels.js recolorea en el navegador los píxeles verdes
   (capucha, capa, faldones) con el tono oscuro→claro del jugador; caché por textura y color.
+- Reposo propio (11/12/2026, 3 créditos): catálogo 338 Short Breathe and Look Around, animate `01a26580-239b-736b-8b86-c5b9dad7b533`; sustituye al clip `idle` («0 Idle») con `idle.mjs`.

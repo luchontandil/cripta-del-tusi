@@ -15,3 +15,4 @@
 - En el juego (`meshyMage` en `glbmodels.js`): `magePoses` (isometric.js) da a cada hechizo un tramo de clip que suelta en
   `M_CAST` (260 ms); la Carga mágica estalla a los 520 ms. El báculo es el del procedural (`mageStaff` de models3d.js) y lo
   lleva `holdPole`, el mismo sistema que la lanza de la Valkyria.
+- Reposo propio (11/12/2026, 3 créditos): catálogo 336 Long Breathe and Look Around, animate `01a26580-27a1-7343-baa8-67d9f21e009d`; sustituye al clip `idle` («0 Idle») con `idle.mjs`.

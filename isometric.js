@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=278';
-import {teamTint} from './engine.js?v=278';
-import {glbProp} from './glbmodels.js?v=278';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=279';
+import {teamTint} from './engine.js?v=279';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=279';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -21,6 +21,18 @@ const deluxe=!query.has('classic');
 const groutColor={crypt:'#2e2a38'};
 const useTiles=deluxe||query.has('tiles')||(()=>{try{return localStorage.getItem('tiles')==='1';}catch{return false;}})();
 const tileFiles={crypt:'tiles/crypt.png'};
+const paintedTiles={crypt:true};
+let cryptWallTex=null;
+/** Material del muro de la cripta (tiles/crypt_wall.jpg: 2×2 casillas de sillares), con un desplazamiento por tramo para
+ *  que los tramos seguidos no repitan el mismo dibujo. */
+const cryptWallMats=[];
+function cryptWallMaterial(i,height){
+  const key=i%4+':'+height;
+  if(cryptWallMats[key])return cryptWallMats[key];
+  cryptWallTex??=Object.assign(new T.TextureLoader().load('tiles/crypt_wall.jpg'),{colorSpace:T.SRGBColorSpace,wrapS:T.RepeatWrapping,wrapT:T.RepeatWrapping,anisotropy:4});
+  const t=cryptWallTex.clone();t.repeat.set(.5,height/2);t.offset.set((i%4)*.25,0);
+  return cryptWallMats[key]=new T.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:2.5,roughness:.92,metalness:0});
+}
 const TILE_COLS=4,TILE_ROWS=4,FLOOR_TILES=12,WALL_ROW=3;
 const FLOOR_WEIGHTS=[10,9,8,7,6,5,4,3,2.5,2,1.5,1],FLOOR_WEIGHT_TOTAL=FLOOR_WEIGHTS.reduce((a,b)=>a+b,0);
 const tileSheets={},tileMats={};
@@ -31,7 +43,8 @@ function tileMaterial(mode,col,row){
   if(tileMats[key])return tileMats[key];
   const sheet=tileSheets[mode]??=new T.TextureLoader().load(file);
   const t=sheet.clone();
-  t.magFilter=t.minFilter=T.NearestFilter;t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=false;
+  // La cripta tiene losas pintadas de 128 px (filtrado suave); el resto, píxeles nítidos.
+  t.magFilter=t.minFilter=paintedTiles[mode]?T.LinearFilter:T.NearestFilter;t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=false;
   t.repeat.set(1/TILE_COLS,1/TILE_ROWS);t.offset.set(col/TILE_COLS,1-(row+1)/TILE_ROWS);
   // En HD el propio dibujo hace de relieve: las juntas oscuras quedan hundidas y atrapan sombra.
   return tileMats[key]=new T.MeshStandardMaterial({map:t,roughness:.86,metalness:0,...(deluxe?{bumpMap:t,bumpScale:row===WALL_ROW?3:2.2}:{})});
@@ -923,8 +936,11 @@ export function createIso(mount,onCell){
     steps.clear();
   }
   /** HD: muros altos de ladrillo al fondo y decorado (huesos, calaveras, velas, cascotes, charcos). */
-  function dressStage(palette,mode,walls,holes,w,h){
+  function dressStage(palette,mode,walls,holes,w,h,sconces=[]){
     if(openBiomes[mode])return dressOpen(walls,holes,w,h);
+    // Cripta con las piezas de Meshy ya cargadas: muros de catacumba que siguen el contorno (cryptWalls).
+    const kit=mode==='crypt'&&!!glbProp('columna');
+    if(kit)cryptWalls(holes,w,h,sconces);
     const brick=tileMaterial(mode,0,WALL_ROW),brick2=tileMaterial(mode,2,WALL_ROW);
     const tall=(x,z,alongX)=>{
       for(let k=0;k<3;k++){
@@ -933,8 +949,10 @@ export function createIso(mount,onCell){
       }
       const cap=piece(stage,'cube','#2a2c3a',x,1.95,z,alongX?1.04:.38,.12,alongX?.38:1.04);cap.castShadow=true;
     };
-    for(let x=0;x<w;x++){if(!holes.has(x)){const c=logical(state,x);tall(c.x,c.z-.65,true);}}
-    for(let z=0;z<h;z++){if(!holes.has(z*w)){const c=logical(state,z*w);tall(c.x-.65,c.z,false);}}
+    if(!kit){
+      for(let x=0;x<w;x++){if(!holes.has(x)){const c=logical(state,x);tall(c.x,c.z-.65,true);}}
+      for(let z=0;z<h;z++){if(!holes.has(z*w)){const c=logical(state,z*w);tall(c.x-.65,c.z,false);}}
+    }
     let candles=0;
     // Siempre el mismo número de luces en escena: si cambia, Three.js recompila TODOS los shaders, y eso
     // congelaba unos segundos la entrada a cada combate (cada mapa traía un número distinto de velas).
@@ -946,7 +964,9 @@ export function createIso(mount,onCell){
         if(v<.025){const sk=piece(stage,'orb','#e6dcc4',c.x+ox,.09,c.z+oz+.15,.16,.13,.16);sk.castShadow=true;piece(stage,'cube','#201a1a',c.x+ox-.03,.1,c.z+oz+.23,.03,.03,.01);piece(stage,'cube','#201a1a',c.x+ox+.03,.1,c.z+oz+.23,.03,.03,.01);}
       }else if(v<.075&&candles<7){                 // velas con su propia luz
         candles++;
-        for(const [dx,dz,hh] of [[0,0,.22],[.09,.05,.15],[-.07,.08,.11]]){
+        const cluster=kit&&glbProp('velas');
+        if(cluster){cluster.position.set(c.x+ox,0,c.z+oz);cluster.rotation.y=v*80;stage.add(cluster);}
+        else for(const [dx,dz,hh] of [[0,0,.22],[.09,.05,.15],[-.07,.08,.11]]){
           const cdl=piece(stage,'column','#e8dcc0',c.x+ox+dx,hh/2,c.z+oz+dz,.06,hh,.06);cdl.castShadow=true;
           piece(stage,'gem','#ffcf6b',c.x+ox+dx,hh+.04,c.z+oz+dz,.05,.09,.05,true);
         }
@@ -966,6 +986,145 @@ export function createIso(mount,onCell){
     for(let i=0;i<4;i++){const l=new T.PointLight('#ffe6c4',0,2.6,2);l.position.set(0,-6,0);stage.add(l);heroLamps.push(l);}
     fxLights.length=0;
     for(let i=0;i<2;i++){const l=new T.PointLight('#ff8a3a',0,5,2);l.position.set(0,-6,0);stage.add(l);fxLights.push(l);}
+  }
+  /**
+   * Suelo de la cripta: una sola malla de losas bajo el tablero que sigue fuera de él y se pierde en la oscuridad. Por el
+   * lado de la cámara (sur y este; el norte y el oeste los cierra el muro), sarcófagos en fila, escombros, velas y
+   * tocones de columna rotos: nada alto, que taparía el tablero.
+   */
+  function buildCryptSurround(stage,state,holes,w,h){
+    const a=logical(state,0),b=logical(state,w*h-1);
+    const x0=Math.min(a.x,b.x)-.5,x1=Math.max(a.x,b.x)+.5,z0=Math.min(a.z,b.z)-.5,z1=Math.max(a.z,b.z)+.5;
+    const radius=Math.hypot(w,h)/2,fog={color:'#05040a',from:radius*.9,to:radius+6};
+    // Una sola malla de losas (tiles/crypt_floor.jpg: 8×8 casillas sacadas del tileset) bajo el tablero y alrededor, que se
+    // funde con la oscuridad lejos del centro. Las casillas de vacío de la sala, un hoyo negro encima.
+    const tex=groundRepeat('tiles/crypt_floor.jpg').clone();tex.needsUpdate=true;
+    const cx=(x0+x1)/2,cz=(z0+z1)/2,S=80;
+    tex.repeat.set(S/8,S/8);tex.offset.set(((cx-S/2-x0)%8)/8,((z0-cz-S/2)%8)/8);   // juntas alineadas con las casillas
+    const ground=new T.Mesh(new T.PlaneGeometry(S,S).rotateX(-Math.PI/2),fadeMaterial(new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:2,roughness:.9,metalness:0}),fog));
+    ground.position.set(cx,-.002,cz);ground.receiveShadow=true;stage.add(ground);
+    ground.material.color.set('#6c6a78');                               // fuera del tablero, más oscuro
+    // Casillas jugables: el mismo dibujo (UV en coordenadas del mundo, encaja con el de fuera), a pleno color y con una
+    // cuadrícula tenue, para que se lea dónde se puede pisar.
+    const pts=[],uvs=[],idx=[],lines=[];
+    for(let p=0;p<w*h;p++){
+      if(holes.has(p)||state.water?.includes(p))continue;
+      const c=logical(state,p),n=pts.length/3;
+      for(const [dx,dz] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]){pts.push(c.x+dx,0,c.z+dz);uvs.push((c.x+dx-x0)/8,(z0-c.z-dz)/8);}
+      idx.push(n,n+3,n+1,n+1,n+3,n+2);
+      lines.push(c.x-.5,.004,c.z-.5,c.x+.5,.004,c.z-.5, c.x-.5,.004,c.z-.5,c.x-.5,.004,c.z+.5, c.x+.5,.004,c.z-.5,c.x+.5,.004,c.z+.5, c.x-.5,.004,c.z+.5,c.x+.5,.004,c.z+.5);
+    }
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+    geo.setIndex(idx);geo.computeVertexNormals();
+    const boardTex=groundRepeat('tiles/crypt_floor.jpg');
+    const board=new T.Mesh(geo,new T.MeshStandardMaterial({map:boardTex,bumpMap:boardTex,bumpScale:2,roughness:.88,metalness:0}));
+    board.receiveShadow=true;stage.add(board);
+    const grid=new T.BufferGeometry();grid.setAttribute('position',new T.Float32BufferAttribute(lines,3));
+    stage.add(new T.LineSegments(grid,new T.LineBasicMaterial({color:'#000000',transparent:true,opacity:.4})));
+    for(const pos of holes){const c=logical(state,pos);piece(stage,'cube','#020104',c.x,.0,c.z,1.002,.006,1.002);}
+    const R=i=>random(state.mapSeed,i),blocked=[];
+    const free=(x,z,r)=>!blocked.some(o=>Math.hypot(o.x-x,o.z-z)<o.r+r);
+    const place=(name,x,z,rot,scale=1)=>{const o=glbProp(name,fog);if(!o)return;o.position.set(x,0,z);o.rotation.y=rot;o.scale.setScalar(scale);stage.add(o);};
+    // Fila de sarcófagos a lo largo de cada lado, a 2 casillas, con huecos; detrás, tocones de columna rotos.
+    let k=0;
+    for(let x=x0+.5;x<x1+4;x+=1.4){k++;const z=z1+1.6;if(R(7000+k)<.35)continue;blocked.push({x,z,r:.6});place('sarcofago',x,z,(R(7100+k)-.5)*.1);}
+    for(let z=z0+.5;z<z1;z+=1.4){k++;const x=x1+1.6;if(R(7000+k)<.35)continue;blocked.push({x,z,r:.6});place('sarcofago',x,z,Math.PI/2+(R(7100+k)-.5)*.1);}
+    for(let x=x0;x<x1+5;x+=2.8){k++;const z=z1+3.4;blocked.push({x,z,r:.5});place('columna',x,z,R(7200+k)*6,.32+R(7300+k)*.12);}
+    for(let z=z0;z<z1+3;z+=2.8){k++;const x=x1+3.4;blocked.push({x,z,r:.5});place('columna',x,z,R(7200+k)*6,.32+R(7300+k)*.12);}
+    // Escombros con huesos y velas sueltos entre medias.
+    for(let i=0;i<24;i++){
+      const east=R(7400+i)<.45,t=R(7500+i),d=.8+R(7600+i)*4.5;
+      const x=east?x1+d:x0+t*(x1-x0+4),z=east?z0+t*(z1-z0+3):z1+d;
+      if(!free(x,z,.5))continue;blocked.push({x,z,r:.5});
+      place(R(7700+i)<.6?'escombros':'velas',x,z,R(7800+i)*6.3,.6+R(7900+i)*.4);
+    }
+  }
+  /**
+   * Muros de la cripta (catacumbas bajo la catedral) hechos con las piezas de Meshy (models/cripta/). Siguen el contorno
+   * del tablero por detrás (lados norte y oeste de cada casilla de suelo que no tiene suelo al lado): altos si no tapan
+   * suelo desde la cámara y bajos si lo taparían (un pretil alrededor de los huecos de dentro de la sala).
+   * Cuerpo de sillares (tiles/crypt_wall.jpg) con zócalo y cornisa; delante, tramos con nicho de calaveras, hornacina con
+   * santo, estandarte o pilastra, una puerta en arco, columnas en las esquinas y cada 3 tramos. `sconces`: tramos con
+   * brasero (no llevan otro adorno). En la sala del Rey Osario, el trono en un ábside al fondo con alfombra y lámparas.
+   */
+  function cryptWalls(holes,w,h,sconces){
+    const ground=(x,z)=>x>=0&&x<w&&z>=0&&z<h&&!holes.has(z*w+x);
+    const H=2.3,TH=.42,R=i=>random(state.mapSeed,i);
+    const add=(name,x,y,z,rot=0,scale=1)=>{const o=glbProp(name);if(!o)return null;o.position.set(x,y,z);o.rotation.y=rot;o.scale.setScalar(scale);stage.add(o);return o;};
+    const segs=[];
+    for(let z=0;z<h;z++)for(let x=0;x<w;x++){
+      if(!ground(x,z))continue;
+      const c=logical(state,z*w+x);
+      // Alto solo si no tapa suelo: la cámara mira desde +X+Z, así que un muro de 2,3 cubre unas 3 casillas hacia −X−Z.
+      const hides=(xa,xb,za,zb)=>{for(let zz=za;zz<=zb;zz++)for(let xx=xa;xx<=xb;xx++)if(ground(xx,zz))return true;return false;};
+      if(!ground(x,z-1))segs.push({x,z,c,north:true,tall:!hides(x-3,x,z-3,z-1)});
+      if(!ground(x-1,z))segs.push({x,z,c,north:false,tall:!hides(x-3,x-1,z-3,z)});
+    }
+    // Los braseros van en muros altos: el que caiga en un pretil se muda a un tramo alto (repartidos a lo largo del muro).
+    const spot=s=>s.north?[s.c.x,s.c.z-.55,'n']:[s.c.x-.55,s.c.z,'w'];
+    const keyOf=([x,z])=>Math.round(x*2)+','+Math.round(z*2);
+    const tallSegs=segs.filter(s=>s.tall),tallKeys=new Set(tallSegs.map(s=>keyOf(spot(s))));
+    sconces.forEach((p,i)=>{if(p&&!tallKeys.has(keyOf(p))&&tallSegs.length)sconces[i]=spot(tallSegs[Math.floor(tallSegs.length*(i+.5)/sconces.length)]);});
+    const lit=new Set(sconces.filter(Boolean).map(keyOf));
+    // Sala del trono: ábside de 3 tramos en el centro del muro norte más largo (si hay 5 seguidos).
+    const king=state.units?.some(u=>u.look==='skeletonking'&&u.hp>0);
+    const row=segs.filter(s=>s.north&&s.tall&&s.z===Math.min(...segs.filter(t=>t.north&&t.tall).map(t=>t.z)));
+    const apse=king&&row.length>=5?row[Math.floor(row.length/2)]:null;
+    const inApse=s=>apse&&s.north&&s.z===apse.z&&Math.abs(s.x-apse.x)<=1;
+    // Puerta: un tramo alto del norte (lejos del ábside), con los de al lado sin adornos.
+    const doorList=segs.filter(s=>s.north&&s.tall&&!inApse(s)&&(!apse||Math.abs(s.x-apse.x)>2));
+    const door=doorList.length?doorList[Math.floor(R(9100)*doorList.length)]:null;
+    segs.forEach((s,i)=>{
+      const {c,north,tall}=s,hh=tall?H:.55;
+      if(inApse(s))return;
+      // Cuerpo del muro, zócalo y cornisa.
+      const cx=north?c.x:c.x-.5-TH/2,cz=north?c.z-.5-TH/2:c.z;
+      const body=new T.Mesh(new T.BoxGeometry(north?1:TH,hh,north?TH:1),cryptWallMaterial(i,hh));
+      body.position.set(cx,hh/2,cz);body.castShadow=body.receiveShadow=true;stage.add(body);
+      piece(stage,'cube','#1b1922',cx,hh+.05,cz,north?1.02:TH+.1,.1,north?TH+.1:1.02).castShadow=true;
+      piece(stage,'cube','#26232e',cx+(north?0:.04),.08,cz+(north?.04:0),north?1:TH+.08,.16,north?TH+.08:1);
+      if(!tall)return;
+      // Cara del muro: z = c.z−.5 (norte, mira a +Z) o x = c.x−.5 (oeste, mira a +X).
+      const fx=north?c.x:c.x-.5,fz=north?c.z-.5:c.z,rot=north?0:Math.PI/2;
+      const key=Math.round((north?c.x:c.x-.55)*2)+','+Math.round((north?c.z-.55:c.z)*2);
+      // Pilastra cada 3 tramos y columna en la esquina donde se juntan el muro norte y el oeste.
+      if((north?s.x:s.z)%3===0)add('columna',north?c.x-.5:fx+.02,0,north?fz+.02:c.z-.5,rot);
+      if(north&&!ground(s.x-1,s.z))add('columna',c.x-.5-TH/2,0,c.z-.5-TH/2,0,1.08);
+      if(s===door){add('puerta',fx,0,fz-.02,rot,1.15);return;}
+      if(lit.has(key)||(door&&north&&s.z===door.z&&Math.abs(s.x-door.x)===1))return;
+      const r=R(9200+i);
+      if(r<.2)add('muroNicho',fx,0,fz-.04,rot);
+      else if(r<.3)add('hornacina',fx,0,fz-.05,rot);
+      else if(r<.42||king&&r<.7)add('estandarte',fx+(north?0:.04),.8,fz+(north?.04:0),rot);
+      else if(r<.5)add('muroLiso',fx,0,fz-.03,rot);
+    });
+    if(apse){
+      // Ábside del trono: suelo, muro del fondo, el trono, velas y estandartes; alfombra hasta el centro.
+      const {c}=apse,D=1.7,bz=c.z-.5-D;
+      const floor=piece(stage,'cube','#2a2733',c.x,-.03,c.z-.5-D/2,3,.06,D);floor.receiveShadow=true;
+      const top=tileMaterial('crypt',0,0);if(top)floor.material=top;
+      // Solo el muro del fondo: los laterales taparían el trono desde la cámara; en las esquinas, columnas.
+      add('columna',c.x-1.5,0,bz+.25,0,1.15);add('columna',c.x+1.5,0,bz+.25,0,1.15);
+      for(const [x,z,sx,sz] of [[c.x,bz-TH/2,3+2*TH,TH]]){
+        const m=new T.Mesh(new T.BoxGeometry(sx,H+.4,sz),cryptWallMaterial(1,H+.4));m.position.set(x,(H+.4)/2,z);m.castShadow=m.receiveShadow=true;stage.add(m);
+        piece(stage,'cube','#1b1922',x,H+.45,z,sx+.06,.1,sz+.06);
+      }
+      add('trono',c.x,0,bz+.75,0);
+      // La antorcha del medio de la sala pasa a ser un brasero delante del trono (mismo número de luces).
+      if(sconces.length>1)sconces[1]=[c.x+.95,bz+1.35,'apse'];
+      add('velas',c.x-1,0,bz+.55);add('velas',c.x+1,0,bz+.55);
+      add('estandarte',c.x-.9,.9,bz+.03);add('estandarte',c.x+.9,.9,bz+.03);
+      add('columna',c.x-1.5,0,c.z-.5);add('columna',c.x+1.5,0,c.z-.5);
+      add('lampara',c.x-2,2.35,c.z+.8);add('lampara',c.x+2,2.35,c.z+.8);
+      const len=Math.min(h-apse.z,Math.ceil(h*.6))+D;
+      const rug=document.createElement('canvas');rug.width=64;rug.height=256;
+      const g=rug.getContext('2d');g.fillStyle='#4a0f17';g.fillRect(0,0,64,256);g.fillStyle='#6d1a22';g.fillRect(8,0,48,256);
+      g.fillStyle='#b08a3e';g.fillRect(5,0,3,256);g.fillRect(56,0,3,256);
+      for(let y=16;y<256;y+=48){g.save();g.translate(32,y);g.rotate(Math.PI/4);g.strokeStyle='#8a2b8f';g.lineWidth=2;g.strokeRect(-9,-9,18,18);g.restore();}
+      const tex=new T.CanvasTexture(rug);tex.colorSpace=T.SRGBColorSpace;tex.wrapT=T.RepeatWrapping;tex.repeat.set(1,len/4);
+      const carpet=new T.Mesh(new T.PlaneGeometry(1.1,len).rotateX(-Math.PI/2),new T.MeshStandardMaterial({map:tex,roughness:1}));
+      carpet.position.set(c.x,.006,bz+len/2+.3);carpet.receiveShadow=true;stage.add(carpet);
+    }
   }
   /** Decorado de un bioma abierto: hojas secas, ramitas, piedras y matas de hierba sueltas. Sin velas, pero con el mismo
    *  juego fijo de luces que dressStage (7 de velas apagadas, 4 de héroes y 2 de efectos) para no recompilar shaders. */
@@ -1031,12 +1190,15 @@ export function createIso(mount,onCell){
     const w=state.width,h=state.height;
     const ground=(x,z)=>x>=0&&x<w&&z>=0&&z<h&&!holes.has(z*w+x);
     const exposed=[];
+    // Cripta con piezas de Meshy: los cantos del norte y del oeste los tapa el muro (cryptWalls); no hace falta el escalón.
+    const cryptKit=mode==='crypt'&&deluxe&&!!glbProp('columna');
     for(let pos=0;pos<state.width*state.height;pos++){
       if(holes.has(pos)){overlays.push(null);continue;}
       const coord=logical(state,pos);
       const v=random(state.mapSeed,pos);
       const color=palette[Math.floor(v*palette.length)];
-      if(!open&&!state.water?.includes(pos)){
+      // Cripta con piezas de Meshy: sin losas sueltas; el suelo es una sola malla continua (buildCryptSurround).
+      if(!open&&!cryptKit&&!state.water?.includes(pos)){
         // Juntas: antes cada losa era un bloque con una ranura honda alrededor; con una luz baja cerca, las caras
         // laterales se iluminaban y la ranura quedaba negra, como si las losas estuvieran muy separadas.
         // Ahora la ranura es poco profunda: debajo hay una capa de mortero casi a ras del suelo.
@@ -1052,15 +1214,17 @@ export function createIso(mount,onCell){
       const x=pos%w,z=Math.floor(pos/w);
       if(!open&&(!ground(x-1,z)||!ground(x+1,z)||!ground(x,z-1)||!ground(x,z+1))){
         piece(stage,'cube',ink,coord.x,-.24,coord.z,1,.36,1);
-        if(!ground(x,z-1)){
+        if(!ground(x,z-1)&&cryptKit)exposed.push([coord.x,coord.z-.55,'n']);
+        else if(!ground(x,z-1)){
           const side=piece(stage,'cube',palette[(pos+2)%palette.length],coord.x,.21,coord.z-.51,.97,.40,.23);
           const sm=tileMaterial(mode,pos%4,WALL_ROW);if(sm)side.material=sm;
-          exposed.push([coord.x,coord.z-.55]);
+          exposed.push([coord.x,coord.z-.55,'n']);
         }
-        if(!ground(x-1,z)&&pos%4!==2){
+        if(!ground(x-1,z)&&cryptKit)exposed.push([coord.x-.55,coord.z,'w']);
+        else if(!ground(x-1,z)&&pos%4!==2){
           const side=piece(stage,'cube',palette[pos%palette.length],coord.x-.52,.17,coord.z,.22,.34,.96);
           const sm=tileMaterial(mode,(pos+1)%4,WALL_ROW);if(sm)side.material=sm;
-          exposed.push([coord.x-.55,coord.z]);
+          exposed.push([coord.x-.55,coord.z,'w']);
         }
       }
       if(open&&state.water?.includes(pos)){
@@ -1074,6 +1238,15 @@ export function createIso(mount,onCell){
         const mound=piece(grave,'orb','#4a3a29',.36,.02,.08,.26,.16,.5);mound.castShadow=true;
         const stone=glbProp('lapida');
         if(stone){stone.scale.setScalar(.6);stone.position.set(0,0,-.47);grave.add(stone);}
+      }else if(cryptKit&&state.water?.includes(pos)){
+        // Cripta: las casillas de «líquido» son fosas de huesos (no se pisan, no tapan la visión): hoyo oscuro con brocal
+        // de piedra y un montón de huesos y calaveras dentro.
+        const pit=new T.Group();pit.position.set(coord.x,0,coord.z);pit.rotation.y=Math.floor(v*4)*Math.PI/2;stage.add(pit);
+        piece(pit,'cube','#030205',0,.004,0,.86,.008,.86);
+        for(const [x,z,sx,sz] of [[-.45,0,.1,1],[.45,0,.1,1],[0,-.45,.8,.1],[0,.45,.8,.1]])
+          piece(pit,'cube','#3b3743',x,.05,z,sx,.1,sz).receiveShadow=true;
+        const bones=glbProp('escombros');
+        if(bones){bones.scale.set(.75,.6,.75);bones.position.y=-.03;pit.add(bones);}
       }else if(state.water?.includes(pos)){
         // Hundimos la losa y ponemos la superficie del agua encima.
         piece(stage,'cube','#08131d',coord.x,-.2,coord.z,1,.1,1);
@@ -1086,7 +1259,7 @@ export function createIso(mount,onCell){
       const trap=state.traps?.find(t=>t.pos===pos);
       // Cementerio: estacas de hierro en tierra removida y tumba hundida con miasma (modelos de Meshy, alineados con la
       // rejilla); las volutas del gas salen igual. En la cripta, las piezas simples de siempre.
-      const trapModel=open&&trap?glbProp(trap.kind==='gas'?'miasma':'estacas'):null;
+      const trapModel=trap&&(open||mode==='crypt'&&deluxe)?glbProp(open?(trap.kind==='gas'?'miasma':'estacas'):(trap.kind==='gas'?'rejilla':'pinchosCripta')):null;
       if(trapModel){
         trapModel.position.set(coord.x,0,coord.z);trapModel.rotation.y=Math.floor(random(state.mapSeed,pos+83)*4)*Math.PI/2;stage.add(trapModel);
       }
@@ -1126,7 +1299,10 @@ export function createIso(mount,onCell){
         const variant=state.wallVariants?.[pos]??Math.floor(v*3);
         // Cementerio: lápida o cruz, árbol seco, matorral o tronco (modelos de Meshy). El panteón no va en el tablero: a
         // escala real ocupa más de una casilla; solo sale en el escenario de alrededor.
-        const prop=open?glbProp([['lapida','cruz'],['arbol','arbol'],['arbusto','tronco']][variant]?.[random(state.mapSeed,pos+61)<.5?0:1]):null;
+        const prop=open?glbProp([['lapida','cruz'],['arbol','arbol'],['arbusto','tronco']][variant]?.[random(state.mapSeed,pos+61)<.5?0:1])
+          // Cripta: sarcófago, columna (más baja que las del muro) o escombros con huesos.
+          :mode==='crypt'&&deluxe?glbProp(['sarcofago','columna','escombros'][variant]):null;
+        if(prop&&!open&&variant===1)prop.scale.setScalar(.72);
         // Lápidas y cruces alineadas con las filas del camposanto (mirando a +Z, como las de fuera), apenas torcidas.
         if(prop&&variant===0)prop.rotation.y=-block.rotation.y+(random(state.mapSeed,pos+67)-.5)*.25;
         if(prop)block.add(prop);else ps1Obstacle(block,'crypt',variant,pos%7+1);
@@ -1136,7 +1312,9 @@ export function createIso(mount,onCell){
       }
     }
     if(open)fogVeils=buildOpenGround(stage,state,open,mode);
-    if(deluxe)dressStage(palette,mode,walls,holes,w,h);
+    const placement=open?[]:[.09,.49,.87].map(f=>exposed[Math.floor(exposed.length*f)]);
+    if(deluxe)dressStage(palette,mode,walls,holes,w,h,placement);
+    if(deluxe&&mode==='crypt'&&glbProp('columna'))buildCryptSurround(stage,state,holes,w,h);
     // Bioma abierto: sin antorchas, pero con las mismas tres luces (apagadas y con sombra) para que el número de luces no
     // cambie entre salas: si cambia, Three.js recompila todos los shaders y la entrada al combate se congela.
     if(open)for(let i=0;i<3;i++){
@@ -1144,8 +1322,23 @@ export function createIso(mount,onCell){
       if(deluxe){l.castShadow=true;l.shadow.mapSize.set(512,512);}
       stage.add(l);
     }
-    const placement=open?[]:[.09,.49,.87].map(f=>exposed[Math.floor(exposed.length*f)]);
-    placement.forEach(([x,z],index)=>{
+    // Cripta con piezas de Meshy: braseros colgados del muro (mismas luces que las antorchas de siempre).
+    const sconce=mode==='crypt'&&deluxe&&!!glbProp('brasero');
+    placement.forEach(([x,z,side],index)=>{
+      if(sconce){
+        // Brasero colgado del muro, o de pie delante del trono (`apse`, a 1,1 de alto).
+        const floor=side==='apse',bx=side==='w'?x+.3:x,bz=side==='w'?z:side==='n'?z+.3:z,by=floor?0:.72,top=floor?1.02:1.36;
+        const b=glbProp('brasero');b.position.set(bx,by,bz);b.scale.setScalar(floor?.95:.6);stage.add(b);
+        if(!floor)piece(stage,'cube','#1d1b22',side==='w'?x+.12:x,1.02,side==='w'?z:z+.12,side==='w'?.3:.06,.05,side==='w'?.06:.3);
+        const color=biomeLight[mode]||'#ffb46b';
+        const flame=piece(stage,'gem',color,bx,top,bz,.16,.26,.16,true);torches.push(flame);
+        const light=new T.PointLight(color,30,11,2);light.position.set(bx,top+.2,bz+(side==='n'?.15:0));
+        light.castShadow=true;light.shadow.mapSize.set(512,512);light.shadow.bias=-.004;light.shadow.radius=3;
+        stage.add(light);torchLights.push(light);
+        const halo=piece(stage,'orb',color,bx,top+.04,bz,.6,.6,.6,true);
+        halo.material=new T.MeshBasicMaterial({color,transparent:true,opacity:.14,depthWrite:false,blending:T.AdditiveBlending});
+        return;
+      }
       piece(stage,'column','#475264',x,.52,z,.34,1.13,.34);
       piece(stage,'column','#b18a65',x,1.13,z,.31,.17,.31);
       const color=biomeLight[mode]||'#ffb46b';
@@ -1220,6 +1413,8 @@ export function createIso(mount,onCell){
     badges.append(fx);
     return {label,hp,fx,fxSig:''};
   }
+  // Cuando acaban de cargar los adornos de Meshy, rehace la sala (pudo dibujarse antes con las piezas de respaldo).
+  propsReady.then(()=>{if(state){stageKey='';sync(state,false);}});
   function sync(next,shouldAnimate){
     state=next;
     const id=state.floor+':'+state.width+':'+state.height+':'+state.mapSeed;

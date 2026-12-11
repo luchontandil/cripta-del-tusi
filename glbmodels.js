@@ -82,7 +82,9 @@ function tameRootMotion(clip,k){
   return c;
 }
 
-/** Copia del clip con los giros del tronco (cadera, columna, cuello y cabeza) más calmados: cada fotograma se acerca a la
+/** (Ya no se usa por defecto: desde el 11/12/2026 cada humanoide tiene su propio reposo, sin el giro de 50° del «0 Idle».
+ *  Queda para un clip que lo necesite: `calm:{idle:k}` en riggedCharacter.)
+ *  Copia del clip con los giros del tronco (cadera, columna, cuello y cabeza) más calmados: cada fotograma se acerca a la
  *  postura media de ese hueso y queda en `k` de su giro. El reposo de Meshy («Idle») mira a un lado y a otro girando la
  *  cadera y la cabeza unos 50°; con k = 0,25 se queda en ~12°: respira y se balancea, pero no se da la vuelta. */
 function calmClip(clip,k){
@@ -130,7 +132,7 @@ function calmClip(clip,k){
  *  {tipo:{clip, from, release, to, at, yaw}}. Reproduce el clip de `from` a `to` (segundos del clip) a la velocidad que
  *  hace coincidir `release` con `at` ms tras empezar (cuando sale la flecha) y gira la figura `yaw` mientras dura.
  *  `calm` = {clip: k}: calma los giros del tronco de ese clip (calmClip); por defecto, el reposo a 0,25. */
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.25}}={}){
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={}}={}){
   const root=new T.Group(),figure=new T.Group();root.add(figure);
   const model=cloneSkinned(scene);figure.add(model);applyTint(model,tint,tintBand);
   figure.scale.setScalar(size/height);
@@ -164,7 +166,11 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     if(cur&&cur!==a)a.crossFadeFrom(cur,.12,false);cur=a;busy=a;move=m;
   };
   const animate=(t,{swing=0,walking=false,hurt=false,dying=false,phase=0,action=null})=>{
-    if(last===null&&acts.idle)acts.idle.time=(phase*.37)%acts.idle.getClip().duration;
+    // Cada figura empieza el reposo en otro punto y a otro ritmo (±12 %), para que dos iguales no se muevan a la vez.
+    if(last===null&&acts.idle){
+      const r=Number.isFinite(phase)?Math.abs(Math.sin(phase*12.9898+7.1)*43758.5453)%1:Math.random();
+      acts.idle.time=r*acts.idle.getClip().duration;acts.idle.timeScale*=.88+.24*((r*7.3)%1);
+    }
     const dt=last===null?0:Math.min(.1,Math.max(0,t-last));last=t;
     const fresh=action&&action!==lastAction;lastAction=action;lastWalking=walking;
     if(dying){if(!dead){dead=true;move=null;busy=acts.death;play('death',.1);}}
@@ -511,11 +517,27 @@ const propSpecs={
   miasma:{file:'./models/cementerio/miasma.glb',length:.9,flat:.1},     // aplastada: fosa a ras de suelo, no caja
   // Arma del Sepulturero (se pega a su mano derecha, ver shovelGear).
   pala:{file:'./models/sepulturero/pala.glb',height:1.3},
-  arco:{file:'./models/arquero_esqueleto/arco.glb',height:1.1}
+  arco:{file:'./models/arquero_esqueleto/arco.glb',height:1.1},
+  // Cripta (Acto 2, models/cripta/): obstáculos, piezas de muro, luces y sala del trono. Los tramos de muro miran a +Z.
+  sarcofago:{file:'./models/cripta/sarcofago.glb',length:.95},
+  columna:{file:'./models/cripta/columna.glb',height:2.3},
+  escombros:{file:'./models/cripta/escombros.glb',length:.95},
+  muroNicho:{file:'./models/cripta/muro_nicho.glb',length:1},
+  muroLiso:{file:'./models/cripta/muro_liso.glb',length:1},
+  hornacina:{file:'./models/cripta/hornacina.glb',length:1},
+  puerta:{file:'./models/cripta/arco.glb',length:1.3},
+  estandarte:{file:'./models/cripta/estandarte.glb',height:1.25},
+  brasero:{file:'./models/cripta/brasero.glb',height:1.1},
+  velas:{file:'./models/cripta/candelabro.glb',length:.5},
+  lampara:{file:'./models/cripta/lampara.glb',length:1.2},
+  trono:{file:'./models/cripta/trono.glb',height:2},
+  pinchosCripta:{file:'./models/cripta/pinchos.glb',length:.9,flat:.14},
+  rejilla:{file:'./models/cripta/rejilla.glb',length:.9,flat:.1}
 };
 const props=new Map();
+const propLoads=[];
 for(const [name,spec] of Object.entries(propSpecs)){
-  loader.loadAsync(new URL(spec.file,import.meta.url).href).then(gltf=>{
+  propLoads.push(loader.loadAsync(new URL(spec.file,import.meta.url).href).then(gltf=>{
     const scene=gltf.scene;scene.updateMatrixWorld(true);
     const box=new T.Box3().setFromObject(scene),size=box.getSize(new T.Vector3());
     const k=spec.length?spec.length/Math.max(size.x,size.z):spec.height/size.y;
@@ -525,15 +547,18 @@ for(const [name,spec] of Object.entries(propSpecs)){
     scene.position.set(-center.x*k,-box.min.y*ky,-center.z*k);scene.scale.set(k,ky,k);
     scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.metalness=0;o.material.roughness=.95;}});
     props.set(name,scene);
-  }).catch(err=>console.warn('No se pudo cargar',spec.file,err));
+  }).catch(err=>console.warn('No se pudo cargar',spec.file,err)));
 }
+/** Se cumple cuando han terminado de cargar (o fallar) todos los adornos: isometric.js rehace entonces la sala, que pudo
+ *  dibujarse antes con las piezas de respaldo. */
+export const propsReady=Promise.allSettled(propLoads);
 /** Materiales del escenario fundidos con la niebla, por material original y color de niebla (ver fadeMaterial). */
 const fadeCache=new Map();
 /**
  * Copia de un material que se funde con la niebla según la distancia al centro del tablero (como el terreno exterior
  * de los biomas abiertos): de `from` a `to` pasa del color propio al de la niebla.
  */
-function fadeMaterial(mat,fog){
+export function fadeMaterial(mat,fog){
   const key=mat.uuid+fog.color+fog.from+fog.to;
   if(fadeCache.has(key))return fadeCache.get(key);
   const m=mat.clone();

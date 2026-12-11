@@ -19,3 +19,4 @@
   golpe en el mismo milisegundo que los efectos (THRUST, SLAM…). La lanza (`valkyrieSpear` de models3d.js) sigue la mano
   derecha pero su ángulo lo marca el código en cada pose (los clips no saben que lleva lanza). La capa (`valkyrieCape`) va
   pegada al hueso `Spine` con el color del jugador en multijugador y granate en solitario. «Pies ligeros» (hop) no tiene clip.
+- Reposo propio (11/12/2026, 3 créditos): catálogo 89 Combat Idle, animate `01a26580-1fb0-724e-aaa8-1ecfde684299`; sustituye al clip `idle` («0 Idle») con `idle.mjs`.

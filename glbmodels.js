@@ -422,8 +422,19 @@ const meshyZombie=data=>riggedCharacter(data,{size:1.25,head:1.3,speeds:{walk:.8
 /** Necrófago: rápido y nervioso. El Gul acorazado es el mismo modelo más grande. */
 const meshyGhoul=data=>riggedCharacter(data,{size:1.25,head:1.3,speeds:{walk:1.7,attack:2,hit:1.8,death:2.3},drift:{hit:.3}});
 const meshyGul=data=>riggedCharacter(data,{size:1.6,head:1.65,speeds:{walk:1.4,attack:1.7,hit:1.6,death:2.2},drift:{hit:.3}});
-/** El Sepulturero: grande (jefe), golpe pesado a dos manos. */
-const meshyGravedigger=data=>riggedCharacter(data,{size:1.75,head:1.8,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}});
+/** Pala del Sepulturero (models/sepulturero/pala.glb), con el pivote en el mango: la mano la coge por arriba y la hoja
+ *  sigue la dirección de los dedos (en reposo cuelga hacia el suelo, como si la arrastrara; al golpear baja con el brazo). */
+function shovelGear(){
+  const shovel=glbProp('pala');if(!shovel)return null;
+  const grip=new T.Group();shovel.position.y=-propSpecs.pala.height*.72;grip.add(shovel);
+  return grip;
+}
+/** El Sepulturero: grande (jefe), golpe pesado a dos manos con la pala. */
+function meshyGravedigger(data){
+  const shovel=shovelGear();
+  return riggedCharacter(data,{size:1.75,head:1.8,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
+    gear:shovel?{RightHand:[shovel,[0,.06,0],[Math.PI,0,0]]}:{}});
+}
 const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja,mago:meshyMage,
   zombie:meshyZombie,ghoul:meshyGhoul,gul:meshyGul,gravedigger:meshyGravedigger,
   wraith:data=>meshyFloater(data,{size:1.3,hover:.25}),
@@ -464,7 +475,9 @@ const propSpecs={
   valla:{file:'./models/cementerio/valla.glb',length:1.3},
   // Trampas: ocupan casi toda la casilla.
   estacas:{file:'./models/cementerio/estacas.glb',length:.9},
-  miasma:{file:'./models/cementerio/miasma.glb',length:.9,flat:.1}      // aplastada: fosa a ras de suelo, no caja
+  miasma:{file:'./models/cementerio/miasma.glb',length:.9,flat:.1},     // aplastada: fosa a ras de suelo, no caja
+  // Arma del Sepulturero (se pega a su mano derecha, ver shovelGear).
+  pala:{file:'./models/sepulturero/pala.glb',height:1.3}
 };
 const props=new Map();
 for(const [name,spec] of Object.entries(propSpecs)){

@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=277';
-import {teamTint} from './engine.js?v=277';
-import {glbProp} from './glbmodels.js?v=277';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=278';
+import {teamTint} from './engine.js?v=278';
+import {glbProp} from './glbmodels.js?v=278';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -38,7 +38,7 @@ function tileMaterial(mode,col,row){
 }
 const biomeLight={crypt:'#ffa45a',roots:'#c1f195',bones:'#9dffb8'};
 const biomeFog={crypt:'#07060d',roots:'#0d1412',bones:'#12110e'};
-const overlayColors={walk:'#62d68e',cast:'#9484b8',aim:'#e9c48a',route:'#bfe6f2',area:'#ff8a4a',blocked:'#b06070',damage:'#ea6a50',poison:'#9abe56',slow:'#9a86ff',foe:'#c97a6e',guard:'#d8c27a',snare:'#8fe3ff',snareToxic:'#a6d64a'};
+const overlayColors={walk:'#62d68e',cast:'#9484b8',aim:'#e9c48a',route:'#bfe6f2',area:'#ff8a4a',blocked:'#b06070',damage:'#ea6a50',poison:'#9abe56',slow:'#9a86ff',seal:'#c46cff',foe:'#c97a6e',guard:'#d8c27a',snare:'#8fe3ff',snareToxic:'#a6d64a'};
 const ink='#121423';
 const flatTile=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
 const waterGeometry=new T.PlaneGeometry(1,1,6,6).rotateX(-Math.PI/2);
@@ -1373,7 +1373,7 @@ export function createIso(mount,onCell){
       const o=overlays[i];
       if(!o)continue;
       const c=cell.classList;
-      const glyph=['damage','poison','slow'].find(kind=>c.contains('glyph-'+kind));
+      const glyph=['damage','poison','slow','seal'].find(kind=>c.contains('glyph-'+kind));
       // Los glifos siempre se ven: por encima de la ruta, del movimiento y del alcance (solo el área del hechizo los tapa).
       const type=c.contains('area-preview')?'area':glyph||(c.contains('route')?'route':c.contains('no-sight')?'blocked':null)||(
         c.contains('aim')?'aim':c.contains('hero-trap-poison')?'snareToxic':c.contains('hero-trap')?'snare':c.contains('cast-range')?'cast':c.contains('walk')?'walk':c.contains('foe-reach')?'foe':c.contains('guard-zone')?'guard':null);

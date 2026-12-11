@@ -16,19 +16,23 @@ function preload(kind,file){
     gltf.scene.traverse(o=>{if(o.isMesh&&!mesh)mesh=o;});
     if(!mesh)return;
     const m=mesh.material;m.metalness=0;m.roughness=.85;      // sin brillo metálico: encaja con la luz de la cripta
-    loaded.set(kind,kind==='bat'?{mesh,parts:batParts(mesh)}:{scene:gltf.scene,clips:gltf.animations,height:new T.Box3().setFromObject(gltf.scene).getSize(new T.Vector3()).y});
+    loaded.set(kind,kind==='bat'?{mesh,parts:batParts(mesh,BAT_CUT)}:{scene:gltf.scene,clips:gltf.animations,height:new T.Box3().setFromObject(gltf.scene).getSize(new T.Vector3()).y});
   }).catch(err=>console.warn('No se pudo cargar',file,err));
 }
 
 /** Parte la malla del murciélago en cuerpo y dos alas según el centro de cada triángulo (X en el espacio de la
  *  malla), para aletear girando las alas como en el modelo procedural. Comparten los atributos de la original. */
-function batParts(mesh,cut=.27){
+/** Corte del murciélago de la Cripta (malla de −1 a 1): alas más allá de |x| > .36 y por encima de y = −.2 (las patas
+ *  cuelgan por debajo y se quedan en el cuerpo); el hombro, en (±.33, .15). */
+const BAT_CUT={cut:.36,minY:-.2,pivot:[.33,.15]};
+function batParts(mesh,{cut=.27,minY=-Infinity}={}){
   const g=mesh.geometry,pos=g.attributes.position;
   const idx=g.index?g.index.array:Array.from({length:pos.count},(_,i)=>i);
   const sets=[[],[],[]];                                      // cuerpo, ala izquierda (−X), ala derecha (+X)
   for(let i=0;i<idx.length;i+=3){
     const x=(pos.getX(idx[i])+pos.getX(idx[i+1])+pos.getX(idx[i+2]))/3;
-    sets[x<-cut?1:x>cut?2:0].push(idx[i],idx[i+1],idx[i+2]);
+    const y=(pos.getY(idx[i])+pos.getY(idx[i+1])+pos.getY(idx[i+2]))/3;
+    sets[y<minY?0:x<-cut?1:x>cut?2:0].push(idx[i],idx[i+1],idx[i+2]);
   }
   return sets.map(list=>{
     const part=new T.BufferGeometry();
@@ -40,7 +44,9 @@ function batParts(mesh,cut=.27){
 /** Murciélago de Meshy con la misma forma de datos que ps1Bat: {root, figure, legs, arms, head, animate}. */
 function meshyBat({mesh,parts}){
   const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
-  const k=1.2,pivotX=.135*k,pivotY=.07*k;                     // hombro: donde el ala se une al cuerpo
+  // Hombro (donde el ala se une al cuerpo): del espacio de la malla al del modelo con la transformación de su nodo.
+  const k=.9,shoulder=new T.Vector3(BAT_CUT.pivot[0],BAT_CUT.pivot[1],0).applyMatrix4(mesh.matrix).multiplyScalar(k);
+  const pivotX=Math.abs(shoulder.x-mesh.position.x*k),pivotY=shoulder.y;
   const place=(geometry,parent,offset=[0,0,0])=>{
     const part=new T.Mesh(geometry,mesh.material);
     part.position.copy(mesh.position).multiplyScalar(k).sub(new T.Vector3(...offset));
@@ -435,20 +441,47 @@ function meshyGravedigger(data){
   return riggedCharacter(data,{size:1.75,head:1.8,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
     gear:shovel?{RightHand:[shovel,[0,.06,0],[Math.PI,0,0]]}:{}});
 }
-const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja,mago:meshyMage,
+/** Arco del arquero esqueleto (models/arquero_esqueleto/arco.glb), con el pivote en la empuñadura (mitad del arco). */
+function skeletonBow(){
+  const bow=glbProp('arco');if(!bow)return null;
+  const grip=new T.Group();bow.position.y=-propSpecs.arco.height*.5;grip.add(bow);
+  return grip;
+}
+/** Arquero esqueleto (Cripta): esqueleto con arco en la mano izquierda; el ataque es «Archery Shot» del catálogo. */
+function meshySkeletonArcher(data){
+  const bow=skeletonBow();
+  return riggedCharacter(data,{size:1.2,head:1.3,speeds:{walk:1.4,attack:1.6,hit:1.6,death:2.3},drift:{hit:.3,attack:.2},
+    gear:bow?{LeftHand:[bow,[0,.05,0],[0,0,0]]}:{}});
+}
+const builders={bat:meshyBat,skelarcher:meshySkeletonArcher,
+  necro:data=>riggedCharacter(data,{size:1.3,head:1.35,speeds:{walk:1.2,attack:1.5,hit:1.6,death:2.2},drift:{hit:.3,attack:.2}}),
+  skeletonking:data=>riggedCharacter(data,{size:2,head:2.05,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}}),
+  skull:data=>meshyFloater(data,{size:.75,hover:.45,sway:.12}),
+  slime:data=>meshyFloater(data,{size:.85,sway:.04}),
+  slimelet:data=>meshyFloater(data,{size:.55,sway:.04}),
+  slimeking:data=>meshyFloater(data,{size:1.5,sway:.03}),
+  worm:data=>meshyFloater(data,{size:1.3,sway:.1}),
+  umbralking:data=>meshyFloater(data,{size:2.1,hover:.3,sway:.05}),skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja,mago:meshyMage,
   zombie:meshyZombie,ghoul:meshyGhoul,gul:meshyGul,gravedigger:meshyGravedigger,
   wraith:data=>meshyFloater(data,{size:1.3,hover:.25}),
   mourner:data=>meshyFloater(data,{size:2,hover:.3,sway:.05}),
   crow:data=>meshyFloater(data,{size:.75,hop:true})};
 /** Tipos que comparten modelo con otro (mismo GLB, distinto tamaño). */
-const sameModel={gul:'ghoul'};
+const sameModel={gul:'ghoul',slimelet:'slime',slimeking:'slime'};
 preload('zombie','./models/zombi/zombi.glb');
 preload('ghoul','./models/necrofago/necrofago.glb');
 preload('gravedigger','./models/sepulturero/sepulturero.glb');
 preload('wraith','./models/espectro/espectro.glb');
 preload('mourner','./models/planidera/planidera.glb');
 preload('crow','./models/cuervo/cuervo.glb');
-preload('bat','./models/murcielago5/murcielago5.glb');
+preload('bat','./models/murcielago_cripta/murcielago_cripta.glb');   // el de la Cripta (el de murcielago5 era del estilo viejo)
+preload('skelarcher','./models/arquero_esqueleto/arquero_esqueleto.glb');
+preload('necro','./models/nigromante/nigromante.glb');
+preload('skeletonking','./models/rey_osario/rey_osario.glb');
+preload('umbralking','./models/rey_umbral/rey_umbral.glb');
+preload('skull','./models/calavera/calavera.glb');
+preload('slime','./models/limo/limo.glb');
+preload('worm','./models/gusano/gusano.glb');
 preload('skeleton','./models/esqueleto/esqueleto.glb');
 preload('tirador','./models/arquero/arquero.glb');
 preload('guardia','./models/valkyria/valkyria.glb');
@@ -477,7 +510,8 @@ const propSpecs={
   estacas:{file:'./models/cementerio/estacas.glb',length:.9},
   miasma:{file:'./models/cementerio/miasma.glb',length:.9,flat:.1},     // aplastada: fosa a ras de suelo, no caja
   // Arma del Sepulturero (se pega a su mano derecha, ver shovelGear).
-  pala:{file:'./models/sepulturero/pala.glb',height:1.3}
+  pala:{file:'./models/sepulturero/pala.glb',height:1.3},
+  arco:{file:'./models/arquero_esqueleto/arco.glb',height:1.1}
 };
 const props=new Map();
 for(const [name,spec] of Object.entries(propSpecs)){

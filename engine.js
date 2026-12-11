@@ -799,7 +799,8 @@ export function runPoints(summary){
   return floor*10+kills*40+acts*100+(summary.won?300:0);
 }
 export const monsterNames={slime:'Limo',bat:'Murciélago',skull:'Calavera flotante',worm:'Gusano de cripta',slimeking:'Limo colosal',
-  skeleton:'Esqueleto',zombie:'Zombi',ghoul:'Necrófago',gul:'Gul acorazado',wraith:'Espectro',crow:'Cuervo'};
+  skeleton:'Esqueleto',zombie:'Zombi',ghoul:'Necrófago',gul:'Gul acorazado',wraith:'Espectro',crow:'Cuervo',
+  skelarcher:'Arquero esqueleto',necro:'Nigromante',slimelet:'Limo pequeño'};
 /**
  * Pisos de cada acto. El jefe intermedio está a mitad del acto y el final en el último piso:
  * acto 1 → 4 y 8; acto 2 → 5 y 10 (una sala más antes de cada jefe); acto 3 → 6 y 12 (dos más).
@@ -822,7 +823,8 @@ export const actBiomes=['graveyard','crypt','crypt'];
 const fauna=[
   // Cementerio (docs/actos.md §3): zombi, necrófago y esqueleto; espectro a distancia; Gul acorazado; cuervos de refuerzo.
   {melee:['zombie','ghoul','skeleton'],ranged:['wraith'],elite:'gul',extra:'crow'},
-  {melee:['skeleton','slime'],ranged:['skull'],elite:'worm',extra:'slimeking'},
+  // Cripta (docs/actos.md §4): esqueleto, limo y murciélago; arquero esqueleto, calavera y nigromante; gusano de cripta.
+  {melee:['skeleton','slime','bat'],ranged:['skelarcher','skull','necro'],elite:'worm',extra:'necro'},
   {melee:['slime','bat'],ranged:['skull'],elite:'slimeking',extra:'worm'}
 ];
 /** Jefes: dos por acto (a mitad y al final), con sus poderes. `act`: el acto donde aparecen normalmente. */
@@ -832,8 +834,8 @@ export const bosses={
   mourner:{name:'La Plañidera',act:1,range:4,initiative:14,hp:1.2,element:'ice',
     powers:'Lamento fúnebre: −1 PM a todo el grupo. Posesión: levanta a un zombi, necrófago o esqueleto caído. Incorpórea: atraviesa obstáculos y unidades y recibe la mitad de daño físico.'},
   oracle:{name:'Oráculo de Ceniza',act:3,range:4,initiative:16,hp:1,element:'fire',powers:'Mirada ardiente a distancia.'},
-  skeletonking:{name:'Rey Osario',act:2,range:1,initiative:12,hp:1.1,powers:'Invoca esqueletos.'},
-  umbralking:{name:'Rey del Umbral',act:2,range:4,initiative:16,hp:1,element:'magic',powers:'Cadena que arrastra a un héroe hacia él.'}
+  skeletonking:{name:'Rey Osario',act:2,range:1,initiative:12,hp:1.1,powers:'Invoca 2 esqueletos cada 3 turnos y, con el Grito de huesos, actúan enseguida.'},
+  umbralking:{name:'Rey del Umbral',act:2,range:4,initiative:16,hp:1,element:'magic',powers:'Incorpóreo. Cadena que arrastra a un héroe hacia él; Sello: marca casillas que estallan en su siguiente turno.'}
 };
 /** Jefes de cada acto: [opciones a mitad, opciones al final] (provisional hasta tener los jefes nuevos). */
 const actBosses=[[['gravedigger'],['mourner']],[['umbralking'],['skeletonking']],[['oracle'],['skeletonking','umbralking']]];
@@ -841,11 +843,14 @@ const actBosses=[[['gravedigger'],['mourner']],[['umbralking'],['skeletonking']]
 export const monsterTraits={
   bat:{movement:1,initiative:9,hamstring:true,resist:{lightning:-30,physical:-15}},
   // Calavera: quita PA solo con su Maldición (cada 3 turnos), no con cada golpe; alcance algo menor.
-  skull:{element:'magic',range:5,resist:{chaos:60,magic:30,physical:20}},
+  skull:{element:'magic',range:5,float:true,resist:{chaos:60,magic:30,physical:20}},
   skeleton:{ward:2,initiative:7,regen:.06,resist:{chaos:50,ice:30,fire:-25}},
-  worm:{ward:2,resist:{physical:15,ice:-25}},
+  worm:{ward:4,resist:{physical:15,ice:-25}},                    // Coraza quitinosa: +2 sobre los 2 de antes
+  skelarcher:{ward:2,initiative:8,range:5,regen:.06,resist:{chaos:50,ice:30,fire:-25}},
+  necro:{element:'chaos',range:4,initiative:9,resist:{chaos:50,magic:20,fire:-20}},
+  slimelet:{resist:{physical:25,fire:-25}},
   slimeking:{ward:2,resist:{physical:30,lightning:-30}},
-  slime:{resist:{physical:25,fire:-25}},
+  slime:{split:true,resist:{physical:25,fire:-25}},
   // Cementerio. hp: multiplicador de vida; rotten, feast, ethereal y peck: pasivos (monsterPassives).
   zombie:{ward:2,initiative:4,movement:-1,hp:1.25,rotten:true,resist:{chaos:40,fire:-25}},
   ghoul:{movement:1,initiative:10,hp:.8,feast:.5,resist:{chaos:30,fire:-20}},
@@ -856,6 +861,12 @@ export const monsterTraits={
 /** Rasgos pasivos de los monstruos: siempre activos y visibles en su ficha. */
 export const monsterPassives={
   skeleton:{name:'Huesos tercos',text:'Recupera un 6 % de su vida al empezar cada uno de sus turnos.'},
+  skelarcher:{name:'Huesos tercos',text:'Recupera un 6 % de su vida al empezar cada uno de sus turnos.'},
+  necro:{name:'Vínculo',text:'Los no-muertos a 2 casillas o menos de él hacen un 15 % más de daño.'},
+  skull:{name:'Flotar',text:'Pasa por encima de líquidos y trampas sin activarlas (no puede pararse sobre un líquido).'},
+  slime:{name:'Dividirse',text:'Al morir se parte en dos limos pequeños.'},
+  worm:{name:'Coraza quitinosa',text:'+2 de armadura.'},
+  bat:{name:'Picar y huir',text:'Tras morder, se aleja volando con el movimiento que le quede.'},
   zombie:{name:'Carne podrida',text:'Al morir deja una nube durante una ronda: quien la pise o empiece su turno en ella se envenena.'},
   ghoul:{name:'Festín',text:'Se cura la mitad del daño que hace a un héroe por debajo de la mitad de vida.'},
   gul:{name:'Festín',text:'Se cura la mitad del daño que hace a un héroe por debajo de la mitad de vida.'},
@@ -863,7 +874,11 @@ export const monsterPassives={
   crow:{name:'Ojos fuera',text:'Sus picotazos quitan 1 de alcance a las habilidades del héroe en su próximo turno.'}
 };
 /** ¿Atraviesa obstáculos y unidades al moverse? (espectro y Plañidera). */
-const ethereal=unit=>!!monsterTraits[unit?.look]?.ethereal||unit?.look==='mourner';
+const ethereal=unit=>!!monsterTraits[unit?.look]?.ethereal||unit?.look==='mourner'||unit?.look==='umbralking';
+/** Flotar (calavera): cruza líquidos y trampas sin activarlas. */
+const floats=unit=>!!monsterTraits[unit?.look]?.float;
+/** No-muertos: los refuerza el Vínculo del nigromante. */
+const UNDEAD=new Set(['skeleton','skelarcher','skull','zombie','ghoul','gul','wraith','skeletonking']);
 /** Podredumbre (Mordisco infecto): las curas que recibe se quedan en la mitad. */
 const rotHeal=(unit,amount)=>unit?.effects?.rot?Math.floor(amount/2):amount;
 /** Resistencias de los jefes. */
@@ -901,7 +916,9 @@ export const monsterSkills={
   skull:{name:'Maldición',cd:3,text:'Cada 3 turnos su rayo maldice: −1 PA en el próximo turno del objetivo.'},
   worm:{name:'Excavar',cd:3,text:'Cada 3 turnos se entierra y emerge junto al héroe más débil.'},
   slimeking:{name:'Aplastar',cd:2,text:'Cada 2 turnos se deja caer y golpea a todos los héroes pegados a él.'},
-  bat:{name:'Picar y huir',cd:0,text:'Tras morder, se aleja volando con el movimiento que le quede.'},
+  bat:{name:'Chillido',cd:3,text:'Cada 3 turnos chilla al morder: −1 PA en el próximo turno del objetivo.'},
+  skelarcher:{name:'Lluvia de huesos',cd:3,text:'Cada 3 turnos su flecha estalla en huesos: también golpea (60 %) a los héroes pegados al objetivo.'},
+  necro:{name:'Alzar muertos',cd:4,text:'Cada 4 turnos levanta un esqueleto donde cayó un enemigo (como mucho 2 a la vez).'},
   zombie:{name:'Mordisco infecto',cd:3,text:'Cada 3 turnos muerde y pudre: el héroe recibe la mitad de curación durante 2 turnos.'},
   ghoul:{name:'Salto al herido',cd:3,text:'Cada 3 turnos salta junto al héroe con menos vida (hasta 6 casillas).'},
   gul:{name:'Salto al herido',cd:3,text:'Cada 3 turnos salta junto al héroe con menos vida (hasta 6 casillas).'},
@@ -1540,6 +1557,7 @@ export function lineOfSight(s,from,to,ignoreId) {
 }
 /** ¿Pisar esta casilla le hace daño a esta unidad, y lo puede ver? (trampas del mapa, Trampitas y zonas de En guardia!). */
 function hazardFor(s,unit,pos){
+  if(floats(unit))return 0;
   if(s.traps?.some(t=>t.pos===pos))return 1;
   for(const t of s.snares||[]){
     if(!t.visible||distance(s,t.pos,pos)>(t.trigger??1))continue;
@@ -1564,8 +1582,8 @@ export function paths(s,unit,limit,throughAllies=false) {
   const occupied=new Set([...s.walls,...(s.water||[]),...s.units.filter(alive).map(u=>u.pos)]);
   // Incorpóreos (espectro, Plañidera): cruzan obstáculos y unidades, pero no pueden acabar encima.
   const ghost=ethereal(unit);
-  const crowd=!ghost&&throughAllies;
-  const blocked=ghost?new Set():crowd?new Set([...s.walls,...(s.water||[]),...s.units.filter(u=>alive(u)&&!u.enemy).map(u=>u.pos)]):occupied;
+  const crowd=!ghost&&throughAllies,flying=!ghost&&floats(unit);
+  const blocked=ghost?new Set():new Set([...s.walls,...(flying?[]:s.water||[]),...s.units.filter(u=>alive(u)&&(!crowd||!u.enemy)).map(u=>u.pos)]);
   const best=new Map([[unit.pos,{h:0,path:[]}]]);
   let frontier=[{pos:unit.pos,h:0,path:[]}];
   for(let step=0;step<limit&&frontier.length;step++){
@@ -1584,7 +1602,7 @@ export function paths(s,unit,limit,throughAllies=false) {
     frontier=[...next.values()];
   }
   best.delete(unit.pos);
-  if(ghost||crowd)for(const pos of occupied)best.delete(pos);
+  if(ghost||crowd||flying)for(const pos of occupied)best.delete(pos);
   return new Map([...best].map(([pos,{path}])=>[pos,path]));
 }
 export const reachable=(s,unit,limit)=>new Map([...paths(s,unit,limit)].map(([pos,path])=>[pos,path.length]));
@@ -1654,7 +1672,7 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
     }
   }
   note(s,actor.name+' → '+target.name+' · −'+damage+' PV'+(extra?' (+'+extra+' vulnerabilidad)':'')+(critical?' · crítico':''));
-  if(target.hp<=0){releaseMinions(s,target);if(monsterTraits[target.look]?.rotten)rotCloud(s,target);}
+  if(target.hp<=0){releaseMinions(s,target);if(monsterTraits[target.look]?.rotten)rotCloud(s,target);if(target.enemy&&monsterTraits[target.look]?.split)splitSlime(s,target);}
   // Golpes de fuego (monstruos, glifos, hechizos) prenden; el hielo apaga.
   else if((kind==='damage'||kind==='glyph')&&(burns||element!=='fire'))ignite(s,target,damage,element);
 }
@@ -1714,6 +1732,7 @@ export function glyphPower(kind,floor=1){
   const f=Math.max(1,floor);
   if(kind==='poison')return {damage:3+Math.floor(f/4),element:'chaos',poison:2+Math.floor(f/5),turns:2};
   if(kind==='slow')return {damage:3+Math.floor(f/4),element:'magic',slow:2};
+  if(kind==='seal')return {damage:6+Math.floor(f/2),element:'magic',slow:1};
   return {damage:7+Math.floor(f/2),element:'fire'};
 }
 /** Radio de los glifos de jefe (rombo de 13 casillas). */
@@ -1729,7 +1748,7 @@ function triggerGlyph(s,g,unit) {
   }
   if(power.slow) {
     drainMp(s,unit,power.slow,1);
-    note(s,unit.name+' pierde '+power.slow+' PM en su próximo turno por el glifo de cadenas.');
+    note(s,unit.name+' pierde '+power.slow+' PM en su próximo turno por el '+glyphInfo[g.kind].name.toLowerCase()+'.');
   }
 }
 export const trapInfo={
@@ -1766,7 +1785,7 @@ function move(s,unit,path,voluntary=true,blink=false,style=null) {
     traveled.push(pos);
     applyGlyphs(s,unit,previous);
     const trap=s.traps?.find(t=>t.pos===pos);
-    if(trap&&alive(unit))triggerTrap(s,trap,unit);
+    if(trap&&alive(unit)&&!floats(unit))triggerTrap(s,trap,unit);
     if(s.guardZones?.length&&guardZoneCheck(s,unit,previous))break;
     if(s.snares?.length&&snareCheck(s,unit))break;
     scorchCheck(s,unit);
@@ -1975,12 +1994,14 @@ function advance(s,rng) {
 export const glyphInfo={
   damage:{name:'Glifo de brasas'},
   poison:{name:'Glifo de veneno'},
-  slow:{name:'Glifo de cadenas'}
+  slow:{name:'Glifo de cadenas'},
+  seal:{name:'Sello del Umbral'}
 };
 /** Descripción de un glifo con sus valores reales en este piso. */
 export function glyphText(kind,floor){
   const p=glyphPower(kind,floor);
   if(kind==='poison')return 'Al activarse en el turno del jefe, y al entrar o empezar el turno encima: '+p.damage+' de daño de sombra y veneno de '+p.poison+' PV durante 2 turnos.';
+  if(kind==='seal')return 'Estalla en el siguiente turno del Rey del Umbral: '+p.damage+' de daño arcano y −1 PM a quien esté encima.';
   if(kind==='slow')return 'En cada turno del jefe: '+p.damage+' de daño arcano y −'+p.slow+' PM en el próximo turno de quien esté encima.';
   return 'Al activarse en el turno del jefe, y al entrar o empezar el turno encima: '+p.damage+' de daño de fuego.';
 }
@@ -2539,8 +2560,13 @@ function monsterAttack(s,unit,target,rng){
   const trait=monsterTraits[unit.look]||{};
   const element=unit.element||trait.element||'physical';
   const cue=element==='fire'?'blast':element==='chaos'?'venom':element==='magic'||element==='lightning'?'arcane':unit.range>1?'arrow':'slash';
-  const special=skillReady(unit)&&!['slime','worm','bat','ghoul','gul'].includes(unit.look)?unit.look:null;
+  let special=skillReady(unit)&&!['slime','worm','ghoul','gul'].includes(unit.look)?unit.look:null;
+  // Alzar muertos: solo si hay un caído donde levantar el esqueleto y le quedan menos de 2.
+  const corpse=special==='necro'&&s.units.filter(u=>alive(u)&&u.minion===unit.id).length<2
+    ?s.units.find(u=>u.enemy&&!u.boss&&u.hp<=0&&!u.possessed&&freeCell(s,u.pos)):null;
+  if(special==='necro'&&!corpse)special=null;
   if(special)useSkill(s,unit);
+  if(corpse){corpse.possessed=true;note(s,unit.name+' alza a los muertos.');summon(s,unit,'skeleton',1,[corpse.pos]);}
   // Bandada: el cuervo llama a otro antes de picar (como mucho 4 cuervos vivos).
   if(special==='crow'&&s.units.filter(u=>alive(u)&&u.look==='crow').length<4)summon(s,unit,'crow',1);
   // Golpe en área: aplastar del Limo colosal.
@@ -2554,7 +2580,14 @@ function monsterAttack(s,unit,target,rng){
   const wounded=target.hp<target.max/2;
   emit(s,{kind:'spell',effect:special==='skull'?'arcane':special==='skeleton'?'push':special==='wraith'?'slow':cue,actor:unit.id,from:unit.pos,pos:target.pos,...(element!=='physical'?{element}:{})});
   const before=target.hp;
-  hit(s,unit,target,unit.damage+roll(0,2,rng)+(special==='skeleton'?1:0),'damage',false,element);
+  // Vínculo: un nigromante a 2 casillas o menos refuerza a los no-muertos (+15 %).
+  const bond=UNDEAD.has(unit.look)&&s.units.some(n=>n!==unit&&alive(n)&&n.enemy&&n.look==='necro'&&distance(s,n.pos,unit.pos)<=2)?1.15:1;
+  const amount=Math.round((unit.damage+roll(0,2,rng)+(special==='skeleton'?1:0))*bond);
+  // Lluvia de huesos (arquero esqueleto): los pegados al objetivo reciben el 60 %.
+  const splash=special==='skelarcher'?s.units.filter(u=>!u.enemy&&alive(u)&&u!==target&&distance(s,u.pos,target.pos)===1):[];
+  if(special==='skelarcher')emit(s,{kind:'spell',effect:'blast',actor:unit.id,from:unit.pos,pos:target.pos,area:[target.pos,...adjacent(s,target.pos)]});
+  hit(s,unit,target,amount,'damage',false,element);
+  for(const v of splash)if(alive(v))hit(s,unit,v,Math.max(1,Math.round(amount*.6)),'damage',false,element);
   const dealt=before-target.hp;
   if(special&&alive(target)){
     if(special==='skeleton'){
@@ -2563,6 +2596,7 @@ function monsterAttack(s,unit,target,rng){
       if(adjacent(s,target.pos).includes(to)&&freeCell(s,to))move(s,target,[to],false);
     }
     if(special==='skull'){effect(target,'weak',1,1);note(s,target.name+' queda maldito: −1 PA en su próximo turno.');}
+    if(special==='bat'){effect(target,'weak',1,1);note(s,unit.name+' chilla: −1 PA en el próximo turno de '+target.name+'.');}
     if(special==='zombie'){effect(target,'rot',50,2);note(s,target.name+' se pudre: recibe la mitad de curación durante 2 turnos.');}
   }
   // Lamento del espectro: −1 PM al objetivo y a los héroes pegados a él.
@@ -2606,6 +2640,21 @@ function monsterAttack(s,unit,target,rng){
 }
 function freeCell(s,pos){
   return onBoard(s,pos)&&!s.walls.includes(pos)&&!s.water?.includes(pos)&&!s.units.some(u=>alive(u)&&u.pos===pos);
+}
+/** Dividirse (limo): al morir deja dos limos pequeños en las casillas libres de alrededor (no se vuelven a dividir). */
+function splitSlime(s,slime){
+  const cells=[...adjacent(s,slime.pos),...adjacent(s,slime.pos).flatMap(p=>adjacent(s,p))]
+    .filter((pos,i,list)=>list.indexOf(pos)===i&&pos!==slime.pos&&freeCell(s,pos)).slice(0,2);
+  for(const pos of cells){
+    s.minionId=(s.minionId||0)+1;
+    const small=monster('slimelet','split'+s.minionId,s.floor,{solo:s.players.length===1});
+    small.hp=small.max=Math.max(1,Math.round(slime.max*.35));
+    small.damage=Math.max(1,Math.round(slime.damage*.6));
+    small.pos=pos;small.elite=false;
+    s.units.push(small);
+    emit(s,{kind:'spell',effect:'dash',actor:slime.id,from:slime.pos,pos});
+  }
+  if(cells.length)note(s,slime.name+' se parte en '+cells.length+' limos pequeños.');
 }
 /** Invoca monstruos alrededor del jefe. */
 function summon(s,boss,species,count,origins=[boss.pos]){
@@ -2705,8 +2754,34 @@ function bossPower(s,boss,heroes,rng){
   if(boss.look==='skeletonking'){
     const minions=s.units.filter(u=>alive(u)&&u.minion===boss.id);
     // Invoca cada 3 ciclos (antes cada 2).
-    if(cycle%3===0&&minions.length<4)minions.push(...summon(s,boss,'skeleton',2));
+    if(cycle%3===0&&minions.length<4){
+      const made=summon(s,boss,'skeleton',2);
+      // Grito de huesos: los recién alzados actúan justo después de él (no al final de la ronda).
+      if(made.length){
+        s.units=s.units.filter(u=>!made.includes(u));
+        s.units.splice(s.units.indexOf(boss)+1,0,...made);
+        s.turn=s.units.indexOf(boss);
+        emit(s,{kind:'spell',effect:'slow',actor:boss.id,from:boss.pos,pos:boss.pos,area:made.map(u=>u.pos)});
+        note(s,'Grito de huesos: los esqueletos se lanzan al ataque.');
+      }
+    }
     return false;
+  }
+  if(boss.look==='umbralking'){
+    // Sello: marca una cruz alrededor de un héroe (donde más héroes pille) y estalla en su siguiente turno.
+    const seal=s.glyphs.find(g=>g.owner===boss.id&&g.kind==='seal');
+    if(seal){
+      s.glyphs=s.glyphs.filter(g=>g!==seal);
+      emit(s,{kind:'spell',effect:'arcane',actor:boss.id,from:boss.pos,pos:seal.cells[0],area:seal.cells,element:'magic'});
+      note(s,'El Sello del Umbral estalla.');
+      for(const h of alivePlayers.filter(h=>seal.cells.includes(h.pos)))triggerGlyph(s,seal,h);
+    }else if(cycle%2===0){
+      const cross=pos=>[pos,...adjacent(s,pos)].filter(c=>!s.walls.includes(c)&&!s.water?.includes(c));
+      const target=[...alivePlayers].sort((a,b)=>alivePlayers.filter(h=>cross(b.pos).includes(h.pos)).length-alivePlayers.filter(h=>cross(a.pos).includes(h.pos)).length||distance(s,boss.pos,a.pos)-distance(s,boss.pos,b.pos))[0];
+      s.glyphs.push({owner:boss.id,kind:'seal',cells:cross(target.pos),warn:true});
+      emit(s,{kind:'spell',effect:'glyph',actor:boss.id,from:boss.pos,pos:target.pos});
+      note(s,'El Rey del Umbral marca el suelo con su sello.');
+    }
   }
   if(boss.look==='umbralking'&&cycle%2===1){
     const target=near.find(h=>distance(s,boss.pos,h.pos)<=5&&lineOfSight(s,boss.pos,h.pos,boss.id));

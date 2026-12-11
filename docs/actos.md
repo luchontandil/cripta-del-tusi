@@ -76,6 +76,16 @@ zombis (jefe, nigromante).
 
 ## 4. Acto 2 · Cripta
 
+**Hecho (11/12/2026):** modelos de Meshy (`models/<nombre>/`) para arquero esqueleto (con arco aparte), nigromante,
+murciélago (rehecho; el de `murcielago5` queda sin uso), calavera, limo, gusano y los dos reyes; el **Rey del Umbral pasa a
+ser un espectro** (incorpóreo, como la Plañidera) para no parecerse al Rey Osario. Fauna: esqueleto, limo y murciélago;
+arquero esqueleto, calavera y nigromante; élite gusano; refuerzo nigromante. Mecánicas: *Lluvia de huesos* (60 % a los
+pegados al objetivo), *Alzar muertos* (esqueleto donde cayó un enemigo, máx. 2), *Vínculo* (+15 % a no-muertos a 2
+casillas), *Flotar* (cruza líquidos y trampas), *Dividirse* (2 limos pequeños del 35 % de vida), *Coraza quitinosa* (+2
+de armadura), *Chillido* del murciélago (−1 PA; *Picar y huir* pasa a pasivo), *Sello* del Rey del Umbral (cruz que estalla
+en su siguiente turno) y *Grito de huesos* del Rey Osario (los esqueletos invocados actúan justo después de él). El
+arquero esqueleto tiene *Huesos tercos* (como el esqueleto). Pendiente: tileset de mármol, nichos, braseros, trono.
+
 **Ambiente** (conceptos 3 y 4): el Acto 1 actual, ampliado. Piedra y ladrillo, **nichos con calaveras** (osario),
 sarcófagos con velas, braseros de hierro, charcos, telarañas; sala del trono con mármol, runas violetas, columnas,
 estandartes rasgados y lámparas de velas colgantes. Tileset `crypt.png` (ya existe) + uno de mármol para las salas de jefe.

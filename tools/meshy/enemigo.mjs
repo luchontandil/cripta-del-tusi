@@ -13,7 +13,7 @@ await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder});
 const doc = await io.read(input), root = doc.getRoot(), buffer = root.listBuffers()[0];
 // Clips del catálogo (Idle, Left Slash / Heavy Hammer Swing, Hit Reaction, Dying Backwards) → nombres del juego.
-const rename = n => /idle/i.test(n) ? 'idle' : /slash|swing|attack/i.test(n) ? 'attack' : /hit/i.test(n) ? 'hit' : /dying|death/i.test(n) ? 'death' : n;
+const rename = n => /idle/i.test(n) ? 'idle' : /shout/i.test(n) ? 'shout' : /slash|swing|attack|shot|cast|spell/i.test(n) ? 'attack' : /hit/i.test(n) ? 'hit' : /dying|death/i.test(n) ? 'death' : n;
 for (const a of root.listAnimations()) a.setName(rename(a.getName()));
 if (walkPath) {
   const walkDoc = await io.read(walkPath);

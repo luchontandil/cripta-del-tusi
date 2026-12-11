@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {server} from './server.js';
-import {turnOrder,turnMp,comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
+import {turnOrder,turnMp,comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterSkills,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
 
 const rng=()=>.3;
 function battle(...classes) {
@@ -2289,7 +2289,7 @@ test('Mejoras por nivel de las habilidades sin daño (rangos)',()=>{
 /** Prepara un duelo: un héroe y un enemigo de la especie dada, en la fila 3, y da el turno al enemigo. */
 function graveyardDuel(look,{gap=1,classes:kinds=['guardia']}={}){
   const s=battle(...kinds);
-  s.walls=[];s.traps=[];
+  s.walls=[];s.traps=[];s.water=[];
   const heroes=s.units.filter(u=>!u.enemy);
   const foes=s.units.filter(u=>u.enemy);
   const foe=foes[0];
@@ -2406,4 +2406,71 @@ test('Plañidera: el Lamento fúnebre quita PM a todo el grupo y la Posesión le
   foeTurn(s,boss);
   assert.ok(corpse.possessed);
   assert.ok(s.units.some(u=>u.look==='skeleton'&&u.hp>0&&u.minion===boss.id));
+});
+// ───────────── Cripta (Acto 2): enemigos y jefes nuevos ─────────────
+test('arquero esqueleto: Lluvia de huesos también golpea a los pegados al objetivo',()=>{
+  const {s,heroes,foe}=graveyardDuel('skelarcher',{gap:3,classes:['guardia','guardia']});
+  for(const h of heroes){h.hp=h.max=200;h.stats.ward=0;}
+  foeTurn(s,foe);
+  assert.ok(heroes.every(h=>h.hp<200),'los dos reciben daño');
+  assert.equal(foe.cd,monsterSkills.skelarcher.cd);
+});
+test('nigromante: Alzar muertos levanta un esqueleto donde cayó un enemigo (como mucho 2)',()=>{
+  const {s,foe}=graveyardDuel('necro',{gap:3});
+  const dead=[{...structuredClone(foe),id:'caido',look:'skeleton',hp:0,pos:foe.pos-1}];
+  s.units.push(dead[0]);
+  s.turn=s.units.indexOf(foe);_test.beginTurn(s);
+  for(let i=0;i<4&&s.units[s.turn]===foe;i++)timeout(s);
+  const raised=s.units.filter(u=>u.hp>0&&u.minion===foe.id);
+  assert.equal(raised.length,1);
+  assert.equal(raised[0].look,'skeleton');
+  assert.ok(dead[0].possessed,'ese cuerpo ya no se levanta otra vez');
+});
+test('limo: al morir se parte en dos limos pequeños que no se vuelven a partir',()=>{
+  const {s,hero,foe}=graveyardDuel('slime',{gap:3});
+  foe.max=40;foe.hp=1;foe.stats.ward=0;foe.resist={};
+  hit(s,hero,foe,50);
+  const small=s.units.filter(u=>u.hp>0&&u.look==='slimelet');
+  assert.equal(small.length,2);
+  assert.equal(small[0].max,14);
+  small[0].resist={};small[0].stats.ward=0;
+  hit(s,hero,small[0],99);
+  assert.equal(s.units.filter(u=>u.hp>0&&u.look==='slimelet').length,1);
+});
+test('calavera: Flotar cruza líquidos (sin pararse en ellos) y no activa trampas',()=>{
+  const {s,foe}=graveyardDuel('skull',{gap:4});
+  s.water=[foe.pos+1];
+  const routes=paths(s,foe,3);
+  assert.ok(routes.has(foe.pos+2),'pasa por encima del líquido');
+  assert.ok(!routes.has(foe.pos+1),'pero no se para en él');
+  s.traps=[{pos:foe.pos-1,kind:'spikes'}];
+  const before=foe.hp;s.mp=3;
+  _test.move(s,foe,[foe.pos-1]);
+  assert.equal(foe.hp,before);
+});
+test('murciélago: Chillido quita 1 PA en el próximo turno',()=>{
+  const {s,hero,foe}=graveyardDuel('bat');
+  foeTurn(s,foe);
+  assert.ok(hero.effects.weak);
+});
+test('Rey del Umbral: el Sello marca una cruz y estalla en su siguiente turno',()=>{
+  const {s,hero,foe:boss}=graveyardDuel('umbralking',{gap:3});
+  boss.boss=true;boss.cycle=0;boss.range=4;hero.hp=hero.max=200;hero.stats.ward=0;hero.resist={};
+  foeTurn(s,boss);
+  const seal=s.glyphs.find(g=>g.kind==='seal');
+  assert.ok(seal&&seal.warn&&seal.cells.includes(hero.pos));
+  const before=hero.hp;
+  boss.pos=hero.pos-6;                        // lejos: que no le pegue ni le encadene
+  foeTurn(s,boss);
+  assert.ok(!s.glyphs.some(g=>g.kind==='seal'),'el sello desaparece al estallar');
+  assert.ok(hero.hp<before);
+});
+test('Rey Osario: Grito de huesos, los esqueletos invocados actúan justo después de él',()=>{
+  const {s,foe:boss}=graveyardDuel('skeletonking',{gap:4});
+  boss.boss=true;boss.cycle=0;
+  s.turn=s.units.indexOf(boss);_test.beginTurn(s);timeout(s);
+  const i=s.units.indexOf(boss);
+  const minions=s.units.filter(u=>u.hp>0&&u.minion===boss.id);
+  assert.equal(minions.length,2);
+  assert.deepEqual(minions.map(m=>s.units.indexOf(m)).sort(),[i+1,i+2]);
 });

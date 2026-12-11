@@ -799,7 +799,7 @@ export function runPoints(summary){
   return floor*10+kills*40+acts*100+(summary.won?300:0);
 }
 export const monsterNames={slime:'Limo',bat:'Murciélago',skull:'Calavera flotante',worm:'Gusano de cripta',slimeking:'Limo colosal',
-  skeleton:'Esqueleto'};
+  skeleton:'Esqueleto',zombie:'Zombi',ghoul:'Necrófago',gul:'Gul acorazado',wraith:'Espectro',crow:'Cuervo'};
 /**
  * Pisos de cada acto. El jefe intermedio está a mitad del acto y el final en el último piso:
  * acto 1 → 4 y 8; acto 2 → 5 y 10 (una sala más antes de cada jefe); acto 3 → 6 y 12 (dos más).
@@ -820,18 +820,23 @@ export const actNames=['El Cementerio','La Cripta','El Santuario arcano'];
 export const actBiomes=['graveyard','crypt','crypt'];
 /** Fauna de cada acto: cuerpo a cuerpo, a distancia, élite y refuerzo de élite (provisional, con lo que ya existe). */
 const fauna=[
-  {melee:['skeleton','bat'],ranged:['skull'],elite:'worm',extra:'slime'},
+  // Cementerio (docs/actos.md §3): zombi, necrófago y esqueleto; espectro a distancia; Gul acorazado; cuervos de refuerzo.
+  {melee:['zombie','ghoul','skeleton'],ranged:['wraith'],elite:'gul',extra:'crow'},
   {melee:['skeleton','slime'],ranged:['skull'],elite:'worm',extra:'slimeking'},
   {melee:['slime','bat'],ranged:['skull'],elite:'slimeking',extra:'worm'}
 ];
 /** Jefes: dos por acto (a mitad y al final), con sus poderes. `act`: el acto donde aparecen normalmente. */
 export const bosses={
+  gravedigger:{name:'El Sepulturero',act:1,range:1,initiative:10,hp:1.1,
+    powers:'Enterrar: hunde a un héroe en la tierra (no se mueve en su próximo turno). Exhumar: levanta 2 zombis de las tumbas. Junto a una lápida o tumba tiene +4 de armadura.'},
+  mourner:{name:'La Plañidera',act:1,range:4,initiative:14,hp:1.2,element:'ice',
+    powers:'Lamento fúnebre: −1 PM a todo el grupo. Posesión: levanta a un zombi, necrófago o esqueleto caído. Incorpórea: atraviesa obstáculos y unidades y recibe la mitad de daño físico.'},
   oracle:{name:'Oráculo de Ceniza',act:3,range:4,initiative:16,hp:1,element:'fire',powers:'Mirada ardiente a distancia.'},
   skeletonking:{name:'Rey Osario',act:2,range:1,initiative:12,hp:1.1,powers:'Invoca esqueletos.'},
   umbralking:{name:'Rey del Umbral',act:2,range:4,initiative:16,hp:1,element:'magic',powers:'Cadena que arrastra a un héroe hacia él.'}
 };
 /** Jefes de cada acto: [opciones a mitad, opciones al final] (provisional hasta tener los jefes nuevos). */
-const actBosses=[[['skeletonking'],['umbralking']],[['umbralking'],['skeletonking']],[['oracle'],['skeletonking','umbralking']]];
+const actBosses=[[['gravedigger'],['mourner']],[['umbralking'],['skeletonking']],[['oracle'],['skeletonking','umbralking']]];
 /** Rasgos de cada monstruo: elemento de su ataque, robo de vida, encanto, armadura, movimiento. */
 export const monsterTraits={
   bat:{movement:1,initiative:9,hamstring:true,resist:{lightning:-30,physical:-15}},
@@ -840,10 +845,28 @@ export const monsterTraits={
   skeleton:{ward:2,initiative:7,resist:{chaos:50,ice:30,fire:-25}},
   worm:{ward:2,resist:{physical:15,ice:-25}},
   slimeking:{ward:2,resist:{physical:30,lightning:-30}},
-  slime:{resist:{physical:25,fire:-25}}
+  slime:{resist:{physical:25,fire:-25}},
+  // Cementerio. hp: multiplicador de vida; rotten, feast, ethereal y peck: pasivos (monsterPassives).
+  zombie:{ward:2,initiative:4,movement:-1,hp:1.25,rotten:true,resist:{chaos:40,fire:-25}},
+  ghoul:{movement:1,initiative:10,hp:.8,feast:.5,resist:{chaos:30,fire:-20}},
+  gul:{movement:1,initiative:9,ward:2,feast:.5,resist:{chaos:30,physical:15,fire:-20}},
+  wraith:{element:'ice',range:4,ethereal:true,resist:{physical:50,ice:40,fire:-25}},
+  crow:{range:2,movement:1,initiative:12,hp:.6,peck:true,resist:{lightning:-30}}
 };
+/** Rasgos pasivos de los monstruos: siempre activos y visibles en su ficha. */
+export const monsterPassives={
+  zombie:{name:'Carne podrida',text:'Al morir deja una nube durante una ronda: quien la pise o empiece su turno en ella se envenena.'},
+  ghoul:{name:'Festín',text:'Se cura la mitad del daño que hace a un héroe por debajo de la mitad de vida.'},
+  gul:{name:'Festín',text:'Se cura la mitad del daño que hace a un héroe por debajo de la mitad de vida.'},
+  wraith:{name:'Incorpóreo',text:'Atraviesa obstáculos y unidades; recibe la mitad de daño físico.'},
+  crow:{name:'Ojos fuera',text:'Sus picotazos quitan 1 de alcance a las habilidades del héroe en su próximo turno.'}
+};
+/** ¿Atraviesa obstáculos y unidades al moverse? (espectro y Plañidera). */
+const ethereal=unit=>!!monsterTraits[unit?.look]?.ethereal||unit?.look==='mourner';
+/** Podredumbre (Mordisco infecto): las curas que recibe se quedan en la mitad. */
+const rotHeal=(unit,amount)=>unit?.effects?.rot?Math.floor(amount/2):amount;
 /** Resistencias de los jefes. */
-export const bossResist={skeletonking:{chaos:50,fire:-20},umbralking:{magic:30,lightning:-20},oracle:{fire:50,ice:-25}};
+export const bossResist={gravedigger:{chaos:30,fire:-20},mourner:{physical:50,ice:40,fire:-25},skeletonking:{chaos:50,fire:-20},umbralking:{magic:30,lightning:-20},oracle:{fire:50,ice:-25}};
 /**
  * Variantes de monstruo (campeones): aparecen más a menudo en actos avanzados.
  * Suman armadura, velocidad, daño, resistencias o efectos al golpear (−PA, −PM, robo de vida).
@@ -877,7 +900,12 @@ export const monsterSkills={
   skull:{name:'Maldición',cd:3,text:'Cada 3 turnos su rayo maldice: −1 PA en el próximo turno del objetivo.'},
   worm:{name:'Excavar',cd:3,text:'Cada 3 turnos se entierra y emerge junto al héroe más débil.'},
   slimeking:{name:'Aplastar',cd:2,text:'Cada 2 turnos se deja caer y golpea a todos los héroes pegados a él.'},
-  bat:{name:'Picar y huir',cd:0,text:'Tras morder, se aleja volando con el movimiento que le quede.'}
+  bat:{name:'Picar y huir',cd:0,text:'Tras morder, se aleja volando con el movimiento que le quede.'},
+  zombie:{name:'Mordisco infecto',cd:3,text:'Cada 3 turnos muerde y pudre: el héroe recibe la mitad de curación durante 2 turnos.'},
+  ghoul:{name:'Salto al herido',cd:3,text:'Cada 3 turnos salta junto al héroe con menos vida (hasta 6 casillas).'},
+  gul:{name:'Salto al herido',cd:3,text:'Cada 3 turnos salta junto al héroe con menos vida (hasta 6 casillas).'},
+  wraith:{name:'Lamento',cd:3,text:'Cada 3 turnos su toque helado lamenta: −1 PM al objetivo y a los héroes pegados a él.'},
+  crow:{name:'Bandada',cd:4,text:'Cada 4 turnos llama a otro cuervo (como mucho 4).'}
 };
 /** Segundas habilidades (con su propia recarga). Vacío desde que se quitó la planta de la Jungla; aquí irán las de los
  *  enemigos nuevos (docs/actos.md). */
@@ -890,7 +918,7 @@ function useSkill(s,unit){
 function monster(species,id,floor,{ranged=false,elite=false,solo=false}={}){
   const trait=monsterTraits[species]||{};
   const factor=(ranged?.75:elite?1.15:1)*(solo?.85:1);
-  const hp=Math.round((12+4*floor)*factor);   // (antes 16+4·piso: los primeros combates se alargaban con la IA nueva)
+  const hp=Math.round((12+4*floor)*factor*(trait.hp||1));   // (antes 16+4·piso: los primeros combates se alargaban con la IA nueva)
   return {id,name:monsterNames[species],look:species,boss:false,elite,enemy:true,resist:{...(trait.resist||{})},
     initiative:trait.initiative||(ranged?11:6),range:trait.range||(ranged?6:1),hp,
     damage:Math.max(1,Math.round((ranged?2+floor:3+floor)*(solo?.85:1))),
@@ -1215,7 +1243,7 @@ export const BASE_AP=6,BASE_MP=3,ENEMY_MP=4;
  * PM con los que empieza su turno una unidad: base (héroe 3, enemigo 4, enemigo a distancia 3) + equipo + extra
  * − pérdidas de PM (ralentización, escarcha). La previsualización de movimiento del cliente usa la misma cuenta.
  */
-export const turnMp=(u,extra=0)=>Math.max(0,(u.enemy?(archetypeOf(u)==='ranged'?ENEMY_MP-1:ENEMY_MP):BASE_MP)+(u.stats?.movement||0)+extra+(u.effects?.haste?.value||0)-(u.effects?.slow?.value||0)-(u.effects?.chill?.value||0));
+export const turnMp=(u,extra=0)=>u.effects?.buried?0:Math.max(0,(u.enemy?(archetypeOf(u)==='ranged'?ENEMY_MP-1:ENEMY_MP):BASE_MP)+(u.stats?.movement||0)+extra+(u.effects?.haste?.value||0)-(u.effects?.slow?.value||0)-(u.effects?.chill?.value||0));
 export function heroOffense(hero){
   const ap=BASE_AP+(hero.stats?.action||0);
   let best=0;
@@ -1530,7 +1558,10 @@ function hazardFor(s,unit,pos){
  */
 export function paths(s,unit,limit) {
   if(!onBoard(s,unit.pos))return new Map();
-  const blocked=new Set([...s.walls,...(s.water||[]),...s.units.filter(alive).map(u=>u.pos)]);
+  const occupied=new Set([...s.walls,...(s.water||[]),...s.units.filter(alive).map(u=>u.pos)]);
+  // Incorpóreos (espectro, Plañidera): cruzan obstáculos y unidades, pero no pueden acabar encima.
+  const ghost=ethereal(unit);
+  const blocked=ghost?new Set():occupied;
   const best=new Map([[unit.pos,{h:0,path:[]}]]);
   let frontier=[{pos:unit.pos,h:0,path:[]}];
   for(let step=0;step<limit&&frontier.length;step++){
@@ -1549,6 +1580,7 @@ export function paths(s,unit,limit) {
     frontier=[...next.values()];
   }
   best.delete(unit.pos);
+  if(ghost)for(const pos of occupied)best.delete(pos);
   return new Map([...best].map(([pos,{path}])=>[pos,path]));
 }
 export const reachable=(s,unit,limit)=>new Map([...paths(s,unit,limit)].map(([pos,path])=>[pos,path.length]));
@@ -1558,7 +1590,7 @@ export const RESIST_CAP=50;
  * Armadura (estilo Terraria): cada 2 puntos quitan 1 de daño a cada golpe FÍSICO;
  * el daño elemental solo lo frenan las resistencias.
  */
-export const armorPoints=target=>Math.max(0,target.stats?.ward||0);
+export const armorPoints=target=>Math.max(0,(target.stats?.ward||0)+(target.effects?.graveWard?.value||0));
 export const armorReduction=(target,element)=>element==='physical'?Math.floor(armorPoints(target)/2):0;
 function netDamage(target,raw,element,critical,extra=0){
   // «physical:fire» = golpe de arma con elemento: armadura (por ser físico) + resistencia de su elemento.
@@ -1611,16 +1643,36 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
   const leech=!actor.enemy&&kind==='damage'&&actor!==target?actor.stats?.leech||0:0;
   if(leech>0&&damage>0&&alive(actor)){
     actor.leechPool=(actor.leechPool||0)+damage*leech/100;
-    const heal=Math.min(actor.max-actor.hp,Math.floor(actor.leechPool));
+    const heal=Math.min(actor.max-actor.hp,rotHeal(actor,Math.floor(actor.leechPool)));
     if(Math.floor(actor.leechPool)>=1){
       actor.leechPool-=Math.floor(actor.leechPool);
       if(heal>0){actor.hp+=heal;emit(s,{kind:'heal',unit:actor.id,from:actor.pos,pos:actor.pos,amount:heal});note(s,actor.name+' recupera '+heal+' PV por vampirismo.');}
     }
   }
   note(s,actor.name+' → '+target.name+' · −'+damage+' PV'+(extra?' (+'+extra+' vulnerabilidad)':'')+(critical?' · crítico':''));
-  if(target.hp<=0)releaseMinions(s,target);
+  if(target.hp<=0){releaseMinions(s,target);if(monsterTraits[target.look]?.rotten)rotCloud(s,target);}
   // Golpes de fuego (monstruos, glifos, hechizos) prenden; el hielo apaga.
   else if((kind==='damage'||kind==='glyph')&&(burns||element!=='fire'))ignite(s,target,damage,element);
+}
+/** Carne podrida: el zombi deja al morir una nube de una ronda (baja al empezar cada turno). */
+function rotCloud(s,unit){
+  (s.rotClouds||=[]).push({cells:[unit.pos],left:s.units.filter(alive).length+1,value:2+Math.floor((s.floor||1)/4)});
+  emit(s,{kind:'spell',effect:'poison',from:unit.pos,pos:unit.pos,area:[unit.pos],element:'chaos',trigger:true});
+  note(s,unit.name+' revienta y deja una nube de podredumbre.');
+}
+/** Pisar o empezar el turno en una nube de podredumbre envenena a los héroes. */
+function rotCheck(s,unit){
+  if(unit.enemy||!alive(unit))return;
+  const cloud=s.rotClouds?.find(z=>z.cells.includes(unit.pos));
+  if(!cloud)return;
+  effect(unit,'poison',cloud.value,2);
+  note(s,unit.name+' respira la podredumbre y se envenena.');
+}
+/** Sepulturero: +4 de armadura mientras esté pegado a una lápida o tumba (obstáculo o tumba abierta). */
+function graveCheck(s,unit){
+  if(unit?.look!=='gravedigger')return;
+  const near=adjacent(s,unit.pos).some(p=>s.walls.includes(p)||s.traps?.some(t=>t.pos===p&&t.kind==='gas'));
+  if(near)unit.effects.graveWard={value:4,turns:99};else delete unit.effects.graveWard;
 }
 /** Al morir un invocador, sus invocaciones se deshacen con él. */
 function releaseMinions(s,owner){
@@ -1714,7 +1766,9 @@ function move(s,unit,path,voluntary=true,blink=false,style=null) {
     if(s.guardZones?.length&&guardZoneCheck(s,unit,previous))break;
     if(s.snares?.length&&snareCheck(s,unit))break;
     scorchCheck(s,unit);
+    if(s.rotClouds?.length)rotCheck(s,unit);
   }
+  graveCheck(s,unit);
 }
 /** Suelo ardiendo (Tierra quemada): un enemigo del lanzador que lo pisa o empieza su turno en él se quema. */
 function scorchCheck(s,unit){
@@ -1760,6 +1814,9 @@ function beginTurn(s) {
     hit(s,{name:'Invierno gélido',pos:u.pos},u,w.value,'damage',false,w.element||'ice');}
   // Tierra quemada: empezar el turno sobre el suelo ardiendo quema.
   scorchCheck(s,u);
+  // Nubes de podredumbre: duran una ronda y envenenan a quien empiece el turno dentro.
+  if(s.rotClouds?.length){for(const z of s.rotClouds)z.left--;s.rotClouds=s.rotClouds.filter(z=>z.left>0);rotCheck(s,u);}
+  graveCheck(s,u);
   applyGlyphs(s,u,-1);
 }
 /** Congelamiento: dura 2 turnos del lanzador (uno más con Expansión de dominio). */
@@ -2436,8 +2493,10 @@ function monsterAttack(s,unit,target,rng){
   const trait=monsterTraits[unit.look]||{};
   const element=unit.element||trait.element||'physical';
   const cue=element==='fire'?'blast':element==='chaos'?'venom':element==='magic'||element==='lightning'?'arcane':unit.range>1?'arrow':'slash';
-  const special=skillReady(unit)&&!['slime','worm','bat'].includes(unit.look)?unit.look:null;
+  const special=skillReady(unit)&&!['slime','worm','bat','ghoul','gul'].includes(unit.look)?unit.look:null;
   if(special)useSkill(s,unit);
+  // Bandada: el cuervo llama a otro antes de picar (como mucho 4 cuervos vivos).
+  if(special==='crow'&&s.units.filter(u=>alive(u)&&u.look==='crow').length<4)summon(s,unit,'crow',1);
   // Golpe en área: aplastar del Limo colosal.
   if(special==='slimeking'){
     const victims=s.units.filter(u=>!u.enemy&&alive(u)&&distance(s,unit.pos,u.pos)===1);
@@ -2446,7 +2505,8 @@ function monsterAttack(s,unit,target,rng){
     for(const v of victims)hit(s,unit,v,unit.damage+1+roll(0,2,rng),'damage',false,element);
     return;
   }
-  emit(s,{kind:'spell',effect:special==='skull'?'arcane':special==='skeleton'?'push':cue,actor:unit.id,from:unit.pos,pos:target.pos,...(element!=='physical'?{element}:{})});
+  const wounded=target.hp<target.max/2;
+  emit(s,{kind:'spell',effect:special==='skull'?'arcane':special==='skeleton'?'push':special==='wraith'?'slow':cue,actor:unit.id,from:unit.pos,pos:target.pos,...(element!=='physical'?{element}:{})});
   const before=target.hp;
   hit(s,unit,target,unit.damage+roll(0,2,rng)+(special==='skeleton'?1:0),'damage',false,element);
   const dealt=before-target.hp;
@@ -2457,7 +2517,17 @@ function monsterAttack(s,unit,target,rng){
       if(adjacent(s,target.pos).includes(to)&&freeCell(s,to))move(s,target,[to],false);
     }
     if(special==='skull'){effect(target,'weak',1,1);note(s,target.name+' queda maldito: −1 PA en su próximo turno.');}
+    if(special==='zombie'){effect(target,'rot',50,2);note(s,target.name+' se pudre: recibe la mitad de curación durante 2 turnos.');}
   }
+  // Lamento del espectro: −1 PM al objetivo y a los héroes pegados a él.
+  if(special==='wraith')for(const v of s.units.filter(u=>!u.enemy&&alive(u)&&distance(s,u.pos,target.pos)<=1))drainMp(s,v,1,1);
+  // Festín (necrófago, gul): se cura la mitad del daño hecho a un héroe que ya estaba por debajo de la mitad.
+  if(trait.feast&&wounded&&dealt>0&&alive(unit)){
+    const amount=Math.min(unit.max-unit.hp,Math.ceil(dealt*trait.feast));
+    if(amount>0){unit.hp+=amount;emit(s,{kind:'heal',unit:unit.id,from:unit.pos,pos:unit.pos,amount});note(s,unit.name+' se da un festín: +'+amount+' PV.');}
+  }
+  // Ojos fuera (cuervo): −1 de alcance en el próximo turno del héroe.
+  if(trait.peck&&alive(target)){effect(target,'peck',1,1);note(s,unit.name+' le picotea los ojos a '+target.name+': −1 de alcance.');}
   const steal=Math.max(trait.lifesteal||0,unit.lifesteal||0);
   if(steal&&dealt){
     const amount=Math.min(unit.max-unit.hp,Math.ceil(dealt*steal));
@@ -2492,8 +2562,9 @@ function freeCell(s,pos){
   return onBoard(s,pos)&&!s.walls.includes(pos)&&!s.water?.includes(pos)&&!s.units.some(u=>alive(u)&&u.pos===pos);
 }
 /** Invoca monstruos alrededor del jefe. */
-function summon(s,boss,species,count){
-  const around=[...adjacent(s,boss.pos),...adjacent(s,boss.pos).flatMap(p=>adjacent(s,p))].filter((pos,i,list)=>list.indexOf(pos)===i&&freeCell(s,pos));
+function summon(s,boss,species,count,origins=[boss.pos]){
+  const near=origins.flatMap(o=>adjacent(s,o));
+  const around=[...origins.filter(o=>o!==boss.pos),...near,...near.flatMap(p=>adjacent(s,p))].filter((pos,i,list)=>list.indexOf(pos)===i&&freeCell(s,pos));
   const made=[];
   for(const pos of around.slice(0,count)){
     s.minionId=(s.minionId||0)+1;
@@ -2525,12 +2596,14 @@ function drag(s,puller,target,n){
  * Habilidades de movimiento (salto del limo, excavar del gusano). Devuelve el objetivo junto al que cae, o null.
  */
 function monsterLeap(s,unit,heroes,canAttack){
-  if(!skillReady(unit)||!['slime','worm'].includes(unit.look))return null;
+  if(!skillReady(unit)||!['slime','worm','ghoul','gul'].includes(unit.look))return null;
   if(unit.look==='slime'&&canAttack)return null;
   const living=heroes.filter(alive);
-  const pool=unit.look==='slime'?living.filter(h=>distance(s,unit.pos,h.pos)<=6):living;
+  const pool=unit.look!=='worm'?living.filter(h=>distance(s,unit.pos,h.pos)<=6):living;
   const target=[...pool].sort((a,b)=>a.hp-b.hp)[0];
   if(!target)return null;
+  // Salto al herido: si ya está pegado al más débil, no gasta el salto.
+  if(distance(s,unit.pos,target.pos)===1)return null;
   const landing=adjacent(s,target.pos).filter(pos=>freeCell(s,pos)&&!s.traps?.some(t=>t.pos===pos))
     .sort((a,b)=>distance(s,unit.pos,a)-distance(s,unit.pos,b))[0];
   if(landing===undefined)return null;
@@ -2547,6 +2620,41 @@ function bossPower(s,boss,heroes,rng){
   if(!alivePlayers.length)return false;
   const cycle=boss.cycle||0;
   const near=[...alivePlayers].sort((a,b)=>distance(s,boss.pos,a.pos)-distance(s,boss.pos,b.pos));
+  if(boss.look==='gravedigger'){
+    // Exhumar (ciclos 0, 3, 6…): 2 zombis de las tumbas abiertas (o de su alrededor), como mucho 4 a la vez.
+    const minions=s.units.filter(u=>alive(u)&&u.minion===boss.id);
+    if(cycle%3===0&&minions.length<3){
+      const graves=(s.traps||[]).filter(t=>t.kind==='gas').map(t=>t.pos);
+      emit(s,{kind:'spell',effect:'push',actor:boss.id,from:boss.pos,pos:boss.pos,area:[boss.pos]});
+      note(s,'El Sepulturero exhuma a los muertos.');
+      summon(s,boss,'zombie',2,graves.length?graves:[boss.pos]);
+      return false;
+    }
+    // Enterrar (ciclos 1, 4…): el héroe más cercano a 3 casillas o menos no se mueve en su próximo turno.
+    const target=cycle%3===1&&near.find(h=>distance(s,boss.pos,h.pos)<=3);
+    if(target){
+      emit(s,{kind:'spell',effect:'slow',actor:boss.id,from:boss.pos,pos:target.pos});
+      effect(target,'buried',1,1);
+      note(s,'El Sepulturero entierra a '+target.name+': no podrá moverse en su próximo turno.');
+      hit(s,boss,target,2+Math.floor(s.floor/2),'damage',false,'physical');
+    }
+    return false;
+  }
+  if(boss.look==='mourner'){
+    // Lamento fúnebre (ciclos pares): −1 PM a todo el grupo.
+    if(cycle%2===0){
+      emit(s,{kind:'spell',effect:'slow',actor:boss.id,from:boss.pos,pos:boss.pos,area:alivePlayers.map(h=>h.pos),element:'ice'});
+      note(s,'La Plañidera entona un lamento fúnebre.');
+      for(const h of alivePlayers)drainMp(s,h,1,1);
+    }
+    // Posesión (ciclos 1, 4…): levanta a un zombi, necrófago o esqueleto caído; si no hay, un zombi junto a ella.
+    if(cycle%3===1&&s.units.filter(u=>alive(u)&&u.minion===boss.id).length<3){
+      const corpse=s.units.find(u=>u.enemy&&!u.boss&&u.hp<=0&&!u.possessed&&['zombie','ghoul','gul','skeleton'].includes(u.look)&&freeCell(s,u.pos));
+      if(corpse){corpse.possessed=true;note(s,'La Plañidera posee el cuerpo de '+corpse.name+'.');}
+      summon(s,boss,corpse&&corpse.look!=='gul'?corpse.look:'zombie',1,corpse?[corpse.pos]:[boss.pos]);
+    }
+    return false;
+  }
   if(boss.look==='skeletonking'){
     const minions=s.units.filter(u=>alive(u)&&u.minion===boss.id);
     // Invoca cada 3 ciclos (antes cada 2).
@@ -2583,7 +2691,9 @@ export function hasRange(s,unit,pos,skill) {
   }
   // Cargas (Balestra, Carga heroica): nada en medio de la recta (las trampas no cuentan).
   if(skillOptions(skill).clearPath&&!clearLine(s,unit.pos,pos))return false;
-  return d>=min&&d<=range+(modifiableRange(skill)?reachBonus(unit):0);
+  // Ojos fuera (cuervo): −N de alcance a las habilidades que llegan a más de 1 casilla.
+  const pecked=range>1?Math.min(range-1,unit.effects?.peck?.value||0):0;
+  return d>=min&&d<=range-pecked+(modifiableRange(skill)?reachBonus(unit):0);
 }
 /** Lanzamientos que le quedan este turno a una habilidad con límite (Infinity si no tiene). */
 export function castsLeft(s,unit,skill){
@@ -2893,7 +3003,7 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
     if(kind==='sprint'){s.mp+=value||2;note(s,name+': +'+(value||2)+' PM este turno.');emit(s,{kind:'mp',gain:true,unit:target.id,pos:target.pos,amount:value||2});return;}
     if(kind==='fury'){effect(target,'fury',value||10,opts.turns||2);note(s,name+': +'+(value||10)+' % de daño final (más con daño de fuego) durante 2 turnos.');emit(s,{kind:'buff',tone:'fury',unit:target.id,pos:target.pos,text:'+'+Math.round((furyBonus(target)-1)*100)+' % daño'});return;}
     if(kind==='haste'){effect(target,'haste',value||2,target===unit?2:1);note(s,name+' → '+target.name+': +'+(value||2)+' PM en su próximo turno.');emit(s,{kind:'buff',tone:'mp',unit:target.id,pos:target.pos,text:'+'+(value||2)+' PM'});return;}
-    const amount=Math.min(target.max-target.hp,Math.round((roll(min,max,rng)+Math.floor(unit.level/2))*(1+(passiveEffects(unit).healPct||0)/100)));
+    const amount=Math.min(target.max-target.hp,rotHeal(target,Math.round((roll(min,max,rng)+Math.floor(unit.level/2))*(1+(passiveEffects(unit).healPct||0)/100))));
     target.hp+=amount;
     if(kind==='cleanse')for(const key of ['poison','burn','slow','expose','weak'])delete target.effects[key];
     emit(s,{kind:'heal',unit:target.id,from:unit.pos,pos:target.pos,amount});
@@ -2939,7 +3049,7 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
     if(burns)ignite(s,target,before-target.hp,element);
     // Robo de vida de la habilidad (Punzón): un % del daño hecho de verdad.
     if(opts.lifesteal&&alive(unit)){
-      const heal=Math.min(unit.max-unit.hp,Math.round((before-target.hp)*opts.lifesteal/100));
+      const heal=Math.min(unit.max-unit.hp,rotHeal(unit,Math.round((before-target.hp)*opts.lifesteal/100)));
       if(heal>0){unit.hp+=heal;emit(s,{kind:'heal',unit:unit.id,from:target.pos,pos:unit.pos,amount:heal});note(s,unit.name+' se cura '+heal+' PV.');}
     }
   }

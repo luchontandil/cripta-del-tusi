@@ -36,6 +36,14 @@ resistencias, armadura, robo de vida…). Los pasivos nuevos se añaden ahí. La
 
 ## 3. Acto 1 · Cementerio
 
+**Hecho (11/12/2026):** zombi, necrófago, Gul acorazado, espectro, cuervo, Sepulturero y Plañidera, con modelo de Meshy
+(`models/<nombre>/`), habilidad activa, pasivo (visible en la ficha, `monsterPassives`) y un test por mecánica. Decisiones:
+Lamento del espectro −1 PM al objetivo y a los pegados; nube de Carne podrida 1 ronda (veneno 2 + piso/4); Festín cura la
+mitad del daño; Bandada hasta 4 cuervos; Exhumar cada 3 ciclos desde las tumbas con miasma (si no, junto al jefe); Enterrar
+deja 0 PM un turno; +4 de armadura junto a lápida o tumba; Lamento fúnebre −1 PM al grupo cada 2 ciclos; Posesión levanta
+como invocación a un zombi, necrófago o esqueleto caído (si no hay, un zombi). Pendiente: *Recomponerse* del esqueleto y
+*Chillido* del murciélago (no salen en el Cementerio por ahora).
+
 **Ambiente** (conceptos 1 y 2): noche, niebla baja, luz fría con faroles y velas cálidas. Suelo de **hierba oscura, barro
 y caminos de losas rotas** (tileset `graveyard.png`, mismo formato de 12 suelos + 4 bordes). El borde del tablero es una
 **verja de hierro con pilares** en vez de muro de ladrillo. Obstáculos: lápidas, cruces, ángel de piedra, árbol seco,
@@ -126,8 +134,7 @@ juego siga funcionando; 2) Acto 1 completo (es el primero que ve todo jugador); 
 ## 7. Preguntas abiertas
 
 1. ~~Jungla e Infierno~~: resuelto, se eliminaron (ver §1).
-2. **Caer al vacío** (Acto 3): si un empuje lleva a un héroe o enemigo a una casilla de vacío, ¿muere, recibe mucho daño
-   y vuelve a la casilla más cercana, o el empuje simplemente se para en el borde (como hoy con los muros)?
-3. **Pasivos visibles**: ¿se enseñan en la ficha del enemigo al pasar el ratón (como las variantes), o se descubren?
-4. **Jefe final del Acto 1**: ¿la Plañidera (espectro) o prefieres al Rey Osario ya en la puerta del mausoleo?
-5. **Esqueleto en dos actos**: aparece en el Cementerio y en la Cripta. ¿Te vale, o en la Cripta va solo el arquero?
+2. ~~Caer al vacío~~: el empuje se para en el borde, como con los muros (10/12/2026).
+3. ~~Pasivos visibles~~: se enseñan en la ficha del enemigo al pasar el ratón.
+4. ~~Jefe final del Acto 1~~: la Plañidera.
+5. ~~Esqueleto en dos actos~~: sí, sale en el Cementerio y en la Cripta.

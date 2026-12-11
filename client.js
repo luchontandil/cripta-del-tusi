@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
-  BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=274';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=274';
-import {setupSfx} from './music.js?v=274';
-import {icon} from './icons.js?v=274';
-import {openMapEditor} from './mapeditor.js?v=274';
+  BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=275';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=275';
+import {setupSfx} from './music.js?v=275';
+import {icon} from './icons.js?v=275';
+import {openMapEditor} from './mapeditor.js?v=275';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -26,8 +26,8 @@ function lootReady(){
 const onPages=location.hostname.endsWith('.github.io');
 el('server').value=localStorage.getItem('amber-server')||(onPages?'https://cripta-del-tusi.onrender.com':location.origin);
 const error=message=>{el('error').textContent=message;};
-const iconName={arcane:'Carga mágica',shock:'Electrificado',winter:'Invierno gélido',combo:'Puntos de combo',bleed:'Sangrado',invisible:'Invisible',feeble:'Contagio',tracked:'Rastreado',frozen:'Congelado',chill:'Hielo roto',domain:'Expansión de dominio',reach:'Ojo de águila',corrode:'Corroído',detonate:'Detonado',expose:'Vulnerable',slow:'Ralentizado',poison:'Veneno',burn:'Quemadura',weak:'Maldito',haste:'Prisa',shield:'Escudo',fury:'Furia',barrier:'Guardia',blind:'Eclipse'};
-const effectHelp={arcane:v=>v+' de 3',shock:v=>'+'+v+' % al siguiente golpe del Mago',winter:v=>v+' PV al empezar su turno',combo:v=>v+' de 5',bleed:v=>v+' PV por turno',invisible:()=>'los enemigos no pueden elegirlo como objetivo',expose:v=>'+'+v+' de daño recibido',slow:v=>'−'+v+' PM',poison:v=>v+' PV por turno',burn:v=>v+' PV de fuego por turno',weak:v=>'−'+v+' PA',feeble:v=>'hace un '+v+' % menos de daño',tracked:()=>'el arquero no necesita verlo para dispararle',frozen:()=>'el próximo golpe de hielo hace +35 % y quita 1 PM',chill:v=>'−'+v+' PM',domain:v=>'tus Congelamientos y Contagios duran '+(v||1)+((v||1)>1?' turnos':' turno')+' más',reach:v=>'+'+v+' de alcance',corrode:v=>'−'+v+' % a todas las resistencias',detonate:v=>'estalla al acabar su turno ('+v+' de fuego a 2 casillas)',haste:v=>'+'+v+' PM',shield:v=>v+' de escudo: absorbe daño antes que la vida',fury:v=>'+'+v+' % de daño',barrier:v=>v+' de escudo',blind:v=>'−'+v+' de alcance'};
+const iconName={arcane:'Carga mágica',shock:'Electrificado',winter:'Invierno gélido',combo:'Puntos de combo',bleed:'Sangrado',invisible:'Invisible',feeble:'Contagio',tracked:'Rastreado',frozen:'Congelado',chill:'Hielo roto',domain:'Expansión de dominio',reach:'Ojo de águila',corrode:'Corroído',detonate:'Detonado',expose:'Vulnerable',slow:'Ralentizado',poison:'Veneno',burn:'Quemadura',weak:'Maldito',haste:'Prisa',shield:'Escudo',fury:'Furia',barrier:'Guardia',blind:'Eclipse',rot:'Podredumbre',peck:'Ojos fuera',buried:'Enterrado',graveWard:'Tierra de tumbas'};
+const effectHelp={arcane:v=>v+' de 3',shock:v=>'+'+v+' % al siguiente golpe del Mago',winter:v=>v+' PV al empezar su turno',combo:v=>v+' de 5',bleed:v=>v+' PV por turno',invisible:()=>'los enemigos no pueden elegirlo como objetivo',expose:v=>'+'+v+' de daño recibido',slow:v=>'−'+v+' PM',poison:v=>v+' PV por turno',burn:v=>v+' PV de fuego por turno',weak:v=>'−'+v+' PA',feeble:v=>'hace un '+v+' % menos de daño',tracked:()=>'el arquero no necesita verlo para dispararle',frozen:()=>'el próximo golpe de hielo hace +35 % y quita 1 PM',chill:v=>'−'+v+' PM',domain:v=>'tus Congelamientos y Contagios duran '+(v||1)+((v||1)>1?' turnos':' turno')+' más',reach:v=>'+'+v+' de alcance',corrode:v=>'−'+v+' % a todas las resistencias',detonate:v=>'estalla al acabar su turno ('+v+' de fuego a 2 casillas)',haste:v=>'+'+v+' PM',shield:v=>v+' de escudo: absorbe daño antes que la vida',fury:v=>'+'+v+' % de daño',barrier:v=>v+' de escudo',blind:v=>'−'+v+' de alcance',rot:()=>'recibe la mitad de curación',peck:v=>'−'+v+' de alcance',buried:()=>'no puede moverse',graveWard:v=>'+'+v+' de armadura'};
 const specs={guardia:'Lanza, empujes y escudo · controla el frente',tirador:'Flechas de largo alcance · ralentiza y empuja',mistico:'Cura y purifica a sus aliados',mago:'Fuego, hielo y rayo · mucha área, poco alcance',sombra:'Dagas, combos e invisibilidad · remata a los heridos'};
 /** Perfil orientativo de cada clase (1–5) para la ficha de selección. */
 const classProfile={
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=274').then(({createIso})=>{
+import('./isometric.js?v=275').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=274',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=275',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -847,8 +847,8 @@ function hpBar(u){
 }
 /** Icono y explicación de cada estado (encima del nombre de las criaturas). */
 const statusIcons={arcane:'magic',shock:'lightning',winter:'ice',combo:'combo',bleed:'bleed',invisible:'invisible',frozen:'ice',chill:'slow',feeble:'weak',tracked:'range',corrode:'expose',detonate:'fire',reach:'reach',domain:'clock',
-  fury:'fire',barrier:'ward',blind:'range',shield:'ward',haste:'movement'};
-const statusBuffs=new Set(['arcane','combo','invisible','reach','domain','fury','barrier','shield','haste']);
+  fury:'fire',barrier:'ward',blind:'range',shield:'ward',haste:'movement',rot:'poison',peck:'range',buried:'slow',graveWard:'ward'};
+const statusBuffs=new Set(['graveWard','arcane','combo','invisible','reach','domain','fury','barrier','shield','haste']);
 const statusLong={
   arcane:'Cargas mágicas: la siguiente habilidad de daño del Mago pega más y las gasta. Se pierden al acabar su turno.',
   shock:'Electrificado: el siguiente golpe del Mago que lo electrificó hace más daño.',
@@ -864,6 +864,8 @@ const statusLong={
   detonate:'Al acabar su turno estallará y quemará a sus aliados a 2 casillas o menos (a él no).',
   tracked:'El arquero que lo marcó no necesita línea de visión para dispararle.',
   blind:'Eclipse: tiene menos alcance en su próximo turno (mínimo 1).',
+  rot:'Podredumbre: las curas que recibe se quedan en la mitad.',peck:'Ojos fuera: sus habilidades de más de 1 casilla llegan 1 menos en su próximo turno.',
+  buried:'Enterrado: no podrá moverse en su próximo turno.',graveWard:'Junto a una lápida o tumba: +4 de armadura.',
   reach:'Más alcance en los hechizos de alcance modificable.',domain:'Sus Congelamientos y Contagios duran más.',
   fury:'Hace más daño con todos sus ataques.',barrier:'Escudo de En guardia!: absorbe el daño hasta su próximo turno.',
   shield:'Escudo: absorbe el daño antes que la vida.',haste:'Tendrá más PM en su próximo turno.'};
@@ -1021,6 +1023,8 @@ function inspectCell(unit,cell,pos,glyph,source,skill,aim){
   const extra=unit.enemy&&!unit.boss&&monsterExtraSkills[unit.look];
   if(extra)nodes.push(h('p','tip-note tip-skill',h('strong',null,extra.name+': '),extra.text+((unit.vineCd??0)<=0?' · ¡Lista!':'')));
   if(special)nodes.push(h('p','tip-note tip-skill',h('strong',null,special.name+': '),special.text+(special.cd&&(unit.cd??1)<=0?' · ¡Lista!':'')));
+  const passive=unit.enemy&&!unit.boss&&monsterPassives[unit.look];
+  if(passive)nodes.push(h('p','tip-note tip-skill',h('strong',null,'Pasivo · '+passive.name+': '),passive.text));
   const chips=effectChips(unit);
   if(chips)nodes.push(chips);
   if(glyph)nodes.push(...glyphNodes(glyph));

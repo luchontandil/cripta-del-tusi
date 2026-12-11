@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=274';
-import {teamTint} from './engine.js?v=274';
-import {glbProp} from './glbmodels.js?v=274';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=275';
+import {teamTint} from './engine.js?v=275';
+import {glbProp} from './glbmodels.js?v=275';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -634,7 +634,9 @@ export function createIso(mount,onCell){
     smokeTex=new T.CanvasTexture(c);smokeTex.colorSpace=T.SRGBColorSpace;
     return smokeTex;
   }
-  let smokeSignature='';
+  let smokeSignature='',rotSignature='';
+  const rotGroup=new T.Group();
+  stage.add(rotGroup);
 
   function fit(){
     if(!state||!active)return;
@@ -974,7 +976,7 @@ export function createIso(mount,onCell){
     clearArea();stage.add(areaGroup);
     guardGroup.clear();guardSignature='';stage.add(guardGroup);
     snareGroup.clear();stage.add(snareGroup);snareSignature='';
-    smokeGroup.clear();stage.add(smokeGroup);smokeSignature='';
+    smokeGroup.clear();stage.add(smokeGroup);smokeSignature='';rotGroup.clear();stage.add(rotGroup);rotSignature='';
     scorchGroup.clear();stage.add(scorchGroup);scorchSignature='';
     overlays.length=0;
     torches.length=0;
@@ -1224,6 +1226,17 @@ export function createIso(mount,onCell){
           fl.userData={kind:'flame',x:p.x+(Math.random()-.5)*.5,z:p.z+(Math.random()-.5)*.5,phase:Math.random()};
           scorchGroup.add(fl);
         }
+      }
+    }
+    // Carne podrida: nube verde lima a ras de suelo donde murió un zombi (no oculta a nadie, a diferencia del humo).
+    const rotSig=JSON.stringify((state.rotClouds||[]).map(z=>z.cells));
+    if(rotSig!==rotSignature){
+      rotSignature=rotSig;rotGroup.clear();
+      for(const zone of state.rotClouds||[])for(const cell of zone.cells){
+        const p=logical(state,cell);
+        const sheet=new T.Mesh(smokePlane,new T.MeshBasicMaterial({map:smokeTexture(),color:'#9be03a',transparent:true,opacity:.42,depthWrite:false,side:T.DoubleSide}));
+        sheet.rotation.x=-Math.PI/2;sheet.position.set(p.x,.18,p.z);sheet.scale.setScalar(1.25);
+        rotGroup.add(sheet);
       }
     }
     const smokeSig=JSON.stringify(state.smokes||[]);

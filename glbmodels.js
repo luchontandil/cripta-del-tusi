@@ -396,7 +396,47 @@ function meshyMage(data,{staffGear,tint}={}){
   return m;
 }
 
-const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja,mago:meshyMage};
+/** Enemigo de Meshy sin rig (espectro, Plañidera, cuervo): la malla entera se anima por código. `hover`: altura a la que
+ *  flota (0 = apoyado); `hop`: da saltitos al andar (cuervo) en vez de deslizarse. Al atacar se lanza hacia delante,
+ *  al recibir un golpe tiembla y se echa atrás. */
+function meshyFloater({scene,height},{size=1.2,hover=0,hop=false,sway=.08}={}){
+  const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
+  const model=scene.clone();body.add(model);
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  const box=new T.Box3().setFromObject(scene),k=size/height;
+  model.position.y=-box.min.y;figure.scale.setScalar(k);
+  const base=hover/k;
+  const animate=(t,{swing=0,walking=false,hurt=false,phase=0})=>{
+    const bob=hop?(walking?Math.abs(Math.sin(t*11+phase))*.12:0):Math.sin(t*2.4+phase)*.06+.06;
+    body.position.y=base+bob/k;
+    body.position.z=swing*.35/k-(hurt?.12/k:0);
+    body.position.x=hurt?Math.sin(t*60)*.03/k:0;
+    body.rotation.x=swing*(hop?.7:.35)+(walking?(hop?.15:.2):0)-(hurt?.25:0);
+    body.rotation.z=hop?0:Math.sin(t*1.7+phase)*sway;
+    body.rotation.y=hop?0:Math.sin(t*1.1+phase)*sway*.6;
+  };
+  return {root,figure,legs:[],arms:[],head:size*1.05+hover,animate};
+}
+/** Zombi: lento, arrastra los pies (andar a menos velocidad). */
+const meshyZombie=data=>riggedCharacter(data,{size:1.25,head:1.3,speeds:{walk:.85,attack:1.5,hit:1.6,death:2.2},drift:{hit:.3}});
+/** Necrófago: rápido y nervioso. El Gul acorazado es el mismo modelo más grande. */
+const meshyGhoul=data=>riggedCharacter(data,{size:1.25,head:1.3,speeds:{walk:1.7,attack:2,hit:1.8,death:2.3},drift:{hit:.3}});
+const meshyGul=data=>riggedCharacter(data,{size:1.6,head:1.65,speeds:{walk:1.4,attack:1.7,hit:1.6,death:2.2},drift:{hit:.3}});
+/** El Sepulturero: grande (jefe), golpe pesado a dos manos. */
+const meshyGravedigger=data=>riggedCharacter(data,{size:1.75,head:1.8,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}});
+const builders={bat:meshyBat,skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja,mago:meshyMage,
+  zombie:meshyZombie,ghoul:meshyGhoul,gul:meshyGul,gravedigger:meshyGravedigger,
+  wraith:data=>meshyFloater(data,{size:1.3,hover:.25}),
+  mourner:data=>meshyFloater(data,{size:2,hover:.3,sway:.05}),
+  crow:data=>meshyFloater(data,{size:.75,hop:true})};
+/** Tipos que comparten modelo con otro (mismo GLB, distinto tamaño). */
+const sameModel={gul:'ghoul'};
+preload('zombie','./models/zombi/zombi.glb');
+preload('ghoul','./models/necrofago/necrofago.glb');
+preload('gravedigger','./models/sepulturero/sepulturero.glb');
+preload('wraith','./models/espectro/espectro.glb');
+preload('mourner','./models/planidera/planidera.glb');
+preload('crow','./models/cuervo/cuervo.glb');
 preload('bat','./models/murcielago5/murcielago5.glb');
 preload('skeleton','./models/esqueleto/esqueleto.glb');
 preload('tirador','./models/arquero/arquero.glb');
@@ -406,7 +446,7 @@ preload('mago','./models/mago/mago.glb');
 
 /** Modelo GLB para ese tipo, o null si no hay (o aún no ha cargado). `helpers` trae piezas de models3d.js. */
 export function glbCreature(kind,helpers){
-  const data=loaded.get(kind);
+  const data=loaded.get(sameModel[kind]||kind);
   return data&&builders[kind]?builders[kind](data,helpers):null;
 }
 

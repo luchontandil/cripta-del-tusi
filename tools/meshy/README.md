@@ -12,3 +12,6 @@ cp <repo>/tools/meshy/*.mjs ~/ext/gltf/ && cd ~/ext/gltf
   `walking_armature` del rig, textura 512 px webp, ojos rojo brasa como brillo, `resample` + meshopt.
 - `murcielago.mjs <entrada.glb> <salida.glb> <previa.png>`: sin rig. Quita el cian de la textura, ojos magenta como
   brillo, 512 px webp + meshopt. Ajusta los umbrales de color a cada modelo.
+- `enemigo.mjs <entrada.glb> <salida.glb> <matizMín> <matizMáx> [walk.glb]`: enemigos del Cementerio. Con `walk.glb`, junta
+  los clips del `animate` (idle/attack/hit/death) con el andar del rig. Ojos como brillo por matiz; `SAT=` ajusta la
+  saturación mínima (0,12 para el cian claro del espectro, 0,45–0,5 si el óxido o la sangre se encienden).

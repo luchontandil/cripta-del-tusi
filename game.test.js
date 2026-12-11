@@ -59,7 +59,8 @@ test('valida turno, ruta, puntos, visibilidad y escalado',()=>{
   assert.throws(()=>act(s,'p0',{type:'skill',skill:2,pos:enemy.pos}),/puntos/);
   assert.ok(encounter(3,4).length>encounter(3,1).length);
   assert.ok(encounter(5,1)[0].hp>encounter(1,1)[0].hp);
-  assert.ok(encounter(1,2)[0].hp>=14&&encounter(1,2)[0].damage>=4);
+  // El primero del piso 1 es un necrófago (frágil: 80 % de vida).
+  assert.ok(encounter(1,2)[0].hp>=12&&encounter(1,2)[0].damage>=4);
   assert.ok(encounter(1,1)[0].hp<encounter(1,2)[0].hp);
 });
 test('la vulnerabilidad se aplica a otro atacante y el clérigo cura a un aliado',()=>{
@@ -92,7 +93,7 @@ test('los jefes no usan glifos',()=>{
   act(s,'p0',{type:'next'},rng);
   enterCombat(s);
   const boss=s.units.find(u=>u.boss);
-  assert.equal(boss.look,'umbralking');
+  assert.equal(boss.look,'mourner');
   for(let i=0;i<20&&s.units[s.turn].enemy;i++)timeout(s);
   assert.equal(s.glyphs.length,0);
 });
@@ -823,7 +824,7 @@ test('cada acto tiene su ambientación, su fauna y salas generadas al azar',()=>
   assert.deepEqual(actBiomes,['graveyard','crypt','crypt']);
   const looks=act=>new Set(Array.from({length:8},(_,i)=>encounter(actStart(act)+1+i,4,{elite:i%3===0})).flat().map(u=>u.look));
   const [graveyard,crypt,arcane]=[looks(1),looks(2),looks(3)];
-  assert.ok(graveyard.has('skeleton')&&graveyard.has('bat'));
+  for(const look of ['zombie','ghoul','skeleton','wraith','gul','crow'])assert.ok(graveyard.has(look),look);
   assert.ok(crypt.has('skeleton')&&crypt.has('slime'));
   assert.ok(arcane.has('slime')&&arcane.has('skull'));
   // Nada de la Jungla ni del Infierno (eliminados).
@@ -2282,4 +2283,96 @@ test('Mejoras por nivel de las habilidades sin daño (rangos)',()=>{
   assert.deepEqual([1,2,3].map(r=>o(at('sombra','Concentración',r)).casts),[1,1,2]);
   // La plantilla de la clase no cambia.
   assert.equal(o(classes.guardia.skills.find(k=>k[0]==='Furia')).value,20);
+});
+
+// ───────────── Cementerio (docs/actos.md §3) ─────────────
+/** Prepara un duelo: un héroe y un enemigo de la especie dada, en la fila 3, y da el turno al enemigo. */
+function graveyardDuel(look,{gap=1,classes:kinds=['guardia']}={}){
+  const s=battle(...kinds);
+  s.walls=[];s.traps=[];
+  const heroes=s.units.filter(u=>!u.enemy);
+  const foes=s.units.filter(u=>u.enemy);
+  const foe=foes[0];
+  for(const other of foes.slice(1))other.hp=0;
+  const row=3*s.width;
+  heroes.forEach((h,i)=>{h.pos=row+6+i*s.width;});
+  foe.look=look;foe.pos=row+6-gap;foe.cd=0;foe.range=monsterTraits[look]?.range||1;
+  return {s,hero:heroes[0],foe,heroes};
+}
+function foeTurn(s,foe){s.turn=s.units.indexOf(foe);_test.beginTurn(s);timeout(s);if(s.enemyPlan===foe.id)timeout(s);}
+test('zombi: Mordisco infecto pudre las curas y al morir deja una nube que envenena',()=>{
+  const {s,hero,foe}=graveyardDuel('zombie');
+  foeTurn(s,foe);
+  assert.ok(hero.effects.rot,'queda podrido');
+  // Con podredumbre, el robo de vida de una habilidad cura la mitad.
+  hero.hp=10;foe.hp=1;foe.max=40;foe.stats.ward=0;
+  hit(s,hero,foe,50);
+  assert.equal(foe.hp,0);
+  assert.deepEqual(s.rotClouds[0].cells,[foe.pos]);
+  _test.move(s,hero,[foe.pos],false);
+  assert.ok(hero.effects.poison,'la nube envenena al pisarla');
+  for(let i=0;i<10&&s.rotClouds.length;i++)_test.beginTurn(s);
+  assert.equal(s.rotClouds.length,0,'la nube dura una ronda');
+});
+test('necrófago: salta junto al héroe más herido y se da un festín si está por debajo de la mitad',()=>{
+  const {s,heroes,foe}=graveyardDuel('ghoul',{gap:4,classes:['guardia','tirador']});
+  const weak=heroes[1];weak.hp=Math.floor(weak.max/3);
+  foe.hp=5;foe.max=40;
+  foeTurn(s,foe);
+  assert.equal(distance(s,foe.pos,weak.pos),1,'cae junto al más débil');
+  assert.ok(foe.hp>5,'se cura con el festín');
+});
+test('espectro: atraviesa obstáculos, resiste lo físico y su Lamento quita PM a los pegados',()=>{
+  const {s,heroes,foe}=graveyardDuel('wraith',{gap:3,classes:['guardia','tirador']});
+  // Atraviesa un muro entero (y a otra unidad), pero no acaba encima.
+  s.walls=[foe.pos+1,foe.pos+1-s.width,foe.pos+1+s.width];
+  const route=paths(s,foe,3);
+  assert.ok(route.has(foe.pos+2),'cruza el muro');
+  assert.ok(!route.has(foe.pos+1),'no se para en el muro');
+  assert.equal(monsterTraits.wraith.resist.physical,50);
+  s.walls=[];
+  foeTurn(s,foe);
+  assert.ok(heroes.every(h=>h.effects.slow?.value>=1),'−1 PM al objetivo y a su vecino');
+});
+test('cuervo: Ojos fuera quita alcance y Bandada llama a otro cuervo',()=>{
+  const {s,hero,foe}=graveyardDuel('crow',{gap:2,classes:['tirador']});
+  const before=s.units.filter(u=>u.look==='crow'&&u.hp>0).length;
+  foeTurn(s,foe);
+  assert.equal(s.units.filter(u=>u.look==='crow'&&u.hp>0).length,before+1);
+  assert.equal(hero.effects.peck?.value,1);
+  const bow=[...classes.tirador.skills[0]];bow[2]=4;
+  const far=hero.pos-4;
+  s.walls=[];s.turn=s.units.indexOf(hero);s.ap=6;
+  assert.equal(hasRange(s,hero,far,bow),false,'a su alcance máximo ya no llega');
+  assert.equal(hasRange(s,hero,far+1,bow),true);
+});
+test('Sepulturero: exhuma zombis de las tumbas, entierra a un héroe y se acoraza junto a una lápida',()=>{
+  const {s,hero,foe:boss}=graveyardDuel('gravedigger',{gap:2});
+  boss.boss=true;boss.cycle=0;
+  s.traps=[{pos:boss.pos-2*s.width,kind:'gas'}];
+  foeTurn(s,boss);
+  const zombies=s.units.filter(u=>u.look==='zombie'&&u.minion===boss.id&&u.hp>0);
+  assert.equal(zombies.length,2);
+  assert.ok(zombies.some(z=>distance(s,z.pos,s.traps[0].pos)<=1),'salen de la tumba');
+  boss.cycle=1;boss.pos=hero.pos-2;
+  for(const z of zombies)z.hp=0;
+  foeTurn(s,boss);
+  assert.ok(hero.effects.buried);
+  assert.equal(turnMp(hero),0,'enterrado no se mueve');
+  s.walls=[boss.pos-s.width];
+  _test.beginTurn(s);
+  s.turn=s.units.indexOf(boss);_test.beginTurn(s);
+  assert.equal(boss.effects.graveWard?.value,4);
+});
+test('Plañidera: el Lamento fúnebre quita PM a todo el grupo y la Posesión levanta a un caído',()=>{
+  const {s,heroes,foe:boss}=graveyardDuel('mourner',{gap:3,classes:['guardia','tirador']});
+  boss.boss=true;boss.cycle=0;
+  foeTurn(s,boss);
+  assert.ok(heroes.every(h=>h.effects.slow?.value>=1));
+  const corpse=s.units.find(u=>u.enemy&&u!==boss);
+  corpse.hp=0;corpse.look='skeleton';corpse.pos=boss.pos-s.width;
+  boss.cycle=1;
+  foeTurn(s,boss);
+  assert.ok(corpse.possessed);
+  assert.ok(s.units.some(u=>u.look==='skeleton'&&u.hp>0&&u.minion===boss.id));
 });

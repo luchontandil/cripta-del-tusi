@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=276';
-import {teamTint} from './engine.js?v=276';
-import {glbProp} from './glbmodels.js?v=276';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=277';
+import {teamTint} from './engine.js?v=277';
+import {glbProp} from './glbmodels.js?v=277';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -392,6 +392,30 @@ function buildOpenGround(stage,state,info,mode){
   const GRAVES=4.2;                                                  // ancho de la franja de tumbas
   // Lado de la cámara (que mira desde +X+Z): ahí nada alto, que taparía el tablero; solo tumbas, matorrales y valla.
   const front=(x,z)=>z>maxZ+.3||x>maxX+.3;
+  // Sala de la Plañidera (jefa final del acto): al fondo, la entrada del mausoleo que lleva a la Cripta, más grande que
+  // los panteones y con un brillo dorado en la puerta (luz cálida y un velo aditivo).
+  if(state.units?.some(u=>u.look==='mourner')){
+    const x=(minX+maxX)/2,z=minZ-3.4,k=1.5;
+    blocked.push({x,z,r:3.2});
+    const g=new T.Group();g.position.set(x,0,z);g.scale.setScalar(k);stage.add(g);
+    const model=glbProp('panteon');
+    // Sin paneles planos: una luz cálida dentro (ilumina el interior y sale por la puerta), un halo suave en el vano
+    // (sprite con degradado radial) y un charco de luz en el suelo delante de la puerta.
+    const box=model?new T.Box3().setFromObject(model):new T.Box3(new T.Vector3(-.9,0,-1.1),new T.Vector3(.9,2,1.1));
+    const size=box.getSize(new T.Vector3()),front=box.max.z;
+    if(model)g.add(model);else{piece(g,'cube',P.stone,0,1,0,1.8,2,2.2);piece(g,'cube',P.stoneDark,0,2.1,0,2,.25,2.4);}
+    const soft=document.createElement('canvas');soft.width=soft.height=64;
+    const sg=soft.getContext('2d'),grad=sg.createRadialGradient(32,32,0,32,32,32);
+    grad.addColorStop(0,'rgba(255,214,130,1)');grad.addColorStop(.35,'rgba(255,170,60,.45)');grad.addColorStop(1,'rgba(255,150,40,0)');
+    sg.fillStyle=grad;sg.fillRect(0,0,64,64);
+    const softTex=new T.CanvasTexture(soft);
+    const halo=new T.Sprite(new T.SpriteMaterial({map:softTex,color:'#ffcf7a',transparent:true,opacity:.55,depthWrite:false,blending:T.AdditiveBlending}));
+    halo.scale.set(size.x*.5,size.y*.45,1);halo.position.set(0,size.y*.25,front-.05);g.add(halo);
+    const pool=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:softTex,color:'#ffb84d',transparent:true,opacity:.35,depthWrite:false,blending:T.AdditiveBlending}));
+    pool.scale.set(size.x*.55,1,size.z*.6);pool.position.set(0,.02,front+size.z*.25);g.add(pool);
+    const inside=new T.PointLight('#ffb347',5,size.x*2.2,1.4);inside.position.set(0,size.y*.25,front-size.z*.3);g.add(inside);
+    const spill=new T.PointLight('#ffbf55',3,4,1.8);spill.position.set(0,size.y*.2,front+.4);g.add(spill);
+  }
   // Panteones (1 o 2): al fondo de la franja de tumbas, con la puerta hacia el tablero (girados de 90 en 90°).
   for(let i=0,n=0;i<30&&n<1+(R(3001)<.5?1:0);i++){
     const a=R(3010+i)*Math.PI*2,x=Math.cos(a)*(radius+2.5),z=Math.sin(a)*(radius+2.5);
@@ -1039,7 +1063,18 @@ export function createIso(mount,onCell){
           exposed.push([coord.x-.55,coord.z]);
         }
       }
-      if(state.water?.includes(pos)){
+      if(open&&state.water?.includes(pos)){
+        // Cementerio: las casillas de «líquido» son tumbas abiertas (no se pisan, no tapan la visión; de ellas exhuma el
+        // Sepulturero). Fosa oscura con borde de tierra, montón de tierra a un lado y lápida a la cabecera.
+        const grave=new T.Group(),along=random(state.mapSeed,pos+31)<.5;
+        grave.position.set(coord.x,0,coord.z);grave.rotation.y=along?0:Math.PI/2;stage.add(grave);
+        piece(grave,'cube','#0b0a08',0,.012,0,.5,.02,.82);
+        for(const [x,z,sx,sz] of [[-.29,0,.1,.92],[.29,0,.1,.92],[0,-.44,.5,.08],[0,.44,.5,.08]])
+          piece(grave,'cube','#3d2f22',x,.03,z,sx,.06,sz).receiveShadow=true;
+        const mound=piece(grave,'orb','#4a3a29',.36,.02,.08,.26,.16,.5);mound.castShadow=true;
+        const stone=glbProp('lapida');
+        if(stone){stone.scale.setScalar(.6);stone.position.set(0,0,-.47);grave.add(stone);}
+      }else if(state.water?.includes(pos)){
         // Hundimos la losa y ponemos la superficie del agua encima.
         piece(stage,'cube','#08131d',coord.x,-.2,coord.z,1,.1,1);
         piece(stage,'cube','#1f3a44',coord.x,-.12,coord.z,.98,.04,.98);

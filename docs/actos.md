@@ -41,8 +41,12 @@ resistencias, armadura, robo de vida…). Los pasivos nuevos se añaden ahí. La
 Lamento del espectro −1 PM al objetivo y a los pegados; nube de Carne podrida 1 ronda (veneno 2 + piso/4); Festín cura la
 mitad del daño; Bandada hasta 4 cuervos; Exhumar cada 3 ciclos desde las tumbas con miasma (si no, junto al jefe); Enterrar
 deja 0 PM un turno; +4 de armadura junto a lápida o tumba; Lamento fúnebre −1 PM al grupo cada 2 ciclos; Posesión levanta
-como invocación a un zombi, necrófago o esqueleto caído (si no hay, un zombi). Pendiente: *Recomponerse* del esqueleto y
-*Chillido* del murciélago (no salen en el Cementerio por ahora).
+como invocación a un zombi, necrófago o esqueleto caído (si no hay, un zombi). Ajustes del 11/12/2026: los enemigos **no** cruzan a sus
+aliados: si uno les tapa el camino, rodean por casillas libres hasta donde pueden (antes se quedaban quietos); y buscan a los héroes invisibles (van a donde los vieron por última vez);
+*Recomponerse* se descarta: el esqueleto tiene *Huesos tercos* (+6 % de vida al empezar su turno); las casillas de
+«líquido» del Cementerio son **tumbas abiertas** (no hay agua); Exhumar cada 5 turnos y solo sin zombis vivos; la sala de la
+Plañidera tiene al fondo la entrada del mausoleo con luz **dorada** saliendo de dentro (nada de runas violetas ni paneles planos). El murciélago (modelo
+viejo, se rehará) pasa al Acto 2, dentro de la Cripta. Iconos de habilidades enemigas: más adelante.
 
 **Ambiente** (conceptos 1 y 2): noche, niebla baja, luz fría con faroles y velas cálidas. Suelo de **hierba oscura, barro
 y caminos de losas rotas** (tileset `graveyard.png`, mismo formato de 12 suelos + 4 bordes). El borde del tablero es una

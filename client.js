@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=276';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=276';
-import {setupSfx} from './music.js?v=276';
-import {icon} from './icons.js?v=276';
-import {openMapEditor} from './mapeditor.js?v=276';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=277';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=277';
+import {setupSfx} from './music.js?v=277';
+import {icon} from './icons.js?v=277';
+import {openMapEditor} from './mapeditor.js?v=277';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=276').then(({createIso})=>{
+import('./isometric.js?v=277').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=276',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=277',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -924,8 +924,9 @@ function terrainNodes(pos){
   const trap=state.traps?.find(t=>t.pos===pos);
   if(trap)return [h('div','tip-glyph terrain-'+trap.kind,icon(trap.kind),h('div',null,h('strong',null,trapInfo[trap.kind].name),h('p',null,trapInfo[trap.kind].description(state.floor)),h('small',null,'Afecta a héroes y monstruos')))];
   if(state.water?.includes(pos)){
-    const liquid='Agua';
-    return [h('div','tip-glyph terrain-water',icon('water'),h('div',null,h('strong',null,liquid),h('p',null,'No se puede cruzar, pero no bloquea la línea de visión.')))];
+    // En el Cementerio las casillas de líquido son tumbas abiertas (de ellas exhuma zombis el Sepulturero).
+    const grave=state.biome==='graveyard';
+    return [h('div','tip-glyph terrain-water',icon('water'),h('div',null,h('strong',null,grave?'Tumba abierta':'Agua'),h('p',null,'No se puede cruzar, pero no bloquea la línea de visión.'+(grave?' De ellas salen los zombis del Sepulturero.':''))))];
   }
   return [];
 }
@@ -2759,7 +2760,7 @@ function drawBoard(turn,walking,skill){
     cell.style.setProperty('--tile',shades[shadesIndex]);
     cell.className=['cell',voidCell&&'void',wall&&'wall',water&&'water',trap&&'trap trap-'+trap.kind,path&&'walk',blocked&&'no-sight',castRange&&'cast-range',aim&&'aim',glyph&&'glyph-'+glyph.kind,glyph?.warn&&'warn',guardZone&&'guard-zone',snare].filter(Boolean).join(' ');
     if(voidCell){cell.disabled=true;cell.setAttribute('aria-hidden','true');}
-    cell.setAttribute('aria-label',(unit?.name||(wall?'Muro':water?'Agua':trap?trapInfo[trap.kind].name:'Casilla'))+' '+(pos%state.width+1)+', '+(Math.floor(pos/state.width)+1));
+    cell.setAttribute('aria-label',(unit?.name||(wall?'Muro':water?(state.biome==='graveyard'?'Tumba abierta':'Agua'):trap?trapInfo[trap.kind].name:'Casilla'))+' '+(pos%state.width+1)+', '+(Math.floor(pos/state.width)+1));
     if(path){
       cell.onpointerenter=cell.onfocus=()=>{
         paintPath(path,turn.pos);

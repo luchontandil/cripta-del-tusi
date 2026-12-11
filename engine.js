@@ -828,7 +828,7 @@ const fauna=[
 /** Jefes: dos por acto (a mitad y al final), con sus poderes. `act`: el acto donde aparecen normalmente. */
 export const bosses={
   gravedigger:{name:'El Sepulturero',act:1,range:1,initiative:10,hp:1.1,
-    powers:'Enterrar: hunde a un héroe en la tierra (no se mueve en su próximo turno). Exhumar: levanta 2 zombis de las tumbas. Junto a una lápida o tumba tiene +4 de armadura.'},
+    powers:'Enterrar: hunde a un héroe en la tierra (no se mueve en su próximo turno). Exhumar: cada 5 turnos, si no le quedan zombis, levanta 2 de las tumbas abiertas. Junto a una lápida o tumba tiene +4 de armadura.'},
   mourner:{name:'La Plañidera',act:1,range:4,initiative:14,hp:1.2,element:'ice',
     powers:'Lamento fúnebre: −1 PM a todo el grupo. Posesión: levanta a un zombi, necrófago o esqueleto caído. Incorpórea: atraviesa obstáculos y unidades y recibe la mitad de daño físico.'},
   oracle:{name:'Oráculo de Ceniza',act:3,range:4,initiative:16,hp:1,element:'fire',powers:'Mirada ardiente a distancia.'},
@@ -842,7 +842,7 @@ export const monsterTraits={
   bat:{movement:1,initiative:9,hamstring:true,resist:{lightning:-30,physical:-15}},
   // Calavera: quita PA solo con su Maldición (cada 3 turnos), no con cada golpe; alcance algo menor.
   skull:{element:'magic',range:5,resist:{chaos:60,magic:30,physical:20}},
-  skeleton:{ward:2,initiative:7,resist:{chaos:50,ice:30,fire:-25}},
+  skeleton:{ward:2,initiative:7,regen:.06,resist:{chaos:50,ice:30,fire:-25}},
   worm:{ward:2,resist:{physical:15,ice:-25}},
   slimeking:{ward:2,resist:{physical:30,lightning:-30}},
   slime:{resist:{physical:25,fire:-25}},
@@ -855,6 +855,7 @@ export const monsterTraits={
 };
 /** Rasgos pasivos de los monstruos: siempre activos y visibles en su ficha. */
 export const monsterPassives={
+  skeleton:{name:'Huesos tercos',text:'Recupera un 6 % de su vida al empezar cada uno de sus turnos.'},
   zombie:{name:'Carne podrida',text:'Al morir deja una nube durante una ronda: quien la pise o empiece su turno en ella se envenena.'},
   ghoul:{name:'Festín',text:'Se cura la mitad del daño que hace a un héroe por debajo de la mitad de vida.'},
   gul:{name:'Festín',text:'Se cura la mitad del daño que hace a un héroe por debajo de la mitad de vida.'},
@@ -919,7 +920,7 @@ function monster(species,id,floor,{ranged=false,elite=false,solo=false}={}){
   const trait=monsterTraits[species]||{};
   const factor=(ranged?.75:elite?1.15:1)*(solo?.85:1);
   const hp=Math.round((12+4*floor)*factor*(trait.hp||1));   // (antes 16+4·piso: los primeros combates se alargaban con la IA nueva)
-  return {id,name:monsterNames[species],look:species,boss:false,elite,enemy:true,resist:{...(trait.resist||{})},
+  return {id,name:monsterNames[species],look:species,boss:false,elite,enemy:true,resist:{...(trait.resist||{})},regen:trait.regen||0,
     initiative:trait.initiative||(ranged?11:6),range:trait.range||(ranged?6:1),hp,
     damage:Math.max(1,Math.round((ranged?2+floor:3+floor)*(solo?.85:1))),
     // Armadura en puntos: la de su especie, +2 si es élite y +2 cada 8 pisos (al principio, casi nada).
@@ -1556,12 +1557,15 @@ function hazardFor(s,unit,pos){
  * Caminos desde la unidad a cada casilla alcanzable en «limit» pasos. Entre los caminos posibles elige el que pisa
  * menos trampas visibles y, a igualdad, el más corto (aunque dé un rodeo, si le llegan los PM).
  */
-export function paths(s,unit,limit) {
+/** Caminos de una unidad hasta `limit` pasos. `throughAllies`: solo para planear hacia dónde ir (los enemigos no cruzan
+ *  a sus aliados al moverse, pero así saben qué hueco buscar aunque un aliado tape el camino más corto). */
+export function paths(s,unit,limit,throughAllies=false) {
   if(!onBoard(s,unit.pos))return new Map();
   const occupied=new Set([...s.walls,...(s.water||[]),...s.units.filter(alive).map(u=>u.pos)]);
   // Incorpóreos (espectro, Plañidera): cruzan obstáculos y unidades, pero no pueden acabar encima.
   const ghost=ethereal(unit);
-  const blocked=ghost?new Set():occupied;
+  const crowd=!ghost&&throughAllies;
+  const blocked=ghost?new Set():crowd?new Set([...s.walls,...(s.water||[]),...s.units.filter(u=>alive(u)&&!u.enemy).map(u=>u.pos)]):occupied;
   const best=new Map([[unit.pos,{h:0,path:[]}]]);
   let frontier=[{pos:unit.pos,h:0,path:[]}];
   for(let step=0;step<limit&&frontier.length;step++){
@@ -1580,7 +1584,7 @@ export function paths(s,unit,limit) {
     frontier=[...next.values()];
   }
   best.delete(unit.pos);
-  if(ghost)for(const pos of occupied)best.delete(pos);
+  if(ghost||crowd)for(const pos of occupied)best.delete(pos);
   return new Map([...best].map(([pos,{path}])=>[pos,path]));
 }
 export const reachable=(s,unit,limit)=>new Map([...paths(s,unit,limit)].map(([pos,path])=>[pos,path.length]));
@@ -1671,7 +1675,7 @@ function rotCheck(s,unit){
 /** Sepulturero: +4 de armadura mientras esté pegado a una lápida o tumba (obstáculo o tumba abierta). */
 function graveCheck(s,unit){
   if(unit?.look!=='gravedigger')return;
-  const near=adjacent(s,unit.pos).some(p=>s.walls.includes(p)||s.traps?.some(t=>t.pos===p&&t.kind==='gas'));
+  const near=adjacent(s,unit.pos).some(p=>s.walls.includes(p)||s.water?.includes(p)||s.traps?.some(t=>t.pos===p&&t.kind==='gas'));
   if(near)unit.effects.graveWard={value:4,turns:99};else delete unit.effects.graveWard;
 }
 /** Al morir un invocador, sus invocaciones se deshacen con él. */
@@ -1817,6 +1821,12 @@ function beginTurn(s) {
   // Nubes de podredumbre: duran una ronda y envenenan a quien empiece el turno dentro.
   if(s.rotClouds?.length){for(const z of s.rotClouds)z.left--;s.rotClouds=s.rotClouds.filter(z=>z.left>0);rotCheck(s,u);}
   graveCheck(s,u);
+  // Huesos tercos (esqueleto): recupera un poco de vida al empezar su turno.
+  const regen=u.enemy&&alive(u)&&u.regen;
+  if(regen&&u.hp<u.max){
+    const amount=Math.min(u.max-u.hp,Math.max(1,Math.round(u.max*regen)));
+    u.hp+=amount;emit(s,{kind:'heal',unit:u.id,from:u.pos,pos:u.pos,amount});note(s,u.name+' se recompone: +'+amount+' PV.');
+  }
   applyGlyphs(s,u,-1);
 }
 /** Congelamiento: dura 2 turnos del lanzador (uno más con Expansión de dominio). */
@@ -2039,6 +2049,9 @@ const hazardsOn=(s,path)=>trapsOn(s,path)+path.filter(pos=>s.glyphs?.some(g=>g.w
 export const archetypeOf=unit=>unit.range>1?'ranged':'melee';
 export function planEnemy(s,unit,heroes){
   const routes=paths(s,unit,s.width*s.height);
+  // Para elegir destino, como si sus aliados no estorbaran: si un aliado tapa el paso, no se rinde; se acerca por
+  // casillas libres hasta donde pueda (los de atrás se atascaban tras los de delante o tras las invocaciones del jefe).
+  const plans=paths(s,unit,s.width*s.height,true);
   const ranged=archetypeOf(unit)==='ranged';
   const firing=[];
   for(const [pos,path] of [[unit.pos,[]],...routes]){
@@ -2054,17 +2067,44 @@ export function planEnemy(s,unit,heroes){
   }
   const local=firing.filter(option=>option.path.length<=s.mp).sort((a,b)=>b.score-a.score);
   if(local.length)return local[0].path;
+  // Sin ataque posible este turno: destinos de ataque contando con que los aliados se apartarán.
+  if(!firing.length)for(const [pos,path] of plans){
+    if(!free(s,pos)||!attackOptions(s,unit,heroes,pos).length)continue;
+    firing.push({path,score:0});
+  }
   const approach=firing.sort((a,b)=>(a.path.length+hazardsOn(s,a.path)*8)-(b.path.length+hazardsOn(s,b.path)*8)||b.score-a.score)[0];
   if(approach){
     // Avanza sin detenerse sobre una trampa si puede evitarlo.
     let step=approach.path.slice(0,s.mp);
     while(step.length&&hazardsOn(s,[step.at(-1)]))step=step.slice(0,-1);
-    return step;
+    if(step.length&&step.every(p=>free(s,p)))return step;
+    // Un aliado tapa el camino: va a la casilla libre a su alcance (sin cruzar a nadie) que más le acerque al destino.
+    const goal=approach.path.at(-1);
+    const best=[...routes].filter(([,path])=>path.length<=s.mp&&!hazardsOn(s,path))
+      .sort(([a,pa],[b,pb])=>distance(s,a,goal)-distance(s,b,goal)||pa.length-pb.length)[0];
+    return best&&distance(s,best[0],goal)<distance(s,unit.pos,goal)?best[1]:[];
   }
   const nearest=pos=>Math.min(...heroes.map(hero=>distance(s,pos,hero.pos)));
   const available=[...routes].filter(([pos,path])=>path.length<=s.mp&&nearest(pos)<nearest(unit.pos)&&!hazardsOn(s,path));
   available.sort(([a,pa],[b,pb])=>nearest(a)-nearest(b)||pa.length-pb.length);
   return available[0]?.[1]||[];
+}
+/**
+ * Rastro de los héroes que se esconden (invisibilidad, humo): los enemigos van a la última casilla donde los vieron y,
+ * una vez allí, los rastrean hasta su posición real. Devuelve el trozo de camino de este turno, o [].
+ */
+function seekHidden(s,unit){
+  const hidden=s.units.filter(u=>!u.enemy&&alive(u)&&hiddenUnit(s,u));
+  if(!hidden.length||s.mp<=0)return [];
+  const goals=hidden.map(h=>{const seen=s.lastSeen?.[h.id];return seen!=null&&distance(s,unit.pos,seen)>1?seen:h.pos;});
+  const near=pos=>Math.min(...goals.map(g=>distance(s,pos,g)));
+  const options=[...paths(s,unit,s.mp)].filter(([pos,path])=>near(pos)<near(unit.pos)&&!hazardsOn(s,path));
+  options.sort(([a,pa],[b,pb])=>near(a)-near(b)||pa.length-pb.length);
+  return options[0]?.[1]||[];
+}
+/** Apunta dónde se vio por última vez a cada héroe visible (para buscarlo si se esconde). */
+function spotHeroes(s){
+  for(const h of s.units)if(!h.enemy&&alive(h)&&!hiddenUnit(s,h))(s.lastSeen||={})[h.id]=h.pos;
 }
 /**
  * Tras atacar, los de distancia (y los murciélagos) se alejan con el movimiento que les quede:
@@ -2430,6 +2470,7 @@ export function tick(s,rng=Math.random) {
     if(unit.dummy){advance(s,rng);return true;}
     // Los héroes invisibles (Capa, Huida magistral, Bomba de humo) no se pueden elegir como objetivo.
     const heroes=s.units.filter(u=>!u.enemy&&alive(u)&&!hiddenUnit(s,u));
+    spotHeroes(s);
     if(!s.enemyPlan){
       if(unit.boss){
         // Los jefes ya no usan glifos (castGlyph queda sin uso por si se recupera).
@@ -2446,6 +2487,11 @@ export function tick(s,rng=Math.random) {
         return true;
       }
       const route=planEnemy(s,unit,heroes);
+      if(!route.length){
+        // Nadie a quien llegar (héroes invisibles o en el humo): va a buscarlos.
+        const search=seekHidden(s,unit);
+        if(search.length)route.push(...search);
+      }
       if(route.length){
         move(s,unit,route);
         s.enemyPlan=unit.id;
@@ -2621,17 +2667,18 @@ function bossPower(s,boss,heroes,rng){
   const cycle=boss.cycle||0;
   const near=[...alivePlayers].sort((a,b)=>distance(s,boss.pos,a.pos)-distance(s,boss.pos,b.pos));
   if(boss.look==='gravedigger'){
-    // Exhumar (ciclos 0, 3, 6…): 2 zombis de las tumbas abiertas (o de su alrededor), como mucho 4 a la vez.
+    // Exhumar (ciclos 0, 5, 10…): 2 zombis de las tumbas abiertas (casillas de «líquido» del Cementerio, o tumbas con
+    // miasma; si no hay, junto a él), y solo si no le queda ninguno vivo. Antes, cada 3 ciclos: llenaba la sala.
     const minions=s.units.filter(u=>alive(u)&&u.minion===boss.id);
-    if(cycle%3===0&&minions.length<3){
-      const graves=(s.traps||[]).filter(t=>t.kind==='gas').map(t=>t.pos);
+    if(cycle%5===0&&!minions.length){
+      const graves=[...(s.water||[]),...(s.traps||[]).filter(t=>t.kind==='gas').map(t=>t.pos)];
       emit(s,{kind:'spell',effect:'push',actor:boss.id,from:boss.pos,pos:boss.pos,area:[boss.pos]});
       note(s,'El Sepulturero exhuma a los muertos.');
       summon(s,boss,'zombie',2,graves.length?graves:[boss.pos]);
       return false;
     }
-    // Enterrar (ciclos 1, 4…): el héroe más cercano a 3 casillas o menos no se mueve en su próximo turno.
-    const target=cycle%3===1&&near.find(h=>distance(s,boss.pos,h.pos)<=3);
+    // Enterrar (ciclos 2, 5…, cuando no exhuma): el héroe más cercano a 3 casillas o menos no se mueve en su próximo turno.
+    const target=cycle%3===2&&near.find(h=>distance(s,boss.pos,h.pos)<=3);
     if(target){
       emit(s,{kind:'spell',effect:'slow',actor:boss.id,from:boss.pos,pos:target.pos});
       effect(target,'buried',1,1);

@@ -14,7 +14,7 @@ function battle(...classes) {
   for(const u of s.units.filter(u=>u.enemy&&!u.boss)){
     const fresh=monsterTraits[u.look]||{};
     if(u.variant){u.variant=null;u.drain=u.hamstring=false;u.lifesteal=0;}
-    u.resist={};
+    u.resist={};u.regen=0;
     u.stats.ward=(fresh.ward||0)+(u.elite?2:0);u.stats.movement=fresh.movement||0;
   }
   return s;
@@ -2346,23 +2346,54 @@ test('cuervo: Ojos fuera quita alcance y Bandada llama a otro cuervo',()=>{
   assert.equal(hasRange(s,hero,far,bow),false,'a su alcance máximo ya no llega');
   assert.equal(hasRange(s,hero,far+1,bow),true);
 });
-test('Sepulturero: exhuma zombis de las tumbas, entierra a un héroe y se acoraza junto a una lápida',()=>{
+test('Sepulturero: exhuma zombis de las tumbas abiertas cada 5 turnos, entierra a un héroe y se acoraza junto a una tumba',()=>{
   const {s,hero,foe:boss}=graveyardDuel('gravedigger',{gap:2});
   boss.boss=true;boss.cycle=0;
-  s.traps=[{pos:boss.pos-2*s.width,kind:'gas'}];
+  s.water=[boss.pos-2*s.width];
   foeTurn(s,boss);
   const zombies=s.units.filter(u=>u.look==='zombie'&&u.minion===boss.id&&u.hp>0);
   assert.equal(zombies.length,2);
-  assert.ok(zombies.some(z=>distance(s,z.pos,s.traps[0].pos)<=1),'salen de la tumba');
-  boss.cycle=1;boss.pos=hero.pos-2;
+  assert.ok(zombies.some(z=>distance(s,z.pos,s.water[0])<=1),'salen de la tumba abierta');
+  // Con zombis vivos no exhuma, ni aunque toque.
+  boss.cycle=5;foeTurn(s,boss);
+  assert.equal(s.units.filter(u=>u.look==='zombie'&&u.minion===boss.id&&u.hp>0).length,2);
   for(const z of zombies)z.hp=0;
+  boss.cycle=2;boss.pos=hero.pos-2;
   foeTurn(s,boss);
   assert.ok(hero.effects.buried);
   assert.equal(turnMp(hero),0,'enterrado no se mueve');
-  s.walls=[boss.pos-s.width];
-  _test.beginTurn(s);
+  s.water=[boss.pos-s.width];
   s.turn=s.units.indexOf(boss);_test.beginTurn(s);
-  assert.equal(boss.effects.graveWard?.value,4);
+  assert.equal(boss.effects.graveWard?.value,4,'junto a una tumba abierta');
+});
+test('esqueleto: recupera un poco de vida al empezar su turno',()=>{
+  const {s,foe}=graveyardDuel('skeleton',{gap:4});
+  foe.regen=monsterTraits.skeleton.regen;foe.max=50;foe.hp=20;
+  s.turn=s.units.indexOf(foe);_test.beginTurn(s);
+  assert.equal(foe.hp,23);
+});
+test('los enemigos no cruzan a sus aliados: rodean por casillas libres y buscan al héroe invisible',()=>{
+  const {s,hero,foe}=graveyardDuel('zombie',{gap:6});
+  // Galería de dos filas: un aliado tapa el camino recto, así que baja a la otra fila y sigue avanzando.
+  const tall=s.height;s.height=2;const row=0,w=s.width;
+  foe.pos=row+2;hero.pos=row+10;
+  const ally={...structuredClone(foe),id:'ally',hp:10,pos:row+3};s.units.push(ally);
+  s.mp=3;
+  const plan=planEnemy(s,foe,[hero]);
+  assert.ok(!plan.includes(ally.pos),'no pasa por encima del aliado');
+  assert.ok(distance(s,plan.at(-1),hero.pos)<distance(s,foe.pos,hero.pos),'se acerca rodeándolo');
+  // Si el aliado cierra el único paso (una sola fila), se queda donde está.
+  s.height=1;assert.deepEqual(planEnemy(s,foe,[hero]),[]);
+  s.height=tall;ally.hp=0;
+  // Invisible: va a la última casilla donde lo vio.
+  s.height=tall;ally.hp=0;
+  s.lastSeen={[hero.id]:row+8};
+  hero.effects.invisible={value:1,turns:2};
+  s.turn=s.units.indexOf(foe);_test.beginTurn(s);
+  s.lastSeen={[hero.id]:row+8};
+  const before=distance(s,foe.pos,row+8);
+  timeout(s);if(s.enemyPlan===foe.id)timeout(s);
+  assert.ok(distance(s,foe.pos,row+8)<before,'se acerca a donde lo vio');
 });
 test('Plañidera: el Lamento fúnebre quita PM a todo el grupo y la Posesión levanta a un caído',()=>{
   const {s,heroes,foe:boss}=graveyardDuel('mourner',{gap:3,classes:['guardia','tirador']});

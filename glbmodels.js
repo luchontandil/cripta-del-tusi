@@ -82,9 +82,7 @@ function tameRootMotion(clip,k){
   return c;
 }
 
-/** (Ya no se usa por defecto: desde el 11/12/2026 cada humanoide tiene su propio reposo, sin el giro de 50° del «0 Idle».
- *  Queda para un clip que lo necesite: `calm:{idle:k}` en riggedCharacter.)
- *  Copia del clip con los giros del tronco (cadera, columna, cuello y cabeza) más calmados: cada fotograma se acerca a la
+/** Copia del clip con los giros del tronco (cadera, columna, cuello y cabeza) más calmados: cada fotograma se acerca a la
  *  postura media de ese hueso y queda en `k` de su giro. El reposo de Meshy («Idle») mira a un lado y a otro girando la
  *  cadera y la cabeza unos 50°; con k = 0,25 se queda en ~12°: respira y se balancea, pero no se da la vuelta. */
 function calmClip(clip,k){
@@ -112,10 +110,14 @@ function calmClip(clip,k){
       qc.fromArray(ic.evaluate(base.times[i]));
       q.fromArray(base.values,i*4);q.premultiply(qc).premultiply(fixed).normalize();q.toArray(base.values,i*4);
     }
-    // Pistas de cintura para abajo: un solo valor, el del fotograma elegido (incluida la posición de la cadera).
+    // Pistas de cintura para abajo: un solo valor, el del fotograma elegido (incluida la posición de la cadera). La cadera
+    // además se endereza (sin su giro en vertical): algunos reposos («Combat Idle») plantan al personaje de perfil.
+    const hq=new T.Quaternion().fromArray(io.evaluate(t0)),fwd=new T.Vector3(0,0,1).applyQuaternion(hq);
+    const face=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),-Math.atan2(fwd.x,fwd.z));
     c.tracks=c.tracks.map(tr=>{
       if(!/^(Hips|LeftUpLeg|LeftLeg|LeftFoot|LeftToeBase|RightUpLeg|RightLeg|RightFoot|RightToeBase)\./.test(tr.name))return tr;
       const v=tr.createInterpolant().evaluate(t0).slice(),n=tr.times.length,out=tr.clone();
+      if(tr.name==='Hips.quaternion')q.fromArray(v).premultiply(face).normalize().toArray(v);
       for(let i=0;i<n;i++)out.values.set(v,i*v.length);
       return out;
     });
@@ -131,8 +133,8 @@ function calmClip(clip,k){
  *  `moves` asigna un tramo de clip a cada acción del juego (model.action.type: draw, sky, toss, focus, shoot…):
  *  {tipo:{clip, from, release, to, at, yaw}}. Reproduce el clip de `from` a `to` (segundos del clip) a la velocidad que
  *  hace coincidir `release` con `at` ms tras empezar (cuando sale la flecha) y gira la figura `yaw` mientras dura.
- *  `calm` = {clip: k}: calma los giros del tronco de ese clip (calmClip); por defecto, el reposo a 0,25. */
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={}}={}){
+ *  `calm` = {clip: k}: calma los giros del tronco de ese clip y lo pone de frente (calmClip); por defecto, el reposo a 0,35. */
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.35}}={}){
   const root=new T.Group(),figure=new T.Group();root.add(figure);
   const model=cloneSkinned(scene);figure.add(model);applyTint(model,tint,tintBand);
   figure.scale.setScalar(size/height);

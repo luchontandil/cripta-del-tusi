@@ -8,4 +8,4 @@
   ojos brasa como máscara de brillo, meshopt. Original: ~8 MB.
 - En el juego (`glbmodels.js`): `AnimationMixer` según el estado (andar, golpe, herido, muerte); la espada y el escudo son
   los del esqueleto procedural (`skeletonGear` en models3d.js) pegados a los huesos `RightHand`/`LeftHand`.
-- Reposo propio (11/12/2026, 3 créditos): catálogo 243 Idle 3, animate `01a26580-2bcc-7268-aa3f-08685df5f0ac`; sustituye al clip `idle` («0 Idle») con `idle.mjs`.
+- Reposo propio (11/12/2026, 6 créditos): catálogo 333 Look Around Dumbfounded, animate `01a26587-3456-72ef-96b9-f91acce8255b` (antes 243 Idle 3, se parecía al de la Valkyria); sustituye al clip `idle` con `idle.mjs`.

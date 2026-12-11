@@ -85,7 +85,7 @@ function tameRootMotion(clip,k){
 /** Copia del clip con los giros del tronco (cadera, columna, cuello y cabeza) más calmados: cada fotograma se acerca a la
  *  postura media de ese hueso y queda en `k` de su giro. El reposo de Meshy («Idle») mira a un lado y a otro girando la
  *  cadera y la cabeza unos 50°; con k = 0,25 se queda en ~12°: respira y se balancea, pero no se da la vuelta. */
-function calmClip(clip,k){
+function calmClip(clip,k,rest=null){
   const c=clip.clone(),q=new T.Quaternion(),mean=new T.Quaternion();
   /** El mismo giro acercado a la media de su pista: queda en `k` de lo que se aparta. */
   const calmed=tr=>{
@@ -118,6 +118,8 @@ function calmClip(clip,k){
       if(!/^(Hips|LeftUpLeg|LeftLeg|LeftFoot|LeftToeBase|RightUpLeg|RightLeg|RightFoot|RightToeBase)\./.test(tr.name))return tr;
       const v=tr.createInterpolant().evaluate(t0).slice(),n=tr.times.length,out=tr.clone();
       if(tr.name==='Hips.quaternion')q.fromArray(v).premultiply(face).normalize().toArray(v);
+      // Centrado en su casilla: la cadera, en horizontal, donde está en la postura de reposo del modelo (`rest`).
+      if(tr.name==='Hips.position'&&rest){v[0]=rest.x;v[2]=rest.z;}
       for(let i=0;i<n;i++)out.values.set(v,i*v.length);
       return out;
     });
@@ -173,7 +175,7 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
   const mixer=new T.AnimationMixer(model),acts={};
   for(let c of clips){
     if(c.name in drift)c=tameRootMotion(c,drift[c.name]);
-    if(c.name in calm)c=calmClip(c,calm[c.name]);
+    if(c.name in calm)c=calmClip(c,calm[c.name],model.getObjectByName('Hips')?.position);
     const a=mixer.clipAction(c);a.timeScale=speeds[c.name]??1;
     if(c.name!=='idle'&&c.name!=='walk'){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true;}
     acts[c.name]=a;

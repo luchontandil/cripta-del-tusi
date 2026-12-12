@@ -152,21 +152,11 @@ Fuente: https://opengameart.org/content/loopable-dungeon-ambience
 ## Impact Sounds e Interface Sounds — Kenney · CC0
 Fuente: https://kenney.nl/assets/impact-sounds · https://kenney.nl/assets/interface-sounds
 
-- `step_1.ogg` ← footstep_concrete_000.ogg
-- `step_2.ogg` ← footstep_concrete_001.ogg
-- `step_3.ogg` ← footstep_concrete_002.ogg
-- `step_4.ogg` ← footstep_concrete_003.ogg
-- `step_5.ogg` ← footstep_concrete_004.ogg
 - `step_wet_1.ogg` ← footstep_grass_000.ogg
 - `step_wet_2.ogg` ← footstep_grass_001.ogg
 - `step_wet_3.ogg` ← footstep_grass_002.ogg
 - `step_wet_4.ogg` ← footstep_grass_003.ogg
 - `step_wet_5.ogg` ← footstep_grass_004.ogg
-- `hit_1.ogg` ← impactPunch_medium_000.ogg
-- `hit_2.ogg` ← impactPunch_medium_001.ogg
-- `hit_3.ogg` ← impactPunch_medium_002.ogg
-- `hit_4.ogg` ← impactPunch_medium_003.ogg
-- `hit_5.ogg` ← impactPunch_medium_004.ogg
 - `armor_1.ogg` ← impactPlate_medium_000.ogg
 - `armor_2.ogg` ← impactPlate_medium_001.ogg
 - `armor_3.ogg` ← impactPlate_medium_002.ogg
@@ -179,10 +169,6 @@ Fuente: https://kenney.nl/assets/impact-sounds · https://kenney.nl/assets/inter
 - `equip_2.ogg` ← impactMetal_light_001.ogg
 - `equip_3.ogg` ← impactMetal_light_002.ogg
 - `equip_4.ogg` ← impactMetal_light_003.ogg
-- `trap_1.ogg` ← impactMining_000.ogg
-- `trap_2.ogg` ← impactMining_001.ogg
-- `trap_3.ogg` ← impactMining_002.ogg
-- `trap_4.ogg` ← impactMining_003.ogg
 - `click_1.ogg` ← click_001.ogg
 - `click_2.ogg` ← click_002.ogg
 - `click_3.ogg` ← click_003.ogg
@@ -240,3 +226,19 @@ No son de dominio público: solo para uso dentro de este juego, no se pueden reu
 - `music_dungeon.ogg` ← «Dungeon Pulse», aportada por el propietario del proyecto (convertida a OGG, normalizada y preparada para repetirse en bucle).
 - `el_lightning_1..3.ogg` ← sfx100v2_thunder_01.ogg (sfx_100_v2, CC0, OpenGameArt) en tres tonos
 - `arcane_1..3.ogg` ← Spell_00.wav, Spell_01.wav, Spell_03.wav (Fantasy Sound Effects Library, Little Robot Sound Factory, CC-BY 3.0)
+
+## Soundza — soundza.com · Soundza Standard License (uso comercial libre, sin atribución obligatoria)
+Descargados el 12-12-2026, recortados, pasados a mono y nivelados con el banco.
+Los marcados *(IA)* se generaron con la IA de Soundza.
+
+- `hit_1.ogg` ← Wet Impact Flesh Hit — https://soundza.com/sound/wet-impact-flesh-hit
+- `hit_2.ogg` ← bullet impact body flesh 05 — https://soundza.com/sound/bullet-impact-body-flesh-05
+- `hit_3.ogg` ← bullet impact body flesh 08 — https://soundza.com/sound/bullet-impact-body-flesh-08
+- `crit_1.ogg` ← Bone Crunch Hit 8 — https://soundza.com/sound/bone-crunch-hit-8
+- `crit_2.ogg` ← Heavy Sword Impact — https://soundza.com/sound/heavy-sword-impact
+- `step_1.ogg`–`step_3.ogg` ← Footstep 4, 1 y 2 (RPG Sound Pack) — https://soundza.com/sound/footstep-4
+- `step_dirt_1.ogg` ← Footstep on Dirt — https://soundza.com/sound/footstep-on-dirt
+- `step_dirt_2.ogg` ← Single Footstep on Dirt 1 — https://soundza.com/sound/single-footstep-on-dirt-1
+- `gas_1.ogg` ← Short Gas Leak — https://soundza.com/sound/short-gas-leak
+- `trap_1.ogg`, `trap_2.ogg` ← estacas de hierro *(IA)*
+- `turn_1.ogg` ← campana grave en una cripta *(IA)*

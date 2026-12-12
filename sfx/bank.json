@@ -1,7 +1,7 @@
 {
 "swing": 4,
 "slash": 5,
-"hit": 5,
+"hit": 3,
 "armor": 5,
 "arrow": 4,
 "arrowhit": 4,
@@ -14,7 +14,7 @@
 "shield": 3,
 "dash": 3,
 "push": 4,
-"trap": 4,
+"trap": 2,
 "glyph": 2,
 "v_skeleton": 3,
 "v_slime": 5,
@@ -29,7 +29,7 @@
 "die_monster": 5,
 "hurt_hero": 4,
 "die_hero": 4,
-"step": 5,
+"step": 3,
 "step_wet": 5,
 "click": 4,
 "coins": 5,
@@ -46,5 +46,9 @@
 "el_fire": 3,
 "el_ice": 4,
 "el_shadow": 3,
-"el_lightning": 3
+"el_lightning": 3,
+"crit": 2,
+"step_dirt": 2,
+"gas": 1,
+"turn": 1
 }

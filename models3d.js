@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {glbCreature} from './glbmodels.js?v=286';
+import {glbCreature} from './glbmodels.js?v=287';
 
 const shapes={
   cube:new T.BoxGeometry(1,1,1),
@@ -1400,7 +1400,7 @@ function ps1UmbralKing(){
 }
 Object.assign(creatures,{skeletonking:ps1SkeletonKing,umbralking:ps1UmbralKing});
 
-// ───────────── Bestiario estilo PS1 · Actos II (Jungla) y III (Infierno) ─────────────
+// ───────────── Bestiario estilo PS1 · piezas comunes (alas, murciélago, Oráculo) ─────────────
 /** Ala membranosa plana (murciélago, súcubo, diablillo, reina vampira). */
 function wingGeo(span=.6,drop=.3){
   const sh=new T.Shape();
@@ -1416,19 +1416,6 @@ function wings(figure,color,bone,{y=.9,z=-.1,span=.6,drop=.3,x=.08}={}){
     g.add(fuse(p,'wing'));
     return g;
   });
-}
-/** Animación común de humanoides monstruosos (andar, respirar, golpe). */
-function monsterAnimate(m,{float=0,wingsList=null,flap=0}={}){
-  const {figure,arms,legs}=m;const torso=figure.getObjectByName('body');
-  return (t,{gait,swing,walking,phase})=>{
-    const breath=Math.sin(t*2.4+phase),idle=walking?0:1;
-    figure.position.y=float?float+Math.sin(t*1.8+phase)*.05:Math.abs(gait)*.05+breath*.008*idle;
-    if(torso)torso.rotation.y=idle*Math.sin(t*.5+phase)*.1;
-    figure.rotation.z=walking?gait*.035:0;
-    if(arms.length){arms[0].rotation.x=gait*.4-.15*idle;arms[1].rotation.x=-gait*.4-swing*1.5-(.2+breath*.05)*idle;arms[0].rotation.z=-.12;arms[1].rotation.z=.12;}
-    if(legs.length){legs[0].rotation.x=-gait*.55;legs[1].rotation.x=gait*.55;}
-    if(wingsList)wingsList.forEach((w,i)=>{w.rotation.y=(i?-1:1)*(.35+Math.sin(t*(walking?12:flap||3)+phase)*.35);});
-  };
 }
 // ── Acto II ──
 const batIco=new T.IcosahedronGeometry(.5,1);
@@ -1481,13 +1468,7 @@ function ps1Bat(){
   };
   return {root,figure,legs:[],arms:[],head:.92*1.5,animate};
 }
-const sporeMaterial=new T.MeshBasicMaterial({color:'#c8f07a'});
 // ── Acto III ──
-function hornedHead(b,skin,horn,eye,y=1.2,{size=1}={}){
-  lp(b,P.head,skin,[0,y,0],[0,Math.PI/8,0],[.24*size,.25*size,.24*size]);
-  for(const s of [-1,1]){lp(b,P.cone6,horn,[s*.1*size,y+.17*size,-.02],[0,0,s*-.45],[.06*size,.2*size,.06*size]);lp(b,P.box,eye,[s*.05*size,y+.01,.115*size],[0,0,0],[.04*size,.025*size,.01]);}
-  lp(b,P.box,'#2a0a0a',[0,y-.07*size,.115*size],[0,0,0],[.08*size,.02,.01]);
-}
 function ps1Oracle(){
   const root=new T.Group(),figure=new T.Group(),eye=new T.Group();root.add(figure);figure.add(eye);
   const e=[];

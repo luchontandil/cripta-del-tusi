@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=286';
-import {teamTint} from './engine.js?v=286';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=286';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=287';
+import {teamTint} from './engine.js?v=287';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=287';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1291,7 +1291,7 @@ export function createIso(mount,onCell){
     const mode=state.biome||'crypt';
     const open=openBiomes[mode]||null;
     scene.fog.color.set(biomeFog[mode]||'#100d1a');
-    // Luz de cada acto: mazmorra fría y oscura, jungla verde y húmeda, infierno rojo.
+    // Luz de cada acto: cementerio, mazmorra fría y oscura y santuario arcano.
     const mood={crypt:['#9aa2d8','#140c1c',1.6,'#ffc890',2.1,'#7a82e0',1.0],arcane:['#c4ccf0','#0a0814',1.9,'#e4e9ff',2.2,'#8f9fe8',1.0]}[mode]||['#d9dcff','#2a1a33',2.3,'#ffd6a8',2.7,'#9fa6ff',1.35];
     sky.color.set(mood[0]);sky.groundColor.set(mood[1]);sky.intensity=mood[2];
     key.color.set(mood[3]);key.intensity=mood[4];fill.color.set(mood[5]);fill.intensity=mood[6];
@@ -2120,8 +2120,6 @@ export function createIso(mount,onCell){
       }
     }
   }
-  /** Rayo que cae del cielo sobre una casilla. */
-  const skybolt=(p,color,opts={})=>{bolt(new T.Vector3(p.x+.3,3.2,p.z-.3),new T.Vector3(p.x,.05,p.z),color,{segments:7,jitter:.3,...opts});shock(p,color,{start:opts.start,size:.55,dur:300});};
   /** Púa (hielo, agua) que brota del suelo y se hunde. */
   function spike(p,color,{start=performance.now(),dur=520,h=.9,w=.22,tilt=0}={}){
     const m=glowPiece('cone',color,p.x,0,p.z,w,.01,w,.9);
@@ -2216,7 +2214,7 @@ export function createIso(mount,onCell){
         m.position.set(p.x+Math.cos(a)*(r+t*size*.5),.3+t*.7,p.z+Math.sin(a)*(r+t*size*.5));m.material.opacity=.55*(1-t);});
     }
   }
-  const toxic=['#8cff5a','#b8ff7a','#4fae2a'],sick=['#9acb4a','#b06ad0','#6a8a2a'];
+  const sick=['#9acb4a','#b06ad0','#6a8a2a'];
   /** Cuánto esperar: hasta que la flecha llega (más un respiro para el impacto). */
   const hold=(time,land)=>Math.max(0,land-time)+40;
   const fire=['#ff6a2b','#ffb347','#ffe9a8'],volt=['#fff36b','#9fd8ff','#ffffff'],frost=['#a8f0ff','#4fb6e0','#ffffff'];
@@ -2678,14 +2676,6 @@ void main(){
         sp.position.set(p.x+Math.cos(a)*r,p.y+h0*(1-e),p.z+Math.sin(a)*r);m.opacity=.4+.6*u;}});}
     puff(p.x,p.y,p.z,core,size,{start,dur,update:(u,now,sp,m)=>{sp.scale.setScalar(size*(.2+.8*u)*(1+.12*Math.sin(now*.06)));m.opacity=.5+.5*u;}});
     puff(p.x,p.y,p.z,colors[0],size*2.2,{start,dur,update:(u,_n,sp,m)=>{sp.scale.setScalar(size*2.2*(.3+.7*u));m.opacity=.35*u;}});
-  }
-  /** Lenguas de fuego que salen del centro y recorren cada casilla del área (la cruz de la Bola de fuego). */
-  function fireJets(center,area,{start=performance.now(),speed=.006}={}){
-    for(const p of area){const d=p.distanceTo(center);if(d<.1)continue;const dur=d/speed;
-      for(let k=0;k<(reduced?2:6);k++){const s0=.34-k*.035,lag=k*22;
-        puff(center.x,.35,center.z,k%2?'#ffd36b':'#ff6a1a',s0,{start:start+lag,dur,update:(u,_n,sp,m)=>{
-          sp.position.lerpVectors(center,p,u);sp.position.y=.35+Math.sin(u*Math.PI)*.18;sp.scale.setScalar(s0*(1-u*.3));m.opacity=.95*(1-u*.4);}});}
-      fireBurst(p,{start:start+dur,scale:.34,smoke:2});embers(p,{start:start+dur,n:6,spread:.5,high:.9});}
   }
   /** Quemadura temporal en el suelo: mancha carbonizada con grietas incandescentes que se apagan poco a poco. */
   function scorchMark(p,{start=performance.now(),dur=2200,size=1.6}={}){
@@ -3692,10 +3682,10 @@ void main(){
     'Bomba de humo':'bomb','Concentración':'kneel','Capa de invisibilidad':'kneel','Paso Kinkou':'dash','Impacto Trueno':'dash'};
   /** Poses del Mago de Meshy (glbmodels.js, meshyMage): rayo con un brazo, empujar, alzar y descargar, tormenta y carga (gather). */
   const magePoses={'Témpano':'bolt','Chispa':'bolt','Llamilla':'bolt','Misil mágico':'bolt','Escarcha':'wave',
-    'Glaciación':'area','Trueno':'area','Rayo en cadena':'area','Bola de fuego':'area','Meteorito':'area','Tierra quemada':'area',
+    'Glaciación':'burst','Tierra quemada':'burst','Trueno':'skycast','Meteorito':'skycast','Rayo en cadena':'chain','Bola de fuego':'hurl',
     'Invierno gélido':'storm','Tormenta':'storm','Carga mágica':'gather'};
   const poseLength={shout:1500,draw:620,sky:680,toss:460,focus:760,thrust:480,throw:560,slam:620,sweep:560,raise:820,guard:760,hop:420,
-    combo:480,stab:520,heavy:560,spin:700,bomb:460,kneel:800,dash:420,bolt:620,wave:760,area:620,storm:820,gather:760};
+    combo:480,stab:520,heavy:560,spin:700,bomb:460,kneel:800,dash:420,bolt:620,wave:760,area:620,storm:820,gather:760,skycast:700,burst:760,hurl:620,chain:560};
   /** Qué animación hace el que actúa, según el efecto y quién es. */
   function actionFor(unit,effect){
     if(['heal','cleanse'].includes(effect))return 'support';

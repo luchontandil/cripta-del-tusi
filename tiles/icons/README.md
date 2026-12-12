@@ -9,3 +9,6 @@
   y con guiones. `spellIcon` (art.js) los usa si la habilidad está en `skillImageSets`; si no, el dibujo por código.
 - El Paladín (`mistico`) aún no tiene: su kit va a cambiar.
 - Un test de game.test.js comprueba que cada habilidad de estas clases tiene su PNG: si renombras una, renombra el icono.
+- Enemigos (12/12/2026, 24 créditos): 2 hojas de imagen a imagen con iconos de héroes como referencia de estilo, una casilla
+  por habilidad de `monsterSkills`; `enemigos/<habilidad>.png`. Tareas `01a267dc-2b50-768c-be56-025e4ca5068d` (actos 1–2) y
+  `01a267dc-3653-70f3-9773-4e6d87218d4b` (acto 3). Se ven en la ficha del enemigo.

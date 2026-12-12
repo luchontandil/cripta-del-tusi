@@ -418,13 +418,18 @@ const MAGE_HAT={id:'mago',hex:'#6a7fae',dark:'#2c3650'};
 function meshyMage(data,{staffGear,tint}={}){
   const m=riggedCharacter(data,{size:1.25,head:1.3,tint:tint||MAGE_HAT,tintBand:TINT_GREEN,
     speeds:{walk:1.2,hit:1.6,death:2.3},
-    drift:{bolt:.2,wave:.2,area:.2,storm:.2,charge:.2,hit:.3},
+    drift:{bolt:.2,wave:.2,area:.2,storm:.2,charge:.2,sky:.2,burst:.2,throw:.2,chain:.2,hit:.3},
     moves:{
       bolt:{clip:'bolt',from:.3,release:.89,to:1.9,at:260,aim:[[.3,.2],[.89,.9],[1.6,.9],[1.9,.2]]},
       wave:{clip:'wave',from:.6,release:1.11,to:2.75,at:260,aim:[[.6,.3],[1.11,1.2],[2.4,1.2],[2.75,.2]]},
       area:{clip:'area',from:.5,release:1.45,to:2,at:260,aim:[[.5,.2],[1.1,-.1],[1.45,1.3],[1.9,.3]]},
       storm:{clip:'storm',from:.3,release:1,to:2.1,at:260,aim:[[.3,.1],[1,0],[1.4,0],[2.1,.15]]},
-      gather:{clip:'charge',from:.6,release:2.07,to:2.6,at:520,aim:[[.6,.6],[1.5,.5],[2.07,0],[2.6,.1]]}}});
+      gather:{clip:'charge',from:.6,release:2.07,to:2.6,at:520,aim:[[.6,.6],[1.5,.5],[2.07,0],[2.6,.1]]},
+      // Clips añadidos el 12/12/2026 (tools/meshy/clips.mjs): brazo al cielo, brazos abiertos, lanzar y empujar con las dos manos.
+      skycast:{clip:'sky',from:.2,release:.76,to:1.5,at:260,aim:[[.2,.2],[.76,0],[1.2,0],[1.5,.2]]},
+      burst:{clip:'burst',from:.6,release:1.46,to:2.3,at:260,aim:[[.6,.2],[1.46,.1],[2,.1],[2.3,.2]]},
+      hurl:{clip:'throw',from:.1,release:.64,to:1.4,at:260,aim:[[.1,.2],[.64,1.2],[1.1,.8],[1.4,.2]]},
+      chain:{clip:'chain',from:0,release:.22,to:1.1,at:260,aim:[[0,.6],[.22,1.2],[.8,1],[1.1,.3]]}}});
   // Punta de abajo del báculo: y = −0,455 en mageStaff, por la escala.
   if(staffGear){const s=staffGear(),k=.8;s.scale.setScalar(k);holdPole(m,s,{idle:.1,walk:.18,rest:.85,ground:-.455*k,fist:'#86604c'});}
   return m;

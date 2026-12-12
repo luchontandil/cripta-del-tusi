@@ -2260,6 +2260,8 @@ test('iconos pintados: cada habilidad de Valkyria, Arquero, Ninja y Mago tiene s
   const slug=n=>n.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
   for(const id of ['guardia','tirador','sombra','mago'])for(const [name] of classes[id].skills)
     assert.ok(existsSync(new URL(`./tiles/icons/${id}/${slug(name)}.png`,import.meta.url)),`${id}: falta el icono de «${name}»`);
+  for(const {name} of Object.values(monsterSkills))
+    assert.ok(existsSync(new URL(`./tiles/icons/enemigos/${slug(name)}.png`,import.meta.url)),`enemigos: falta el icono de «${name}»`);
 });
 
 test('Mejoras por nivel de las habilidades sin daño (rangos)',()=>{

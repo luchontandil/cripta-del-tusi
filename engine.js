@@ -1376,7 +1376,6 @@ export const obstacleNames={
 let customMaps=[];
 /** Lista de mapas creados que usa el juego (el servidor y el modo solitario la cargan al empezar). */
 export function setCustomMaps(list){customMaps=(Array.isArray(list)?list:[]).map(m=>{try{return cleanMap(m);}catch{return null;}}).filter(Boolean);}
-export const getCustomMaps=()=>customMaps;
 /** Normaliza y valida un mapa (lanza un error con el motivo si no sirve). */
 export function cleanMap(raw){
   const m=raw&&typeof raw==='object'?raw:{};
@@ -2245,7 +2244,6 @@ export const nodeKinds={
   forge:{name:'Forja',description:'Un herrero: re-tira los stats de tu equipo o sube su rareza a cambio de tusi. Sin combate.'},
   boss:{name:'Jefe',description:'Cámara del jefe: un enemigo enorme con poderes propios.'}
 };
-const voteTime=45000;
 /**
  * Fases sin prisa (mapa, eventos, tienda y forja): no hay reloj al entrar. Cuando al menos la mitad
  * del grupo está lista (o ha votado), empieza una cuenta atrás para el resto; si están todos, se sigue ya.
@@ -2388,7 +2386,6 @@ const addMod=(s,key,value)=>{s.pending[key]=(s.pending[key]||0)+value;};
 function addBoon(s,key,value,players=s.players){
   for(const p of players){p.boons=p.boons||{};p.boons[key]=(p.boons[key]||0)+value;}
 }
-const boonName={power:'de daño',vitality:'de vida máxima',critical:'% de crítico',ward:'de armadura'};
 const payAll=(s,amount)=>{for(const p of s.players)p.gold=Math.max(0,p.gold-amount);};
 const tougher=(s,factor)=>{s.pending.enemyHp=(s.pending.enemyHp||1)*factor;};
 const weaker=(s,pct)=>{s.pending.startHpPct=Math.min(s.pending.startHpPct||1,pct);};

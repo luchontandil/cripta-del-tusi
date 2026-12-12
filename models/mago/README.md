@@ -16,3 +16,4 @@
   `M_CAST` (260 ms); la Carga mágica estalla a los 520 ms. El báculo es el del procedural (`mageStaff` de models3d.js) y lo
   lleva `holdPole`, el mismo sistema que la lanza de la Valkyria.
 - Reposo propio (11/12/2026, 3 créditos): catálogo 336 Long Breathe and Look Around, animate `01a26580-27a1-7343-baa8-67d9f21e009d`; sustituye al clip `idle` («0 Idle») con `idle.mjs`.
+- Conjuros nuevos (12/12/2026, 12 créditos): catálogo 129, 130, 133 y 137, animate `01a267df-38f2-76c8-9541-1e175f2a1bda`; añadidos como `sky` (Trueno, Meteorito), `burst` (Glaciación, Tierra quemada), `throw` (Bola de fuego) y `chain` (Rayo en cadena) con `tools/meshy/clips.mjs`.

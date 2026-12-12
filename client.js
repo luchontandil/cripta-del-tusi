@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=286';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=286';
-import {setupSfx} from './music.js?v=286';
-import {icon} from './icons.js?v=286';
-import {openMapEditor} from './mapeditor.js?v=286';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=287';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=287';
+import {setupSfx} from './music.js?v=287';
+import {icon} from './icons.js?v=287';
+import {openMapEditor} from './mapeditor.js?v=287';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=286').then(({createIso})=>{
+import('./isometric.js?v=287').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=286',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=287',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1023,7 +1023,7 @@ function inspectCell(unit,cell,pos,glyph,source,skill,aim){
   const special=unit.enemy&&!unit.boss&&monsterSkills[unit.look];
   const extra=unit.enemy&&!unit.boss&&monsterExtraSkills[unit.look];
   if(extra)nodes.push(h('p','tip-note tip-skill',h('strong',null,extra.name+': '),extra.text+((unit.vineCd??0)<=0?' · ¡Lista!':'')));
-  if(special)nodes.push(h('p','tip-note tip-skill',h('strong',null,special.name+': '),special.text+(special.cd&&(unit.cd??1)<=0?' · ¡Lista!':'')));
+  if(special)nodes.push(h('p','tip-note tip-skill foe-skill',spellIcon('damage','',special.name),h('strong',null,special.name+': '),special.text+(special.cd&&(unit.cd??1)<=0?' · ¡Lista!':'')));
   const passive=unit.enemy&&!unit.boss&&monsterPassives[unit.look];
   if(passive)nodes.push(h('p','tip-note tip-skill',h('strong',null,'Pasivo · '+passive.name+': '),passive.text));
   const chips=effectChips(unit);
@@ -1457,13 +1457,6 @@ function socketNodes(item,prefix=''){
   nodes.push(h('div','item-holes',total?h('span',null,'Huecos para gemas: '):h('span',null,'Sin huecos para gemas'),
     ...Array.from({length:total},(_,i)=>h('b',i<runes.length?'hole full':'hole',i<runes.length?'◆':'◇'))));
   return nodes;
-}
-/** Huecos para gemas en miniatura sobre el icono del objeto: ◆ ocupado, ◇ vacío. */
-function socketPips(item){
-  const runes=runesOf(item).length,total=socketsOf(item);
-  const box=h('span','socket-pips',...Array.from({length:total},(_,i)=>h('i',i<runes?'full':null)));
-  box.title=total-runes?(total-runes)+(total-runes===1?' hueco libre para gema':' huecos libres para gemas'):'Huecos para gemas ocupados';
-  return box;
 }
 /** Ficha de un objeto. `own`: es del jugador (mochila o equipo); en la tienda muestra su precio de venta. */
 function itemTip(item,anchor,own=false){
@@ -2998,7 +2991,8 @@ async function request(base,path,body,key){
   return result;
 }
 /** Sonido de cada acción del jugador fuera del combate (equipo, tienda, botín, mejora). */
-const actionSounds={equip:'equip',unequip:'equip',socket:'equip',unsocket:'equip',buy:'coins',sell:'coins',give:'coins',vote:'page',ready:'door',next:'door'};
+const actionSounds={equip:'equip',unequip:'equip',socket:'equip',unsocket:'equip',buy:'coins',sell:'coins',give:'coins',vote:'page',ready:'door',next:'door',
+  forge:'anvil',reward:'card',train:'levelup',loadout:'card'};
 async function send(action){
   // La pausa no se pierde si otra acción sigue en camino: se manda en cuanto termine.
   if(busy){if(action.type==='pause')pauseQueued=true;return;}
@@ -3117,7 +3111,7 @@ const sfxLabels={armor:'Golpe en armadura',arrow:'Disparo de flecha',arrowhit:'I
   cleanse:'Purificar',click:'Clic de interfaz',coins:'Monedas',dash:'Salto y teletransporte',die_hero:'Muerte de héroe',die_monster:'Muerte de monstruo (sin uso)',thud:'Caída de un cuerpo',bones:'Huesos que caen',
   door:'Puerta y cambio de sala',equip:'Equipar objeto',glyph:'Glifo',heal:'Curación',hit:'Golpe recibido',hurt_hero:'Quejido de héroe',levelup:'Subir de nivel',
   loot:'Botín',lose:'Derrota',page:'Página y menú',push:'Empujón y tirón',shield:'Escudo',slash:'Corte',slow:'Ralentizar y hielo',step:'Pasos',
-  step_wet:'Pasos en el barro',step_dirt:'Pasos en tierra',thrust:'Estocada de lanza',leap:'Salto y caída',pull:'Cadena que arrastra',buff:'Mejora',guard:'En guardia',smoke:'Humo e invisibilidad',curse:'Maldición',snare:'Colocar trampa',storm:'Tormenta',eclipse:'Eclipse',fury:'Furia',crit:'Golpe crítico',gas:'Trampa de gas',turn:'Empieza tu turno',swing:'Golpe al aire',trap:'Trampa',venom:'Veneno',win:'Victoria',v_bat:'Voz: murciélago',v_zombie:'Voz: zombi',v_ghoul:'Voz: necrófago',v_crow:'Voz: cuervo',v_wraith:'Voz: espectro',v_necro:'Voz: nigromante',v_gravedigger:'Voz: Sepulturero',v_mourner:'Voz: Plañidera',v_oracle:'Voz: Oráculo',v_umbral:'Voz: Rey del Umbral',v_beast:'Voz: bestia',
+  step_wet:'Pasos en el barro',step_dirt:'Pasos en tierra',anvil:'Forja (yunque)',card:'Elegir carta',thrust:'Estocada de lanza',leap:'Salto y caída',pull:'Cadena que arrastra',buff:'Mejora',guard:'En guardia',smoke:'Humo e invisibilidad',curse:'Maldición',snare:'Colocar trampa',storm:'Tormenta',eclipse:'Eclipse',fury:'Furia',crit:'Golpe crítico',gas:'Trampa de gas',turn:'Empieza tu turno',swing:'Golpe al aire',trap:'Trampa',venom:'Veneno',win:'Victoria',v_bat:'Voz: murciélago',v_zombie:'Voz: zombi',v_ghoul:'Voz: necrófago',v_crow:'Voz: cuervo',v_wraith:'Voz: espectro',v_necro:'Voz: nigromante',v_gravedigger:'Voz: Sepulturero',v_mourner:'Voz: Plañidera',v_oracle:'Voz: Oráculo',v_umbral:'Voz: Rey del Umbral',v_beast:'Voz: bestia',
   v_boss:'Voz: jefe',v_ghost:'Voz: espectro',v_imp:'Voz: diablillo',v_plant:'Voz: planta',v_shade:'Voz: vampiro y súcubo',v_skeleton:'Voz: esqueleto',
   v_slime:'Voz: limo',v_worm:'Voz: gusano',amb_crypt:'Ambiente: mazmorra',el_fire:'Elemento: fuego (impacto)',el_ice:'Elemento: hielo (impacto)',el_shadow:'Elemento: caótico (impacto)',el_lightning:'Elemento: rayo (impacto)',arcane:'Hechizo mágico',amb_jungle:'Ambiente: jungla',amb_hell:'Ambiente: infierno'};
 // ───────────── Editor de mapas (solo administradores) ─────────────

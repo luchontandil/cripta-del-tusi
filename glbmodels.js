@@ -628,11 +628,12 @@ const propSpecs={
   trono:{file:'./models/cripta/trono.glb',height:2},
   pinchosCripta:{file:'./models/cripta/pinchos.glb',length:.9,flat:.14},
   rejilla:{file:'./models/cripta/rejilla.glb',length:.9,flat:.1},
-  // Santuario arcano (Acto 3, models/arcano/): obstáculos (cristales, columna rota, estantería) y ruinas de fuera.
+  // Santuario arcano (Acto 3, models/arcano/): templo de columnas. Obstáculos: pebetero, columna y altar; fuera, ruinas.
   arcCristales:{file:'./models/arcano/cristales.glb',height:1.15},
   arcColumna:{file:'./models/arcano/columna.glb',height:1.5},
   arcEstanteria:{file:'./models/arcano/estanteria.glb',height:1.7,bright:2.2},   // madera muy oscura: se aclara
   arcPebetero:{file:'./models/arcano/pebetero.glb',height:1.1},
+  arcAltar:{file:'./models/arcano/altar.glb',height:1.35},   // altar de piedra con cuenco de fuego (templo de columnas)
   arcArco:{file:'./models/arcano/arco.glb',height:2.6}
 };
 const props=new Map();

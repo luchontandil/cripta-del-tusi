@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=300';
-import {teamTint} from './engine.js?v=300';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=300';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=301';
+import {teamTint} from './engine.js?v=301';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=301';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1152,7 +1152,7 @@ export function createIso(mount,onCell){
       const y=-1.2+R(1400+i)*2.2,size=.9+R(1500+i)*1.4;
       const group=new T.Group();group.position.y=y;stage.add(group);
       rockIsland(group,x,-.15,z,size,state.mapSeed+i,fog);
-      const name=['arcColumna','arcArco','arcEstanteria','arcCristales','arcColumna'][i%5];
+      const name=['arcColumna','arcArco','arcColumna','arcPebetero','arcColumna'][i%5];
       const prop=glbProp(name,fog);
       if(prop){prop.position.set(x,0,z);prop.rotation.y=R(1600+i)*6.3;prop.scale.setScalar(Math.min(1,size*.8));group.add(prop);}
     }
@@ -1452,13 +1452,20 @@ export function createIso(mount,onCell){
         const prop=open?glbProp([['lapida','cruz'],['arbol','arbol'],['arbusto','tronco']][variant]?.[random(state.mapSeed,pos+61)<.5?0:1])
           // Cripta: sarcófago, columna (más baja que las del muro) o escombros con huesos.
           :mode==='crypt'&&deluxe?glbProp(['sarcofago','columna','escombros'][variant])
-          // Santuario: cristales, columna rota o estantería de libros.
-          :arcane?glbProp(['arcCristales','arcColumna','arcEstanteria'][variant]):null;
-        if(prop&&!open&&variant===1)prop.scale.setScalar(.72);
+          // Santuario (templo de columnas): pebetero de fuego cian, columna o altar.
+          :arcane?glbProp(['arcPebetero','arcColumna','arcAltar'][variant]):null;
+        if(prop&&!open&&variant===1)prop.scale.setScalar(arcane?1.2:.72);
         // Lápidas y cruces alineadas con las filas del camposanto (mirando a +Z, como las de fuera), apenas torcidas.
         if(prop&&variant===0&&!arcane)prop.rotation.y=-block.rotation.y+(random(state.mapSeed,pos+67)-.5)*.25;
-        // Santuario: la estantería enseña los libros a la cámara (mira al sur o al este).
+        // Santuario: el altar mira a la cámara (al sur o al este).
         if(prop&&arcane&&variant===2)prop.rotation.y=-block.rotation.y+(pos%2)*Math.PI/2;
+        // El pebetero lleva su llama cian (sin luz propia: ya hay muchas en el escenario). El altar trae la suya en el modelo.
+        if(prop&&arcane&&variant===0){
+          const color=biomeLight.arcane,top=1.12;
+          const flame=piece(block,'gem',color,0,top,0,.15,.24,.15,true);torches.push(flame);
+          const halo=piece(block,'orb',color,0,top+.04,0,.6,.6,.6,true);
+          halo.material=new T.MeshBasicMaterial({color,transparent:true,opacity:.16,depthWrite:false,blending:T.AdditiveBlending});
+        }
         if(prop)block.add(prop);else ps1Obstacle(block,'crypt',variant,pos%7+1);
         // Cementerio: el obstáculo se asienta en un poco de tierra removida (mancha redonda y discreta, sin bordes),
         // para que troncos y matorrales no se pierdan en la hierba sin que parezca una baldosa puesta.

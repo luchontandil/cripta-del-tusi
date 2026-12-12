@@ -60,7 +60,7 @@ En cambios visuales (modelos, iconos, interfaz, estética) enseña capturas ante
 | `models3d.js` | Modelos low-poly hechos con piezas (`miniature`, `ps1Obstacle`), caras de 16×16 dibujadas por código, textura triplanar de obstáculos. |
 | `art.js` | Iconos de habilidades dibujados en canvas (`skillArt`, por nombre) y retratos. |
 | `mapeditor.js` | Editor de mapas + Laboratorio (solo admins). |
-| `maps.js` | Mapas hechos a mano por acto (6 cada uno: normales, élite y jefe), dibujados con texto. Salen en el 70 % de las salas sin mapa del editor (`pickBaseMap`); el resto se genera (`roomForms`, 10–15 × 6–9). |
+| `maps.js` | Mapas hechos a mano por acto (6 en el Cementerio y la Cripta; 20 en el Santuario, templo de columnas: 10 normales, 6 de élite y 4 de jefe), dibujados con texto. Salen en el 70 % de las salas sin mapa del editor (en el Santuario, en todas; `pickBaseMap`); el resto se genera (`roomForms`, 10–15 × 6–9). |
 | `server.js` / `accounts.js` / `store.js` | Servidor HTTP/salas, cuentas y cartas, guardado en Upstash. |
 | `three.module.js` / `three.core.js` | three.js **r187** incluido en el repo (sin npm): se importa con ruta relativa. |
 | `game.test.js` | Tests (`node:test`). Helpers: `battle(classId)`, `timeout(s)` para avanzar turnos de la IA. |
@@ -126,7 +126,9 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
 - **Actos** (`docs/actos.md`, hechos los tres): Cementerio (`graveyard`) → Cripta (`crypt`) → Santuario arcano (`arcane`),
   cada uno con su fauna, sus jefes (`actBiomes`, `fauna`, `actBosses`) y sus modelos de Meshy. La Jungla y el Infierno se
   eliminaron. **Santuario arcano**: plataformas de piedra gris clara flotando en un vacío negro con estrellas (contorno
-  `platforms`; ese vacío no tapa la vista). Nada de runas de teletransporte ni glifos en el suelo: el usuario no los quiere.
+  `platforms`; ese vacío no tapa la vista). Nada de runas de teletransporte ni glifos en el suelo: el usuario no los quiere. Es un **templo de columnas** (referencias en
+  `docs/referencias/arcano/`): obstáculos pebetero, columna y altar colocados con lógica (hileras, anillos, altar al fondo); magia
+  cian y azul frío, **nada de violeta**, ni monolitos ni cristales.
 - **Tamaño de los modelos según rareza** (`glbmodels.js`): normales ~1,2–1,3, élites ~1,6, jefe intermedio ~1,75–1,9 y
   jefe final ~2–2,15.
 - **Reposos (idle) de los humanoides: de pie y quietos**, distintos para cada uno, sin girar ni agacharse (antes de elegir

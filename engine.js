@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=300';
+import {builtinMaps} from './maps.js?v=301';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -1374,7 +1374,7 @@ export const obstacleNames={
   crypt:['Columna rota','Sarcófago con velas','Huesos y escombros'],
   // Modelos de Meshy (isometric.js): lápida o cruz, árbol seco, matorral o tronco. El panteón solo va en el escenario.
   graveyard:['Lápida o cruz','Árbol seco','Matorral o tronco'],
-  arcane:['Cristales','Columna rota','Estantería']
+  arcane:['Pebetero','Columna','Altar']
 };
 let customMaps=[];
 /** Lista de mapas creados que usa el juego (el servidor y el modo solitario la cargan al empezar). */
@@ -1441,7 +1441,8 @@ export function setBaseMapChance(p){BASE_MAP_CHANCE=p;}
 export {baseMaps};
 /** Mapa hecho a mano para esta sala (o null): del acto actual y de su tipo de sala, sin repetir el anterior. */
 function pickBaseMap(s,room,rng){
-  if(rng()>=BASE_MAP_CHANCE)return null;
+  // El Santuario (acto 3) es un templo: siempre sale uno de sus 20 mapas hechos a mano (los generados quedan sueltos).
+  if(rng()>=(actOf(s.floor)===3&&BASE_MAP_CHANCE>0?1:BASE_MAP_CHANCE))return null;
   const pool=baseMaps.filter(m=>m.act===actOf(s.floor)&&(m.room==='any'?room==='normal':m.room===room)&&m.id!==s.customMap?.id);
   return pool.length?pool[Math.floor(rng()*pool.length)]:null;
 }

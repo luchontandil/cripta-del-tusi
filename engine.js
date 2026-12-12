@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=308';
+import {builtinMaps} from './maps.js?v=309';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -2299,8 +2299,9 @@ export function makeRoute(rng,act=1){
     if(local>2&&new Set(kinds).size===1)kinds[kinds.length-1]=kinds[0]==='event'?'combat':'event';
     // Tiendas solo en el mapa: siempre en el piso 3 y en el anterior al jefe final, a veces dos antes.
     if(local===3||local===length-1||(local===length-2&&rng()<.35))kinds[Math.floor(rng()*count)]='shop';
-    // Forjas: siempre justo después del jefe intermedio y a veces en el piso 2.
-    if(local===mid+1||(local===2&&rng()<.3)){const i=Math.floor(rng()*count);if(kinds[i]!=='shop')kinds[i]='forge';else kinds[(i+1)%count]='forge';}
+    // Forjas: siempre justo después del jefe intermedio y a veces en el piso 2 (no en el primer acto:
+    // al empezar nadie lleva equipo y la forja no serviría de nada).
+    if(local===mid+1||(act>1&&local===2&&rng()<.3)){const i=Math.floor(rng()*count);if(kinds[i]!=='shop')kinds[i]='forge';else kinds[(i+1)%count]='forge';}
     if(!kinds.some(kind=>kind==='combat'||kind==='elite'))kinds[['shop','forge'].includes(kinds[0])?count-1:0]='combat';
     rows.push(xs.map((x,i)=>({id:act+'-'+local+'-'+i,floor,kind:kinds[i],x,next:[]})));
   }

@@ -1048,6 +1048,10 @@ test('la forja aparece en el mapa de cada acto',()=>{
     assert.ok(route.rows[midBossFloor(actNo)].some(n=>n.kind==='forge'),'justo después del jefe intermedio del acto '+actNo);
   }
 });
+test('no hay forja en el piso 2 del primer acto (aún no hay equipo)',()=>{
+  let seed=7;const random=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  for(let i=0;i<200;i++)assert.ok(!makeRoute(random,1).rows[1].some(n=>n.kind==='forge'));
+});
 
 test('huecos de runa: 0, 1 o 2 (2 es raro), dos runas caben en dos huecos y la forja abre hasta 2',()=>{
   let seed=321;const random=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};

@@ -1,5 +1,5 @@
 // Sonido del juego: efectos, ambiente por acto y música de fondo.
-import {icon} from './icons.js?v=290';
+import {icon} from './icons.js?v=291';
 export function setupSfx(button){
   let context,master;
   let muted=false;
@@ -71,7 +71,7 @@ export function setupSfx(button){
   }
   // Música de cada acto: bucles sin corte por Web Audio (el <audio> deja un hueco al repetir).
   // Sin acto (portada, sala) suena la pista general. LOOPS: duración exacta del bucle en segundos.
-  const LOOPS={music_menu:27.429,music_graveyard:32,music_crypt:24.32,music_arcane:20.025};
+  const LOOPS={music_menu:27.429,music_graveyard:20.211,music_crypt:24.32,music_arcane:20.025};
   let actKey='music_menu',actTrack=null;   // empieza con la del menú
   function stopAct(){
     if(!actTrack)return;
@@ -121,7 +121,7 @@ export function setupSfx(button){
   // ── Banco de sonidos (OpenGameArt CC0 + Little Robot Sound Factory CC-BY 3.0; ver sfx/CREDITS.md) ──
   // Cada clave tiene varias variantes; se elige una al azar con un ligero cambio de tono.
   const base=new URL('./sfx/',import.meta.url);
-  const SFX_VERSION='15';   // súbelo al cambiar archivos del banco
+  const SFX_VERSION='16';   // súbelo al cambiar archivos del banco
   const diag={decoded:0,failed:0,lastError:''};
   let bank=null,bankLoading=null;
   const buffers=new Map();

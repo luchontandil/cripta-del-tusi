@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=290';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=290';
-import {setupSfx} from './music.js?v=290';
-import {icon} from './icons.js?v=290';
-import {openMapEditor} from './mapeditor.js?v=290';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=291';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=291';
+import {setupSfx} from './music.js?v=291';
+import {icon} from './icons.js?v=291';
+import {openMapEditor} from './mapeditor.js?v=291';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=290').then(({createIso})=>{
+import('./isometric.js?v=291').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=290',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=291',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -2434,10 +2434,12 @@ function eventSound(event){
     const actor=unitOf(event.actor);
     // Sonido de lanzamiento por tipo de habilidad (varios tipos comparten sonido).
     // La Valkyria pega con la punta de la lanza: estocada en vez de tajo.
-    const cue=event.effect==='slash'?(actor?.classId==='guardia'?'thrust':'swing'):spellSounds[event.effect]??event.effect;
+    // Las flechas del Arquero que no son de daño (helada, repelente, venenosa…) también suenan a flecha.
+    const archerShot=actor?.classId==='tirador'&&['slow','push','curse','corrode','contagion'].includes(event.effect);
+    const cue=archerShot?'arrow':event.effect==='slash'?(actor?.classId==='guardia'?'thrust':'swing'):spellSounds[event.effect]??event.effect;
     if(cue)sfx(cue);
     // La flecha: zumbido al soltarla y golpe seco al llegar.
-    if(event.effect==='arrow')sfx('arrowhit',{delay:.25,volume:.85});
+    if(cue==='arrow')sfx('arrowhit',{delay:.25,volume:.85});
     // Sonido del elemento al impactar (llama, hielo que se quiebra, sombra, magia arcana),
     // salvo si el propio efecto ya es ese sonido.
     const elementSound={fire:'el_fire',ice:'el_ice',chaos:'el_shadow',magic:'arcane',lightning:'el_lightning'}[event.element];

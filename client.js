@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=297';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=297';
-import {setupSfx} from './music.js?v=297';
-import {icon} from './icons.js?v=297';
-import {openMapEditor} from './mapeditor.js?v=297';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=298';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=298';
+import {setupSfx} from './music.js?v=298';
+import {icon} from './icons.js?v=298';
+import {openMapEditor} from './mapeditor.js?v=298';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=297').then(({createIso})=>{
+import('./isometric.js?v=298').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=297',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=298',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -2445,17 +2445,17 @@ function eventSound(event){
     const archerShot=actor?.classId==='tirador'&&['slow','push','curse','corrode','contagion'].includes(event.effect);
     const cue=archerShot?'arrow':event.effect==='slash'?(actor?.classId==='guardia'?'thrust':'swing'):spellSounds[event.effect]??event.effect;
     // El Mago lanza cada elemento con su propio sonido (llama, escarcha, chispazo) en vez del zumbido arcano.
-    // Témpano: esquirla de hielo que sale y se quiebra (lleva su propio impacto).
+    // Témpano: sus sonidos de siempre (los primeros del juego), que al usuario le gustan más.
     const shard=actor?.classId==='mago'&&event.name==='Témpano';
-    const castEl=shard?'ice_shard':actor?.classId==='mago'&&['arcane','slow'].includes(cue)&&['fire','ice','lightning'].includes(event.element)?'cast_'+event.element:cue;
+    const castEl=shard?'tempano':actor?.classId==='mago'&&['arcane','slow'].includes(cue)&&['fire','ice','lightning'].includes(event.element)?'cast_'+event.element:cue;
     if(castEl)sfx(castEl);
     // La flecha: zumbido al soltarla y golpe seco al llegar.
     if(cue==='arrow')sfx('arrowhit',{delay:.25,volume:.85});
     // Sonido del elemento al impactar (llama, hielo que se quiebra, sombra, magia arcana),
     // salvo si el propio efecto ya es ese sonido.
-    const elementSound={fire:'el_fire',ice:'el_ice',chaos:'el_shadow',magic:'arcane',lightning:'el_lightning'}[event.element];
+    const elementSound=shard?'tempano_hit':{fire:'el_fire',ice:'el_ice',chaos:'el_shadow',magic:'arcane',lightning:'el_lightning'}[event.element];
     const already={el_fire:'blast',el_shadow:'venom',arcane:'arcane'}[elementSound];
-    if(elementSound&&event.effect!==already&&!shard){
+    if(elementSound&&event.effect!==already){
       const travel=Math.min(.62,.2+.055*(state?.width?Math.abs((event.pos%state.width)-(event.from%state.width))+Math.abs(Math.floor(event.pos/state.width)-Math.floor(event.from/state.width)):3));
       sfx(elementSound,{delay:travel,volume:.8});
     }
@@ -2478,7 +2478,7 @@ function eventSound(event){
     // Crítico: crujido de hueso o tajo pesado encima del golpe.
     const magicCrit=event.element&&!String(event.element).startsWith('physical');
     // Crítico mágico: sin crujido de hueso (sonaría a carne); repite el impacto del elemento más fuerte.
-    if(event.critical)sfx(magicCrit?({ice:'ice_shard',fire:'el_fire',lightning:'el_lightning',chaos:'el_shadow',magic:'arcane'}[event.element]||'crit'):'crit',{volume:.9});
+    if(event.critical)sfx(magicCrit?({ice:'el_ice',fire:'el_fire',lightning:'el_lightning',chaos:'el_shadow',magic:'arcane'}[event.element]||'crit'):'crit',{volume:.9});
     if(target&&(target.classId==='guardia'||target.look==='skeleton'||target.look==='skeletonking'))sfx('armor',{volume:.5});
     if(target?.hp<=0){
       if(!target.enemy)sfx('die_hero',{delay:.12});
@@ -3132,7 +3132,7 @@ const sfxLabels={armor:'Golpe en armadura',arrow:'Disparo de flecha',arrowhit:'I
   cleanse:'Purificar',click:'Clic de interfaz',coins:'Monedas',dash:'Salto y teletransporte',die_hero:'Muerte de héroe',die_monster:'Muerte de monstruo (sin uso)',thud:'Caída de un cuerpo',bones:'Huesos que caen',
   door:'Puerta y cambio de sala',equip:'Equipar objeto',glyph:'Glifo',heal:'Curación',hit:'Golpe recibido',hurt_hero:'Quejido de héroe',levelup:'Subir de nivel',
   loot:'Botín',lose:'Derrota',page:'Página y menú',push:'Empujón y tirón',shield:'Escudo',slash:'Corte',slow:'Ralentizar y hielo',step:'Pasos',
-  step_wet:'Pasos en el barro',step_dirt:'Pasos en tierra',cast_fire:'Mago: lanzar fuego',ice_shard:'Mago: Témpano',cast_ice:'Mago: lanzar hielo',cast_lightning:'Mago: lanzar rayo',anvil:'Forja (yunque)',card:'Elegir carta',thrust:'Estocada de lanza',leap:'Salto y caída',pull:'Cadena que arrastra',buff:'Mejora',guard:'En guardia',smoke:'Humo e invisibilidad',curse:'Maldición',snare:'Colocar trampa',storm:'Tormenta',eclipse:'Eclipse',fury:'Furia',crit:'Golpe crítico',gas:'Trampa de gas',turn:'Empieza tu turno',swing:'Golpe al aire',trap:'Trampa',venom:'Veneno',win:'Victoria',v_bat:'Voz: murciélago',v_zombie:'Voz: zombi',v_ghoul:'Voz: necrófago',v_crow:'Voz: cuervo',v_wraith:'Voz: espectro',v_necro:'Voz: nigromante',v_gravedigger:'Voz: Sepulturero',v_mourner:'Voz: Plañidera',v_oracle:'Voz: Oráculo',v_umbral:'Voz: Rey del Umbral',v_beast:'Voz: bestia',
+  step_wet:'Pasos en el barro',step_dirt:'Pasos en tierra',cast_fire:'Mago: lanzar fuego',tempano:'Mago: Témpano',tempano_hit:'Mago: Témpano (impacto)',cast_ice:'Mago: lanzar hielo',cast_lightning:'Mago: lanzar rayo',anvil:'Forja (yunque)',card:'Elegir carta',thrust:'Estocada de lanza',leap:'Salto y caída',pull:'Cadena que arrastra',buff:'Mejora',guard:'En guardia',smoke:'Humo e invisibilidad',curse:'Maldición',snare:'Colocar trampa',storm:'Tormenta',eclipse:'Eclipse',fury:'Furia',crit:'Golpe crítico',gas:'Trampa de gas',turn:'Empieza tu turno',swing:'Golpe al aire',trap:'Trampa',venom:'Veneno',win:'Victoria',v_bat:'Voz: murciélago',v_zombie:'Voz: zombi',v_ghoul:'Voz: necrófago',v_crow:'Voz: cuervo',v_wraith:'Voz: espectro',v_necro:'Voz: nigromante',v_gravedigger:'Voz: Sepulturero',v_mourner:'Voz: Plañidera',v_oracle:'Voz: Oráculo',v_umbral:'Voz: Rey del Umbral',v_beast:'Voz: bestia',
   v_boss:'Voz: jefe',v_ghost:'Voz: espectro',v_imp:'Voz: diablillo',v_plant:'Voz: planta',v_shade:'Voz: vampiro y súcubo',v_skeleton:'Voz: esqueleto',
   v_slime:'Voz: limo',v_worm:'Voz: gusano',amb_crypt:'Ambiente: mazmorra',amb_graveyard:'Ambiente: cementerio',amb_arcane:'Ambiente: santuario arcano',el_fire:'Elemento: fuego (impacto)',el_ice:'Elemento: hielo (impacto)',el_shadow:'Elemento: caótico (impacto)',el_lightning:'Elemento: rayo (impacto)',arcane:'Hechizo mágico',amb_jungle:'Ambiente: jungla',amb_hell:'Ambiente: infierno'};
 // ───────────── Editor de mapas (solo administradores) ─────────────

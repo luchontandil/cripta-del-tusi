@@ -23,12 +23,15 @@ function battle(...classes) {
 }
 /** Vota en el mapa un nodo de combate normal para entrar a pelear. */
 function enterCombat(s,r=rng){
-  for(let i=0;i<8&&s.phase!=='combat';i++){
+  for(let i=0;i<16&&s.phase!=='combat';i++){
     if(s.phase==='map'){
       const option=Math.max(0,s.vote.options.findIndex(id=>s.route.rows.flat().find(n=>n.id===id).kind==='combat'));
       for(const p of s.players)if(s.phase==='map')act(s,p.id,{type:'vote',option},r);
+    }else if(s.phase==='event'&&s.event.picks){
+      for(const p of s.players)if(s.event?.picks?.[p.id]&&!s.event.picks[p.id].done)act(s,p.id,{type:'eventPick',choice:null},r);
     }else if(s.phase==='event'){
-      for(const p of s.players)if(s.phase==='event')act(s,p.id,{type:'vote',option:0},r);
+      // La última opción suele ser marcharse: no alarga el evento.
+      for(const p of s.players)if(s.phase==='event'&&s.vote)act(s,p.id,{type:'vote',option:s.vote.options.length-1},r);
     }
   }
   if(s.phase==='combat'){s.water=[];s.traps=[];}
@@ -163,10 +166,10 @@ test('la vista previa aplica el crítico ×1,5 y la armadura frena las habilidad
   const [,,,lo,hi]=plain;
   const net=(b,crit=1)=>Math.max(1,Math.round(Math.floor(b*1.2)*crit)-2);
   assert.deepEqual(damagePreview(hero,foe,plain),{element:'physical',normal:[net(lo),net(hi)],critical:[net(lo,1.5),net(hi,1.5)],chance:.12});
-  // Detonadora es física de fuego: suma físico + fuego, y la armadura la frena.
+  // Detonadora es física de fuego: media de físico y fuego (20 y 50 → +35 %), y la armadura la frena.
   hero.stats.fire=50;
   const embers=classes.tirador.skills.find(k=>k[0]==='Detonadora');
-  const hot=b=>Math.max(1,Math.round(Math.floor(b*1.7))-2);
+  const hot=b=>Math.max(1,Math.round(Math.floor(b*1.35))-2);
   assert.deepEqual(damagePreview(hero,foe,embers).normal,[hot(embers[3]),hot(embers[4])]);
 });
 test('la IA avanza hacia el rival aunque un aliado cierre el único paso',()=>{
@@ -374,30 +377,88 @@ test('actos de 8, 10 y 12 pisos: jefes en 4/8, 5/10 y 6/12, sin élites al princ
     }
   }
 });
-test('los eventos se votan, el empate lo decide el anfitrión y aplican efectos al próximo combate',()=>{
-  const s=create();
-  join(s,'p0','Uno','guardia');join(s,'p1','Dos','mago');
-  act(s,'p0',{type:'start'},rng);
+/** Pone un evento concreto en curso (paso inicial) desde el mapa. */
+function forceEvent(s,id){
   s.route.rows[0]=[{id:'1-0',floor:1,kind:'event',x:.27,next:s.route.rows[1].map(n=>n.id)},{id:'1-1',floor:1,kind:'combat',x:.73,next:s.route.rows[1].map(n=>n.id)}];
   s.vote.options=['1-0','1-1'];
-  act(s,'p1',{type:'vote',option:1},rng);
-  assert.equal(s.phase,'map');
-  act(s,'p0',{type:'vote',option:0},rng);
+  for(const p of s.players)if(s.phase==='map')act(s,p.id,{type:'vote',option:0},rng);
   assert.equal(s.phase,'event');
+  s.route.seen=[id];
+  s.event={id,title:'',image:id,data:{}};
+  _test.showEvent(s,'start');
+}
+function party(...ids){
+  const s=create();
+  ids.forEach((c,i)=>join(s,'p'+i,'J'+i,c));
+  act(s,'p0',{type:'start'},rng);
+  return s;
+}
+test('los eventos se votan y el empate lo decide el anfitrión',()=>{
+  const s=party('guardia','mago');
+  forceEvent(s,'robbers');
   assert.equal(s.floor,1);
-  s.event=null;
-  s.event={id:'camp',title:'',text:'',options:[{},{}]};
-  s.vote={kind:'event',options:[0,1],votes:{}};
-  act(s,'p0',{type:'vote',option:1},rng);
-  act(s,'p1',{type:'vote',option:1},rng);
-  assert.equal(s.pending.ap,1);
-  assert.equal(s.pending.mp,1);
+  for(const p of s.players)p.gold=500;
+  act(s,'p1',{type:'vote',option:2},rng);           // huir
+  act(s,'p0',{type:'vote',option:1},rng);           // pagar: empate, gana el anfitrión
+  const toll=2*Math.max(25,10+4);
+  assert.ok(s.players.every(p=>p.gold===500-toll));
   assert.equal(s.phase,'map');
-  enterCombat(s);
-  const hero=s.units.find(u=>u.id===s.units[s.turn].id&&!u.enemy)||s.units.find(u=>!u.enemy);
-  assert.equal(s.mods.ap,1);
-  if(!s.units[s.turn].enemy)assert.equal(s.ap,7+(s.units[s.turn].stats.action||0));
-  assert.ok(hero.hp<=Math.ceil(hero.max*.8));
+});
+test('eventos: opciones de clase, pasos, emboscadas con premio y elecciones por jugador',()=>{
+  // La puerta: solo aparecen las opciones de las clases del grupo.
+  let s=party('guardia','mago');
+  forceEvent(s,'door');
+  const labels=s.event.options.map(o=>o.label);
+  assert.ok(labels.some(l=>l.includes('Valkyria'))&&labels.some(l=>l.includes('Mago')));
+  assert.ok(!labels.some(l=>l.includes('Ninja')||l.includes('Arquero')||l.includes('Paladín')));
+  // Sarcófago: dos pasos; devolver el cetro quita el legendario.
+  s=party('guardia');
+  forceEvent(s,'sarcophagus');
+  act(s,'p0',{type:'vote',option:0},rng);
+  assert.equal(s.event.step,'trap');
+  const scepter=s.players[0].bag.find(i=>i.grade===3);
+  assert.ok(scepter);
+  act(s,'p0',{type:'vote',option:2},rng);
+  assert.ok(!s.players[0].bag.includes(scepter));
+  assert.equal(s.phase,'map');
+  // Saqueadores: luchar es una emboscada de élite en el mismo piso y da tusi extra al ganar.
+  s=party('guardia');
+  forceEvent(s,'robbers');
+  act(s,'p0',{type:'vote',option:0},rng);
+  assert.equal(s.phase,'combat');
+  assert.equal(s.floor,1);
+  assert.equal(s.node.kind,'elite');
+  const gold=s.players[0].gold;
+  for(const u of s.units.filter(u=>u.enemy))u.hp=0;
+  _test.finish(s,rng);
+  assert.equal(s.phase,'reward');
+  assert.ok(s.players[0].gold>=gold+Math.round(25*1.5)+2*25);
+  // Misa negra: cada uno elige qué pieza ofrenda; se pierde y da daño permanente según su rareza.
+  s=party('guardia','mago');
+  forceEvent(s,'blackmass');
+  s.players[0].bag.push({id:901,slot:'ring',kind:'gear',stats:{},affixes:[],grade:2,ilvl:1,price:9});
+  act(s,'p0',{type:'vote',option:0},rng);act(s,'p1',{type:'vote',option:0},rng);
+  assert.equal(s.phase,'event');
+  assert.ok(s.event.picks.p0&&!s.event.picks.p1,'quien no tiene equipo no elige');
+  assert.throws(()=>act(s,'p0',{type:'vote',option:0},rng));
+  act(s,'p0',{type:'eventPick',choice:s.event.picks.p0.choices.findIndex(i=>i.id===901)},rng);
+  assert.equal(s.players[0].boons.power,3);
+  assert.ok(!s.players[0].bag.some(i=>i.id===901));
+  assert.equal(s.phase,'map');
+  // Sepulturero: −6 de vida máxima y una habilidad nueva elegida (si nadie elige, la primera).
+  s=party('guardia');
+  forceEvent(s,'gravedigger');
+  const known=s.players[0].skillRanks.filter(r=>r>0).length;
+  act(s,'p0',{type:'vote',option:0},rng);
+  assert.equal(s.event.picks.p0.kind,'skill');
+  timeout(s);
+  assert.equal(s.players[0].skillRanks.filter(r=>r>0).length,known+1);
+  assert.equal(s.players[0].boons.vitality,-6);
+  assert.equal(s.phase,'map');
+});
+test('cada acto saca sus propios eventos',async()=>{
+  const {events}=await import('./engine.js');
+  for(const act of [1,2,3])assert.ok(Object.values(events).filter(e=>e.act===act).length>=4,'acto '+act);
 });
 test('mapa, eventos, tienda y forja: sin reloj hasta que la mitad del grupo está lista',()=>{
   const s=create();
@@ -840,7 +901,8 @@ test('cada acto tiene su ambientación, su fauna y salas generadas al azar',()=>
   while(s.floor<23){
     for(let k=0;k<8&&s.phase!=='combat';k++){
       if(s.phase==='map'){const o=Math.max(0,s.vote.options.findIndex(id=>s.route.rows.flat().find(n=>n.id===id).kind==='combat'));act(s,'p0',{type:'vote',option:o},seq);}
-      else if(s.phase==='event')act(s,'p0',{type:'vote',option:0},seq);
+      else if(s.phase==='event'&&s.event.picks)act(s,'p0',{type:'eventPick',choice:null},seq);
+      else if(s.phase==='event')act(s,'p0',{type:'vote',option:s.vote.options.length-1},seq);
       else if(s.phase==='shop'||s.phase==='forge')act(s,'p0',{type:'ready'},seq);
     }
     assert.equal(s.phase,'combat');
@@ -899,7 +961,8 @@ test('las trampas no se amontonan ni se ponen en pasillos',()=>{
   while(s.floor<23){
     for(let k=0;k<8&&s.phase!=='combat';k++){
       if(s.phase==='map'){const o=Math.max(0,s.vote.options.findIndex(id=>s.route.rows.flat().find(n=>n.id===id).kind==='combat'));act(s,'p0',{type:'vote',option:o},seq);}
-      else if(s.phase==='event')act(s,'p0',{type:'vote',option:0},seq);
+      else if(s.phase==='event'&&s.event.picks)act(s,'p0',{type:'eventPick',choice:null},seq);
+      else if(s.phase==='event')act(s,'p0',{type:'vote',option:s.vote.options.length-1},seq);
       else if(s.phase==='shop')act(s,'p0',{type:'ready'},seq);
     }
     const free=pos=>onBoard(s,pos)&&!s.walls.includes(pos)&&!s.water.includes(pos);
@@ -944,21 +1007,22 @@ test('cada monstruo tiene una habilidad propia: el esqueleto empuja con el escud
   timeout(s);while(s.units[s.turn]===imp)timeout(s);
   assert.ok(hero.effects.weak);
 });
-test('daño: físicas suman físico + su elemento; hechizos suman mágico + su elemento; la armadura solo frena lo físico',()=>{
+test('daño: las bi-escalables usan la media de escuela y elemento (Punzón, solo físico); la armadura solo frena lo físico',()=>{
   const stats={physical:3,magic:5,fire:7,ice:11,lightning:13,chaos:17};
   const archer={classId:'tirador',stats},mage={classId:'mago',stats};
   const skill=(cls,name)=>classes[cls].skills.find(sk=>sk[0]===name);
-  assert.equal(damagePercent(archer,skill('tirador','Detonadora')),3+7,'física de fuego: físico + fuego');
-  assert.equal(damagePercent(mage,skill('mago','Bola de fuego')),5+7);
-  assert.equal(damagePercent(mage,skill('mago','Escarcha')),5+11);
-  assert.equal(damagePercent(mage,skill('mago','Misil mágico')),5+3,'el Misil escala con mágico y físico');
+  assert.equal(damagePercent(archer,skill('tirador','Detonadora')),(3+7)/2,'física de fuego: media de físico y fuego');
+  assert.equal(damagePercent({classId:'guardia',stats},skill('guardia','Punzón')),3,'Punzón: solo físico, entero');
+  assert.equal(damagePercent(mage,skill('mago','Bola de fuego')),(5+7)/2);
+  assert.equal(damagePercent(mage,skill('mago','Escarcha')),(5+11)/2);
+  assert.equal(damagePercent(mage,skill('mago','Misil mágico')),(5+3)/2,'el Misil escala con la media de mágico y físico');
   assert.equal(skillSchool(archer,skill('tirador','Detonadora')),'physical');
   // La armadura (en puntos: −1 por cada 2) solo frena lo físico.
   const target={stats:{ward:4},effects:{}};
   const phys=damagePreview(archer,target,skill('tirador','Detonadora')).normal[0];
   const magic=damagePreview(mage,target,skill('mago','Bola de fuego')).normal[0];
-  assert.equal(phys,Math.max(1,Math.floor(skill('tirador','Detonadora')[3]*1.10)-2));
-  assert.equal(magic,Math.floor(skill('mago','Bola de fuego')[3]*1.12));
+  assert.equal(phys,Math.max(1,Math.floor(skill('tirador','Detonadora')[3]*1.05)-2));
+  assert.equal(magic,Math.floor(skill('mago','Bola de fuego')[3]*1.06));
 });
 
 test('resistencias, debilidades, drenaje de PA/PM y variantes',()=>{
@@ -1251,13 +1315,21 @@ test('la vida no se recupera de sala a sala; los caídos vuelven con el 10 %',()
 test('todos los eventos y sus opciones se aplican sin errores',async()=>{
   const E=await import('./engine.js');
   for(const [id,event] of Object.entries(E.events)){
-    for(const [i,option] of event.options.entries()){
-      const s=battle('guardia','mistico');
-      s.players.forEach(p=>p.gold=50);
-      s.pending={};
-      option.apply(s,rng);
-      for(const p of s.players){assert.ok(p.gold>=0,id+' '+i);const {max}=E.heroStats(p,s.floor);assert.ok(max>0);}
-      for(const u of s.units.filter(u=>!u.enemy))assert.ok(u.hp>=1&&u.hp<=u.max,id+' '+i+' vida '+u.hp+'/'+u.max);
+    const steps=['start',...Object.keys(event.steps||{})];
+    for(const step of steps){
+      const count=(step==='start'?event:event.steps[step]).options.length;
+      for(let i=0;i<count;i++){
+        const s=party('guardia','mistico','sombra');
+        forceEvent(s,id);
+        s.players.forEach(p=>{p.gold=400;p.bag.push(rollItem(s,rng,{gear:true}),{id:9000+i,name:'Rubí',kind:'rune',gem:'ruby',quality:1,stats:{vitality:10},price:11});});
+        if(step!=='start')_test.showEvent(s,step);
+        if(i>=s.vote.options.length)continue;
+        for(const p of s.players)if(s.phase==='event'&&s.vote)act(s,p.id,{type:'vote',option:i},rng);
+        if(s.phase==='event'&&s.event.picks)for(const p of s.players)if(s.event?.picks?.[p.id]&&!s.event.picks[p.id].done)act(s,p.id,{type:'eventPick',choice:0},rng);
+        assert.ok(['map','event','combat'].includes(s.phase),id+' '+step+' '+i+' '+s.phase);
+        for(const p of s.players){assert.ok(p.gold>=0,id+' '+i);const {max}=E.heroStats(p,s.floor);assert.ok(max>0);}
+        for(const u of s.units.filter(u=>!u.enemy))assert.ok(u.hp>=1&&u.hp<=u.max,id+' '+i+' vida '+u.hp+'/'+u.max);
+      }
     }
   }
   assert.ok(Object.keys(E.events).length>=15);
@@ -2217,9 +2289,9 @@ test('Mago: kit nuevo (14), iniciales, carga mágica, chispa, rayo en cadena, in
     cast(s,m,'Tormenta',m.pos);
     assert.equal(300-foes[0].hp,18,'6 % (tirada media de 4-8 %)');
     assert.equal(300-foes[2].hp,9,'jefe: la mitad');}
-  // Escalan con el % de daño mágico + el de su elemento: +30 % mágico y +20 % rayo → ×1,5.
+  // Escalan con la media del % mágico y el de su elemento: +30 % mágico y +70 % rayo → ×1,5.
   {const {s,m,foes}=setup();
-    foes.forEach((f,i)=>f.pos=10+i*2);m.stats.magic=30;m.stats.lightning=20;
+    foes.forEach((f,i)=>f.pos=10+i*2);m.stats.magic=30;m.stats.lightning=70;
     cast(s,m,'Tormenta',m.pos);
     assert.equal(300-foes[0].hp,27,'6 % de 300 × 1,5');}
   {const {s,m,foes}=setup();

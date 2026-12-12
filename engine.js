@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=309';
+import {builtinMaps} from './maps.js?v=310';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -175,25 +175,26 @@ export function skillSchool(unit,skill){
 }
 /**
  * Bonus de daño de una habilidad:
- *  - físicas: solo el daño físico, sea cual sea su elemento;
- *  - mágicas: daño mágico + el de su elemento (fuego, hielo, rayo o caótico).
+ *  - sin elemento propio: solo el % de su escuela (físico o mágico);
+ *  - con elemento (fuego, hielo, rayo o caótico): la media del % de su escuela y el de su elemento.
  */
 /**
  * Daño al estilo Dofus:
  *   (tirada base + daño plano) × (1 + % de su escuela y elemento / 100)
- * Físico: % físico. Hechizos: % mágico + % de su elemento (fuego, hielo, rayo o caótico).
+ * % = el de su escuela, o la media de escuela y elemento si tiene uno (fuego, hielo, rayo o caótico).
  */
 export const LEVEL_DAMAGE=8;
 export function damagePercent(unit,skill){
   const stats=unit.stats||{};
   // Escalado propio de la habilidad (p. ej. el Misil mágico: mágico + físico).
   const scales=skillOptions(skill).scales;
-  if(scales)return scales.reduce((sum,key)=>sum+(stats[key]||0),0);
-  // Escuela (físico o mágico) + su elemento, si lo tiene: Escarcha = mágico + hielo; Cuchilla envenenada = físico + caótico.
+  // Las bi-escalables usan la MEDIA de sus dos %: si sumaran, cada pieza con dos afijos les daría el doble
+  // que a una mono-escalable (Punzón: solo físico) y estas se quedaban muy atrás.
+  if(scales)return scales.reduce((sum,key)=>sum+(stats[key]||0),0)/scales.length;
+  // Escuela (físico o mágico) + su elemento, si lo tiene: Escarcha = media de mágico y hielo.
   const element=skillElement(unit,skill);
-  const elemental=elementalKeys.includes(element)?stats[element]||0:0;
-  if(skillSchool(unit,skill)==='physical')return (stats.physical||0)+elemental;
-  return (stats.magic||0)+elemental;
+  const school=skillSchool(unit,skill)==='physical'?stats.physical||0:stats.magic||0;
+  return elementalKeys.includes(element)?(school+(stats[element]||0))/2:school;
 }
 /** Daño plano que se suma a la base (raro, de anillos y amuletos). */
 export const flatDamage=unit=>unit.stats?.damage||0;
@@ -2069,6 +2070,7 @@ function finish(s,rng) {
       s.offers[p.id]=Array.from({length:3},(_,i)=>adoptWeapon(p,rollItem(s,rng,{ilvl,bonus:luck,gear:elite&&i===0})));
     }
     s.stock=[];
+    ambushBonus(s,rng);
     note(s,elite?'Victoria de élite · Botín mejorado y más tusi.':'Victoria · Elige botín y prepara tu equipo.');
   }else{
     for(const p of s.players)p.xp=100;
@@ -2384,31 +2386,20 @@ function resolveVote(s,rng){
   const choice=tied.includes(hostVote)?hostVote:tied[0];
   note(s,'Decisión del grupo: '+voteLabel(s,choice)+'.');
   if(s.vote.kind==='map'){enterNode(s,findNode(s,s.vote.options[choice]),rng);return;}
-  const event=events[s.event.id];
-  event.options[choice].apply(s,rng);
-  s.vote=null;
-  openRoute(s,rng);
+  runEventOption(s,choice,rng);
 }
 const heroesOf=s=>s.units.filter(u=>!u.enemy);
+const heroOf=(s,p)=>s.units.find(u=>u.id===p.id&&!u.enemy);
 function healParty(s,pct){
   for(const hero of heroesOf(s))hero.hp=Math.min(hero.max,Math.max(hero.hp,0)+Math.ceil(hero.max*pct));
 }
-function hurtParty(s,pct){
-  const heroes=heroesOf(s).filter(alive);
-  if(!heroes.length){s.pending.startHpPct=Math.min(s.pending.startHpPct||1,1-pct);return;}
-  for(const hero of heroes)hero.hp=Math.max(1,hero.hp-Math.floor(hero.hp*pct));
-}
-const addMod=(s,key,value)=>{s.pending[key]=(s.pending[key]||0)+value;};
 /** Bendición permanente para todo el grupo (power: daño de todos los tipos). */
 function addBoon(s,key,value,players=s.players){
   for(const p of players){p.boons=p.boons||{};p.boons[key]=(p.boons[key]||0)+value;}
 }
-const payAll=(s,amount)=>{for(const p of s.players)p.gold=Math.max(0,p.gold-amount);};
-const tougher=(s,factor)=>{s.pending.enemyHp=(s.pending.enemyHp||1)*factor;};
 const weaker=(s,pct)=>{s.pending.startHpPct=Math.min(s.pending.startHpPct||1,pct);};
 /** Una gema al azar con una calidad más de la que toca por nivel. */
 const fineGem=(s,rng)=>makeGem(++s.itemId,pick(Object.keys(gems),rng),gemQuality(itemLevel(s))+1);
-const giveAll=(s,make)=>{for(const p of s.players)p.bag.push(adoptWeapon(p,make(p)));};
 export function modText(mods={}){
   const parts=[];
   if(mods.ap)parts.push((mods.ap>0?'+':'−')+Math.abs(mods.ap)+' PA');
@@ -2417,91 +2408,275 @@ export function modText(mods={}){
   if(mods.startHpPct)parts.push('empezáis con el '+Math.round(mods.startHpPct*100)+' % de vida');
   return parts.join(', ');
 }
+// ───────────── Eventos (al estilo de las decisiones con coste: sangre, tusi, equipo, apuestas, emboscadas) ─────────────
+/** «T» de los eventos: el tusi de un combate normal en este piso, para que las cantidades crezcan con la partida. */
+export const eventTusi=s=>Math.max(25,10+Math.max(1,s.floor)*4);
+const T=eventTusi;
+/** Quita a un jugador un % de su vida máxima (le deja al menos 1). Antes del primer combate, empieza el siguiente con menos. */
+function hurtHero(s,p,pct){
+  const hero=heroOf(s,p);
+  if(hero){if(hero.hp>0)hero.hp=Math.max(1,hero.hp-Math.ceil(hero.max*pct));return;}
+  weaker(s,1-pct);
+}
+function healHero(s,p,pct){const hero=heroOf(s,p);if(hero)hero.hp=Math.min(hero.max,Math.max(hero.hp,0)+Math.ceil(hero.max*pct));}
+const giveItem=(s,p,item)=>{p.bag.push(adoptWeapon(p,item));return item;};
+const rareItem=(s,rng)=>rollItem(s,rng,{gear:true,minGrade:2,ilvl:itemLevel(s,1)});
+const legendItem=(s,rng)=>rollItem(s,rng,{gear:true,minGrade:3,ilvl:itemLevel(s,1)});
+function legendWeapon(s,rng){for(let i=0;i<60;i++){const item=legendItem(s,rng);if(item.slot==='weapon')return item;}return legendItem(s,rng);}
+const hasClass=(s,id)=>s.players.some(p=>p.classId===id);
+/** Cobra a un jugador; si no le llega, avisa y no cobra nada. */
+function pay(s,p,amount){
+  if(p.gold<amount){note(s,p.name+' no tiene '+amount+' de tusi.');return false;}
+  p.gold-=amount;return true;
+}
+const skillName=(p,index)=>classes[p.classId].skills[index][0];
+function setRank(s,p,index,rank){
+  p.skillRanks[index]=rank;
+  const hero=heroOf(s,p);
+  if(hero)hero.skillRanks=[...p.skillRanks];
+}
+/** Mejora al azar una habilidad que ya tiene (máximo 3/3). */
+function upgradeSkill(s,p,rng){
+  const options=trainingChoices(p).filter(c=>c.rank>0);
+  if(!options.length)return;
+  const choice=pick(options,rng);
+  setRank(s,p,choice.index,choice.rank+1);
+  note(s,p.name+' mejora '+choice.name+' a '+(choice.rank+1)+'/3.');
+}
+/** Cambia una habilidad que tiene por otra de su clase que no tenga, con el mismo nivel. */
+function transformSkill(s,p,rng){
+  const known=p.skillRanks.map((r,i)=>r>0?i:-1).filter(i=>i>=0);
+  const fresh=p.skillRanks.map((r,i)=>r===0?i:-1).filter(i=>i>=0);
+  if(!known.length||!fresh.length){note(s,p.name+' no tiene nada que cambiar.');return;}
+  const from=pick(known,rng),to=pick(fresh,rng),rank=p.skillRanks[from];
+  setRank(s,p,from,0);setRank(s,p,to,rank);
+  note(s,p.name+' cambia '+skillName(p,from)+' por '+skillName(p,to)+' ('+rank+'/3).');
+}
+/** Hasta 3 habilidades de su clase que aún no tiene, al azar. */
+function freshSkills(p,rng){
+  const fresh=p.skillRanks.map((r,i)=>r===0?i:-1).filter(i=>i>=0);
+  for(let i=fresh.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[fresh[i],fresh[j]]=[fresh[j],fresh[i]];}
+  return fresh.slice(0,3).map(index=>({index}));
+}
+/** Todo el equipo de un jugador: el puesto y el de la mochila. */
+const allGear=p=>[...Object.values(p.equipment||{}),...p.bag.filter(i=>i.kind==='gear')];
+const findOwned=(p,id)=>allGear(p).find(i=>i.id===id)||p.bag.find(i=>i.id===id);
+/** Quita un objeto al jugador, esté en la mochila o puesto. */
+function takeItem(s,p,id){
+  const i=p.bag.findIndex(x=>x.id===id);
+  if(i>=0)return p.bag.splice(i,1)[0];
+  for(const [slot,item] of Object.entries(p.equipment||{}))if(item?.id===id){delete p.equipment[slot];return item;}
+  return null;
+}
+/** Apuesta de tusi: con probabilidad `chance` multiplica lo apostado por `mult`; si no, lo pierde. */
+function gamble(s,p,stake,chance,mult,rng){
+  if(stake<=0){note(s,p.name+' no tiene tusi que apostar.');return;}
+  if(rng()<chance){p.gold+=stake*(mult-1);note(s,p.name+' gana la apuesta: +'+stake*(mult-1)+' de tusi.');}
+  else{p.gold-=stake;note(s,p.name+' pierde '+stake+' de tusi.');}
+}
+const wake=s=>{note(s,'¡El muerto despierta! Emboscada.');return {fight:'combat',bonus:{item:'rare',text:'El muerto vuelve a su tumba: un objeto raro para cada uno.'}};};
+const readPage={label:'Leer una página',detail:'Cada uno mejora al azar una habilidad que ya tiene y pierde 4 de vida máxima para siempre.',
+  apply:(s,rng)=>{s.event.data.pages=(s.event.data.pages||0)+1;addBoon(s,'vitality',-4);for(const p of s.players)upgradeSkill(s,p,rng);return s.event.data.pages<3?{step:'page'}:{};}};
+const closeTome={label:'Cerrar el tomo',detail:'No ocurre nada más.'};
+const MAX_SPINS=5;
+const spin={label:s=>'Tirar ('+T(s)+' de tusi)',
+  detail:s=>'Cada uno paga '+T(s)+' y gira las esferas: '+3*T(s)+' de tusi (25 %), una gema de una calidad mejor de la habitual (20 %), un objeto raro (15 %), nada (25 %) o pierde un 20 % de su vida máxima (15 %).',
+  apply:(s,rng)=>{
+    for(const p of s.players){
+      if(!pay(s,p,T(s)))continue;
+      const r=rng();
+      if(r<.25){p.gold+=3*T(s);note(s,p.name+': '+3*T(s)+' de tusi.');}
+      else if(r<.45){giveItem(s,p,fineGem(s,rng));note(s,p.name+': una gema.');}
+      else if(r<.6){giveItem(s,p,rareItem(s,rng));note(s,p.name+': un objeto raro.');}
+      else if(r<.85)note(s,p.name+': nada.');
+      else{hurtHero(s,p,.2);note(s,p.name+': la esfera le quema.');}
+    }
+    s.event.data.spins=(s.event.data.spins||0)+1;
+    return s.event.data.spins<MAX_SPINS?{step:'again'}:{};
+  }};
+const standUp={label:'Plantarse',detail:'Os marcháis con lo que tengáis.'};
+const leaveEvent={label:'Marcharse',detail:'No ocurre nada.'};
+/**
+ * Eventos por acto (1 Cementerio, 2 Cripta, 3 Santuario arcano). Cada opción puede:
+ * - `when(s)`: solo aparece si se cumple (p. ej. una clase en el grupo);
+ * - `apply(s,rng)`: su efecto; devuelve {step} para seguir en otro paso, {fight,bonus} para una emboscada o nada para acabar;
+ * - `pick`: tras la votación, cada jugador elige algo suyo (kind gear/gem/item/skill) y `resolve` lo aplica.
+ * Textos y detalles pueden ser funciones de s (las cantidades de tusi crecen con el piso). Imagen: tiles/events/<id>.jpg.
+ */
 export const events={
-  fountain:{title:'Fuente de aguas negras',text:'Un manantial oscuro brota entre las losas. El agua huele a hierro y a promesas.',needsHeroes:true,options:[
-    {label:'Beber',detail:'Todo el grupo se cura por completo, pero tiene −1 PM en el próximo combate.',apply:s=>{healParty(s,1);addMod(s,'mp',-1);}},
-    {label:'Llenar los odres',detail:'Todo el grupo recupera un 30 % de su vida.',apply:s=>healParty(s,.3)},
-    {label:'Seguir adelante',detail:'Cada jugador recibe 8 de tusi.',apply:s=>{for(const p of s.players)p.gold+=8;}}]},
-  altar:{title:'Altar de sangre',text:'Un altar antiguo exige un tributo. Las gemas incrustadas laten al acercaros.',options:[
-    {label:'Ofrecer sangre',detail:'Todos pierden un 25 % de su vida actual y reciben un objeto raro o mejor.',apply:(s,rng)=>{hurtParty(s,.25);giveAll(s,()=>rollItem(s,rng,{gear:true,minGrade:2,ilvl:itemLevel(s,1)}));}},
-    {label:'Rezar',detail:'+1 PA en el próximo combate, pero los enemigos tendrán un 15 % más de vida.',apply:s=>{addMod(s,'ap',1);s.pending.enemyHp=(s.pending.enemyHp||1)*1.15;}},
-    {label:'Marcharse',detail:'No ocurre nada.',apply:()=>{}}]},
-  chest:{title:'Cofre encadenado',text:'Un cofre cubierto de cadenas. Algo dentro tintinea… y algo en la oscuridad os observa.',options:[
-    {label:'Forzar el cofre',detail:'Cada uno recibe un objeto legendario, pero los enemigos del próximo combate tendrán un 25 % más de vida.',apply:(s,rng)=>{giveAll(s,()=>rollItem(s,rng,{gear:true,minGrade:3,ilvl:itemLevel(s,1)}));s.pending.enemyHp=(s.pending.enemyHp||1)*1.25;}},
-    {label:'Buscar la llave',detail:'Cada uno recibe 15 de tusi.',apply:s=>{for(const p of s.players)p.gold+=15;}}]},
-  camp:{title:'Campamento abandonado',text:'Restos de una hoguera todavía tibia. Alguien estuvo aquí hace poco.',needsHeroes:true,options:[
-    {label:'Descansar',detail:'Todo el grupo recupera un 50 % de su vida.',apply:s=>healParty(s,.5)},
-    {label:'Entrenar',detail:'+1 PA y +1 PM en el próximo combate, pero empezáis con el 80 % de la vida.',apply:s=>{addMod(s,'ap',1);addMod(s,'mp',1);s.pending.startHpPct=Math.min(s.pending.startHpPct||1,.8);}}]},
-  peddler:{title:'Buhonero errante',text:'Un mercader encapuchado arrastra un carro lleno de baratijas brillantes.',options:[
-    {label:'Comprar gemas',detail:'Cada uno paga hasta 10 de tusi y recibe una gema.',apply:(s,rng)=>{for(const p of s.players){p.gold=Math.max(0,p.gold-10);p.bag.push(makeGem(++s.itemId,pick(Object.keys(gems),rng),gemQuality(itemLevel(s))));}}},
-    {label:'Pedir consejo',detail:'+1 PM en el próximo combate.',apply:s=>addMod(s,'mp',1)},
-    {label:'Robarle',detail:'Cada uno recibe 25 de tusi, pero empezáis el próximo combate con el 75 % de la vida.',apply:s=>{for(const p of s.players)p.gold+=25;s.pending.startHpPct=Math.min(s.pending.startHpPct||1,.75);}}]},
-  library:{title:'Biblioteca olvidada',text:'Estanterías podridas guardan tomos de técnicas perdidas.',options:[
-    {label:'Estudiar',detail:'Cada jugador mejora al azar una habilidad que ya conoce (máximo 3/3).',apply:(s,rng)=>{
-      for(const p of s.players){
-        const options=trainingChoices(p).filter(choice=>choice.rank>0);
-        if(!options.length)continue;
-        const choice=pick(options,rng);
-        p.skillRanks[choice.index]++;
-        const hero=s.units.find(u=>u.id===p.id);
-        if(hero)hero.skillRanks=[...p.skillRanks];
-        note(s,p.name+' mejora '+choice.name+' a '+(choice.rank+1)+'/3.');
-      }}},
-    {label:'Saquear',detail:'Cada uno recibe 12 de tusi.',apply:s=>{for(const p of s.players)p.gold+=12;}}]},
-  herbalist:{title:'Herbolaria del pantano',text:'Una anciana remueve un caldero humeante. «Todo tiene un precio, querida», dice sin mirar.',needsHeroes:true,options:[
-    {label:'Ungüento',detail:'Cada uno paga 10 de tusi y todo el grupo recupera un 45 % de su vida.',apply:s=>{payAll(s,10);healParty(s,.45);}},
-    {label:'Tónico amargo',detail:'+6 de vida máxima permanente para todos, pero empezáis el próximo combate con el 85 % de la vida.',apply:s=>{addBoon(s,'vitality',6);weaker(s,.85);}},
-    {label:'Seguir',detail:'No ocurre nada.',apply:()=>{}}]},
-  shrine:{title:'Santuario de los caídos',text:'Cientos de velas rodean las armaduras de antiguos héroes. Un silencio pesado lo cubre todo.',options:[
-    {label:'Arrodillarse',detail:'Todos pierden un 20 % de su vida actual y ganan +2 de armadura permanente.',apply:s=>{hurtParty(s,.2);addBoon(s,'ward',1);}},
-    {label:'Tomar las ofrendas',detail:'Cada uno recibe 25 de tusi, pero los enemigos del próximo combate tendrán un 20 % más de vida.',apply:s=>{for(const p of s.players)p.gold+=25;tougher(s,1.2);}},
-    {label:'Encender una vela',detail:'+1 PM en el próximo combate.',apply:s=>addMod(s,'mp',1)}]},
-  dice:{title:'Los dados del esqueleto',text:'Un esqueleto con sombrero agita un cubilete. «¿Una partidita? Los vivos siempre pierden… casi siempre.»',options:[
-    {label:'Apostar 15 tusi',detail:'Cada uno por su cuenta: 50 % de ganar 40 de tusi; si no, pierde lo apostado.',apply:(s,rng)=>{for(const p of s.players){
-      if(p.gold<15){note(s,p.name+' no tiene para apostar.');continue;}
-      if(rng()<.5){p.gold+=40;note(s,p.name+' gana a los dados: +40 de tusi.');}else{p.gold-=15;note(s,p.name+' pierde 15 de tusi.');}}}},
-    {label:'Apostar sangre',detail:'Cada uno por su cuenta: 50 % de recibir un objeto raro o mejor; si no, pierde un 30 % de su vida.',apply:(s,rng)=>{for(const p of s.players){
-      if(rng()<.5){p.bag.push(adoptWeapon(p,rollItem(s,rng,{gear:true,minGrade:2,ilvl:itemLevel(s,1)})));note(s,p.name+' gana un objeto raro.');}
-      else{const hero=s.units.find(u=>u.id===p.id&&!u.enemy);if(hero&&hero.hp>0)hero.hp=Math.max(1,hero.hp-Math.floor(hero.hp*.3));else weaker(s,.7);note(s,p.name+' pierde la apuesta y sangra.');}}}},
-    {label:'No jugar',detail:'El esqueleto se encoge de hombros. No ocurre nada.',apply:()=>{}}]},
-  mirror:{title:'Espejo encantado',text:'Tu reflejo no imita tus gestos: sonríe, y señala algo detrás de ti.',options:[
-    {label:'Mirar tu reflejo',detail:'+4 % de crítico permanente para todos, pero los enemigos del próximo combate tendrán un 15 % más de vida.',apply:s=>{addBoon(s,'critical',4);tougher(s,1.15);}},
-    {label:'Romperlo',detail:'Cada uno recibe una gema de una calidad mejor de la habitual, pero −1 PM en el próximo combate.',apply:(s,rng)=>{giveAll(s,()=>fineGem(s,rng));addMod(s,'mp',-1);}},
-    {label:'Taparlo',detail:'No ocurre nada.',apply:()=>{}}]},
-  anvil:{title:'Yunque de los enanos',text:'Un yunque todavía caliente y un martillo de runas. Quien lo usó se fue con prisa.',options:[
-    {label:'Afilar las armas',detail:'Cada uno paga 20 de tusi y gana +5 % de daño permanente (todos los tipos).',apply:s=>{const payers=s.players.filter(p=>p.gold>=20);for(const p of payers)p.gold-=20;addBoon(s,'power',1,payers);
-      for(const p of s.players.filter(p=>!payers.includes(p)))note(s,p.name+' no tiene tusi para afilar su arma.');}},
-    {label:'Fundir chatarra',detail:'Cada uno recibe 18 de tusi.',apply:s=>{for(const p of s.players)p.gold+=18;}}]},
-  prisoner:{title:'Aventurero encadenado',text:'Un mercenario cuelga de unos grilletes. «Sacadme de aquí y os pagaré… o al menos os daré lo que llevo.»',options:[
-    {label:'Liberarlo',detail:'Cada uno recibe un objeto poco común o mejor, pero el ruido atrae: los enemigos tendrán un 10 % más de vida.',apply:(s,rng)=>{giveAll(s,()=>rollItem(s,rng,{gear:true,minGrade:1,ilvl:itemLevel(s,1)}));tougher(s,1.1);}},
-    {label:'Quitarle la bolsa',detail:'Cada uno recibe 30 de tusi, pero su maldición os persigue: −1 PA en el próximo combate.',apply:s=>{for(const p of s.players)p.gold+=30;addMod(s,'ap',-1);}},
-    {label:'Ignorarlo',detail:'No ocurre nada.',apply:()=>{}}]},
-  oracle:{title:'Oráculo ciego',text:'Una figura de ojos vendados os llama por vuestros nombres antes de que habléis.',options:[
-    {label:'Escuchar la profecía',detail:'Todos pierden un 15 % de su vida actual; +1 PA y +1 PM en el próximo combate.',apply:s=>{hurtParty(s,.15);addMod(s,'ap',1);addMod(s,'mp',1);}},
-    {label:'Pagar 25 tusi',detail:'Quien pague mejora al azar una habilidad que ya conoce (máximo 3/3).',apply:(s,rng)=>{for(const p of s.players){
-      if(p.gold<25){note(s,p.name+' no tiene para pagar al oráculo.');continue;}
-      const options=trainingChoices(p).filter(choice=>choice.rank>0);if(!options.length)continue;
-      p.gold-=25;const choice=pick(options,rng);p.skillRanks[choice.index]++;
-      const hero=s.units.find(u=>u.id===p.id);if(hero)hero.skillRanks=[...p.skillRanks];
-      note(s,p.name+' mejora '+choice.name+' a '+(choice.rank+1)+'/3.');}}},
-    {label:'Marcharse',detail:'No ocurre nada.',apply:()=>{}}]},
-  idol:{title:'Ídolo maldito',text:'Una estatuilla de obsidiana con los ojos de rubí. Susurra promesas en una lengua muerta.',options:[
-    {label:'Tomar el ídolo',detail:'+10 % de daño permanente para todos, pero −8 de vida máxima permanente.',apply:s=>{addBoon(s,'power',2);addBoon(s,'vitality',-8);}},
-    {label:'Arrancarle los ojos',detail:'Cada uno recibe un Rubí de una calidad mejor de la habitual, pero los enemigos tendrán un 15 % más de vida.',apply:s=>{giveAll(s,()=>makeGem(++s.itemId,'ruby',gemQuality(itemLevel(s))+1));tougher(s,1.15);}},
-    {label:'Dejarlo',detail:'No ocurre nada.',apply:()=>{}}]},
-  mushrooms:{title:'Setas luminosas',text:'Un corro de setas que brillan con un azul enfermizo. Huelen a pan recién hecho.',needsHeroes:true,options:[
-    {label:'Comerlas',detail:'Cada uno por su cuenta: 60 % de recuperar un 50 % de su vida; si no, pierde un 15 % pero gana +1 PM en el próximo combate.',apply:(s,rng)=>{let sick=false;
-      for(const hero of heroesOf(s)){if(rng()<.6){hero.hp=Math.min(hero.max,Math.max(hero.hp,0)+Math.ceil(hero.max*.5));note(s,hero.name+' se siente renovado.');}
-        else{hero.hp=Math.max(1,hero.hp-Math.floor(hero.hp*.15));sick=true;note(s,hero.name+' ve colores durante un rato.');}}
-      if(sick)addMod(s,'mp',1);}},
-    {label:'Recolectarlas',detail:'Cada uno recibe 14 de tusi.',apply:s=>{for(const p of s.players)p.gold+=14;}}]},
-  fallen:{title:'Restos de un héroe',text:'Un esqueleto con armadura abraza su espada. A su lado, una bolsa de cuero.',options:[
-    {label:'Dar sepultura',detail:'+5 de vida máxima permanente para todos.',apply:s=>addBoon(s,'vitality',5)},
-    {label:'Saquear',detail:'Cada uno recibe 12 de tusi y una gema de una calidad mejor de la habitual, pero empezáis el próximo combate con el 85 % de la vida.',apply:(s,rng)=>{for(const p of s.players)p.gold+=12;giveAll(s,()=>fineGem(s,rng));weaker(s,.85);}}]},
-  wellspring:{title:'Manantial sagrado',text:'Agua clara brota de una grieta. Por primera vez en mucho tiempo, el aire huele limpio.',needsHeroes:true,options:[
-    {label:'Beber despacio',detail:'Todo el grupo recupera un 60 % de su vida.',apply:s=>healParty(s,.6)},
-    {label:'Llenar frascos',detail:'Todo el grupo recupera un 25 % ahora y empezáis el próximo combate con +1 PA.',apply:s=>{healParty(s,.25);addMod(s,'ap',1);}}]}
+  gravedigger:{act:1,title:'El sepulturero',text:'Un viejo de manos negras cava una fosa a la luz de un farol. Es justo de tu tamaño. «Alguien tendrá que llenarla», murmura.',options:[
+    {label:'Cavar con él',detail:'Cada uno pierde 6 de vida máxima para siempre y elige una habilidad nueva de su clase entre 3.',apply:s=>addBoon(s,'vitality',-6),
+      pick:{kind:'skill',required:true,prompt:'Elige una habilidad nueva',choices:(s,p,rng)=>freshSkills(p,rng),
+        resolve:(s,p,c)=>{if(!c)return;setRank(s,p,c.index,1);note(s,p.name+' aprende '+skillName(p,c.index)+'.');}}},
+    {label:'Pagarle',detail:s=>'Quien pague '+2*T(s)+' de tusi se cura por completo.',apply:s=>{for(const p of s.players)if(pay(s,p,2*T(s)))healHero(s,p,1);}},
+    leaveEvent]},
+  grave:{act:1,title:'Tumba sin nombre',text:'Una lápida lisa, sin nombre ni fecha. La tierra de encima está removida, como si alguien hubiera intentado salir… o entrar.',options:[
+    {label:'Escarbar',detail:s=>'Cada uno gana '+T(s)+' de tusi. Un 25 % de que el muerto despierte y os embosque.',apply:(s,rng)=>{for(const p of s.players)p.gold+=T(s);return rng()<.25?wake(s):{step:'deeper'};}},
+    leaveEvent],
+    steps:{deeper:{text:'La pala choca con un ataúd de cerrojos oxidados. Dentro, algo araña la madera.',options:[
+      {label:'Abrir el ataúd',detail:'Cada uno recibe un objeto raro. Un 50 % de que el muerto despierte y os embosque.',apply:(s,rng)=>{for(const p of s.players)giveItem(s,p,rareItem(s,rng));return rng()<.5?wake(s):{};}},
+      {label:'Marcharse con lo que hay',detail:'No ocurre nada más.'}]}}},
+  dice:{act:1,title:'Los dados del enterrador',text:'Un esqueleto con sombrero de copa agita un cubilete de hueso sobre un ataúd. «Los vivos siempre apuestan… y los muertos siempre cobran.»',options:[
+    {label:'Apostar la mitad de tu tusi',detail:'Cada uno por su cuenta: 50 % de doblarla; si no, la pierde.',apply:(s,rng)=>{for(const p of s.players)gamble(s,p,Math.floor(p.gold/2),.5,2,rng);}},
+    {label:'Apostar todo tu tusi',detail:'Cada uno por su cuenta: 35 % de triplicarlo; si no, se queda sin nada.',apply:(s,rng)=>{for(const p of s.players)gamble(s,p,p.gold,.35,3,rng);}},
+    {label:'Apostar una pieza de equipo',detail:'Cada uno elige una pieza (no legendaria): 50 % de que suba un grado de rareza; si no, la pierde.',
+      pick:{kind:'gear',prompt:'Elige la pieza que te juegas',choices:(s,p)=>allGear(p).filter(i=>i.grade<3),
+        resolve:(s,p,c,rng)=>{
+          const item=c&&findOwned(p,c.id);
+          if(!item)return;
+          if(rng()<.5){forgeItem(item,'upgrade',rng);note(s,p.name+' gana: '+item.name+' sube a '+item.rarity.toLowerCase()+'.');}
+          else{takeItem(s,p,item.id);note(s,p.name+' pierde '+item.name+'.');}
+        }}},
+    {label:'No jugar',detail:'El esqueleto se encoge de hombros.'}]},
+  robbers:{act:1,title:'Saqueadores de tumbas',text:'Figuras con palas y cuchillos os cierran el paso entre las lápidas. «El camino tiene peaje, forasteros.»',options:[
+    {label:'Luchar',detail:s=>'Combate de élite. Si ganáis, su botín de élite y además '+2*T(s)+' de tusi cada uno.',apply:s=>({fight:'elite',bonus:{gold:2*T(s),text:'Los saqueadores llevaban '+2*T(s)+' de tusi para cada uno.'}})},
+    {label:'Pagar el peaje',detail:s=>'Cada uno paga '+2*T(s)+' de tusi (o todo lo que tenga, si no le llega).',apply:s=>{for(const p of s.players)p.gold=Math.max(0,p.gold-2*T(s));}},
+    {label:'Huir',detail:'Cada uno pierde un 20 % de su vida máxima en la carrera.',apply:s=>{for(const p of s.players)hurtHero(s,p,.2);}}]},
+  blackmass:{act:1,title:'Misa negra',text:'Encapuchados rodean una vela negra sobre un altar de huesos. Os miran sin dejar de cantar: hay sitio para uno más.',options:[
+    {label:'Ofrendar una pieza de equipo',detail:'Cada uno elige una pieza y la pierde para siempre. Gana daño permanente según su rareza: +5 % (normal), +10 % (poco común), +15 % (rara) o +20 % (legendaria).',
+      pick:{kind:'gear',prompt:'Elige la pieza que ofrendas',choices:(s,p)=>allGear(p),
+        resolve:(s,p,c)=>{const item=c&&takeItem(s,p,c.id);if(!item)return;addBoon(s,'power',item.grade+1,[p]);note(s,p.name+' ofrenda '+item.name+': +'+5*(item.grade+1)+' % de daño.');}}},
+    {label:'Interrumpir la misa',detail:'Combate contra los cultistas. Si ganáis, además de su botín, una gema de una calidad mejor de la habitual para cada uno.',apply:()=>({fight:'combat',bonus:{gem:true,text:'Entre las túnicas, una gema para cada uno.'}})},
+    leaveEvent]},
+  sarcophagus:{act:2,title:'Sarcófago de plomo',text:'Un sarcófago abierto guarda a un rey sin cabeza que aún aprieta un cetro contra el pecho. Del techo cuelgan cadenas tensas.',options:[
+    {label:'Tomar el cetro',detail:'Cada uno recibe un objeto legendario… y algo hace clic en el techo.',apply:(s,rng)=>{s.event.data.scepter={};for(const p of s.players)s.event.data.scepter[p.id]=giveItem(s,p,legendItem(s,rng)).id;return {step:'trap'};}},
+    {label:'Dejarlo en paz',detail:'No ocurre nada.'}],
+    steps:{trap:{text:'La losa del techo baja entre chirridos de cadenas. La salida se está cerrando.',options:[
+      {label:'Sujetar la losa',detail:'Cada uno pierde un 30 % de su vida máxima, pero os quedáis el botín.',apply:s=>{for(const p of s.players)hurtHero(s,p,.3);}},
+      {label:'Atascar el mecanismo con tusi',detail:s=>'Cada uno pierde '+3*T(s)+' de tusi (o todo lo que tenga).',apply:s=>{for(const p of s.players)p.gold=Math.max(0,p.gold-3*T(s));}},
+      {label:'Devolver el cetro',detail:'Perdéis el objeto legendario y la losa vuelve a subir.',apply:s=>{for(const p of s.players){const id=s.event.data.scepter?.[p.id];if(id)takeItem(s,p,id);}}}]}}},
+  alchemist:{act:2,title:'Alquimista emparedado',text:'Tras un muro de ladrillo recién puesto, una voz ronca pide cosas por una rendija. «Dadme algo… os lo devolveré multiplicado. Casi siempre.»',options:[
+    {label:'Pasarle tusi',detail:s=>'Quien tenga '+T(s)+' de tusi lo mete por la rendija: 50 % de que le devuelva '+3*T(s)+'.',apply:(s,rng)=>{for(const p of s.players){
+      if(!pay(s,p,T(s)))continue;
+      if(rng()<.5){p.gold+=3*T(s);note(s,'El alquimista devuelve '+3*T(s)+' de tusi a '+p.name+'.');}else note(s,'El alquimista se queda el tusi de '+p.name+'.');}}},
+    {label:'Pasarle una gema',detail:'Cada uno elige una gema de su mochila y recibe una del mismo tipo con una calidad más.',
+      pick:{kind:'gem',prompt:'Elige la gema que le das',choices:(s,p)=>p.bag.filter(i=>i.kind==='rune'&&i.quality<gemQualities.length-1),
+        resolve:(s,p,c)=>{const gem=c&&takeItem(s,p,c.id);if(!gem)return;const better=makeGem(++s.itemId,gem.gem,gem.quality+1);p.bag.push(better);note(s,p.name+' recibe '+better.name+'.');}}},
+    {label:'Marcharse',detail:'La voz os maldice en una lengua muerta.'}]},
+  ossuary:{act:2,title:'Osario',text:'Miles de huesos apilados forman una figura con tu postura, tu arma y tu cara. Te devuelve la mirada.',options:[
+    {label:'Dejar que te cambie',detail:'Cada uno cambia una habilidad al azar por otra de su clase que no tenga, con el mismo nivel.',apply:(s,rng)=>{for(const p of s.players)transformSkill(s,p,rng);}},
+    {label:'Ofrendar una gema',detail:'Cada uno entrega una gema de su mochila y gana +4 % de crítico permanente.',
+      pick:{kind:'gem',prompt:'Elige la gema que ofrendas',choices:(s,p)=>p.bag.filter(i=>i.kind==='rune'),
+        resolve:(s,p,c)=>{const gem=c&&takeItem(s,p,c.id);if(!gem)return;addBoon(s,'critical',4,[p]);note(s,p.name+' ofrenda '+gem.name+': +4 % de crítico.');}}},
+    leaveEvent]},
+  smith:{act:2,title:'Herrero sin manos',text:'Un espectro con los antebrazos cortados flota junto a una fragua que no se apaga. «Prestadme vuestras manos… y vuestra sangre.»',options:[
+    {label:'Forjar con sangre',detail:'Cada uno pierde un 20 % de su vida máxima y su arma equipada sube un grado de rareza.',apply:(s,rng)=>{for(const p of s.players){
+      const weapon=p.equipment?.weapon;
+      if(!weapon||weapon.grade>=3){note(s,p.name+' no tiene arma que mejorar.');continue;}
+      hurtHero(s,p,.2);forgeItem(weapon,'upgrade',rng);note(s,p.name+': '+weapon.name+' sube a '+weapon.rarity.toLowerCase()+'.');}}},
+    {label:'Fundir una pieza',detail:'Cada uno elige una pieza y la pierde: recibe el triple de su valor de venta en tusi y una gema de una calidad mejor de la habitual.',
+      pick:{kind:'gear',prompt:'Elige la pieza que fundes',choices:(s,p)=>allGear(p),
+        resolve:(s,p,c,rng)=>{const item=c&&takeItem(s,p,c.id);if(!item)return;const gold=3*sellValue(item);p.gold+=gold;giveItem(s,p,fineGem(s,rng));note(s,p.name+' funde '+item.name+': '+gold+' de tusi y una gema.');}}},
+    leaveEvent]},
+  ratking:{act:2,title:'El rey rata',text:'Sobre un trono de basura, una maraña de ratas con las colas anudadas lleva una corona. A sus pies brilla un tesoro.',options:[
+    {label:'Comerciar',detail:s=>'Quien pague '+2*T(s)+' de tusi elige un objeto raro entre 3.',apply:s=>{s.event.data.payers=s.players.filter(p=>pay(s,p,2*T(s))).map(p=>p.id);},
+      pick:{kind:'item',required:true,prompt:'Elige tu objeto',choices:(s,p,rng)=>s.event.data.payers?.includes(p.id)?[0,1,2].map(()=>adoptWeapon(p,rareItem(s,rng))):[],
+        resolve:(s,p,c)=>{if(c){p.bag.push(c);note(s,p.name+' se lleva '+c.name+'.');}}}},
+    {label:'Robarle el tesoro',detail:'Combate contra su corte. Si ganáis, además de su botín, un objeto legendario para cada uno.',apply:()=>({fight:'combat',bonus:{item:'legend',text:'El tesoro del rey rata: un objeto legendario para cada uno.'}})},
+    leaveEvent]},
+  door:{act:2,title:'Puerta de cinco cerraduras',text:'Una puerta de hierro con cinco cerraduras distintas: una para ganzúa, una runa, unas bisagras, un contrapeso y un sello sagrado.',options:[
+    {label:'Forzar la cerradura (Ninja)',when:s=>hasClass(s,'sombra'),detail:'Cada uno recibe un objeto raro.',apply:(s,rng)=>{for(const p of s.players)giveItem(s,p,rareItem(s,rng));}},
+    {label:'Leer la runa (Mago)',when:s=>hasClass(s,'mago'),detail:'Cada uno recibe una gema de una calidad mejor de la habitual.',apply:(s,rng)=>{for(const p of s.players)giveItem(s,p,fineGem(s,rng));}},
+    {label:'Arrancar las bisagras (Valkyria)',when:s=>hasClass(s,'guardia'),detail:'Cada uno pierde un 10 % de su vida máxima y recibe un objeto raro.',apply:(s,rng)=>{for(const p of s.players){hurtHero(s,p,.1);giveItem(s,p,rareItem(s,rng));}}},
+    {label:'Disparar al contrapeso (Arquero)',when:s=>hasClass(s,'tirador'),detail:s=>'Cada uno recibe '+2*T(s)+' de tusi que había detrás.',apply:s=>{for(const p of s.players)p.gold+=2*T(s);}},
+    {label:'Romper el sello (Paladín)',when:s=>hasClass(s,'mistico'),detail:'Todo el grupo recupera un 50 % de su vida.',apply:s=>healParty(s,.5)},
+    {label:'Derribarla',detail:'Cada uno pierde un 30 % de su vida máxima y recibe un objeto raro.',apply:(s,rng)=>{for(const p of s.players){hurtHero(s,p,.3);giveItem(s,p,rareItem(s,rng));}}},
+    leaveEvent]},
+  tome:{act:3,title:'Tomo estelar',text:'Un libro abierto flota sobre un atril de piedra. Sus páginas son cielo nocturno y las letras se mueven como estrellas.',options:[readPage,closeTome],
+    steps:{page:{text:s=>'Las estrellas se te meten en los ojos y algo se aclara. Quedan '+(3-(s.event.data.pages||0))+' páginas.',options:[readPage,closeTome]}}},
+  scales:{act:3,title:'La balanza de cristal',text:'Una balanza de cristal cian flota sobre el vacío. En un platillo hay una corona; el otro está vacío y espera.',options:[
+    {label:'Pesar tu tusi',detail:s=>'Quien tenga al menos '+4*T(s)+' de tusi lo entrega todo y elige un objeto legendario entre 3.',apply:s=>{
+      s.event.data.payers=s.players.filter(p=>{if(p.gold<4*T(s)){note(s,p.name+' no tiene bastante tusi.');return false;}p.gold=0;return true;}).map(p=>p.id);},
+      pick:{kind:'item',required:true,prompt:'Elige tu objeto legendario',choices:(s,p,rng)=>s.event.data.payers?.includes(p.id)?[0,1,2].map(()=>adoptWeapon(p,legendItem(s,rng))):[],
+        resolve:(s,p,c)=>{if(c){p.bag.push(c);note(s,p.name+' se lleva '+c.name+'.');}}}},
+    {label:'Pesar tu arma',detail:'Cada uno pierde su arma equipada y se equipa un arma legendaria de su clase.',apply:(s,rng)=>{for(const p of s.players){
+      const weapon=p.equipment?.weapon;
+      if(!weapon){note(s,p.name+' no lleva arma.');continue;}
+      takeItem(s,p,weapon.id);p.equipment.weapon=adoptWeapon(p,legendWeapon(s,rng));note(s,p.name+' recibe '+p.equipment.weapon.name+'.');}}},
+    {label:'Pesar tu vida',detail:'Cada uno pierde 10 de vida máxima para siempre y recibe un objeto legendario.',apply:(s,rng)=>{addBoon(s,'vitality',-10);for(const p of s.players)giveItem(s,p,legendItem(s,rng));}},
+    {label:'Marcharse',detail:'La balanza se queda quieta.'}]},
+  orbs:{act:3,title:'Las esferas giratorias',text:'Siete esferas de luz fría giran alrededor de un pebetero. Cada vez que alguien echa una moneda, una se detiene.',options:[spin,standUp],
+    steps:{again:{text:s=>'Las esferas siguen girando, esperando más tusi. Quedan '+(MAX_SPINS-(s.event.data.spins||0))+' tiradas como mucho.',options:[spin,standUp]}}},
+  echo:{act:3,title:'El guardián del eco',text:'Un doble tuyo hecho de luz cian te cierra el paso. Imita cada gesto un instante antes que tú.',options:[
+    {label:'Enfrentarlo',detail:'Combate de élite. Si ganáis, además de su botín, la mejor habilidad de cada uno sube a 3/3.',apply:()=>({fight:'elite',bonus:{mastery:true,text:'El eco se deshace en vosotros.'}})},
+    {label:'Absorberlo',detail:'Cada uno pierde un 35 % de su vida máxima y gana +4 % de crítico permanente.',apply:s=>{for(const p of s.players)hurtHero(s,p,.35);addBoon(s,'critical',4);}},
+    {label:'Rodearlo',detail:s=>'Cada uno paga '+T(s)+' de tusi (o lo que tenga) a la luz para que os deje pasar.',apply:s=>{for(const p of s.players)p.gold=Math.max(0,p.gold-T(s));}}]}
 };
+const textOf=(v,s)=>typeof v==='function'?v(s):v;
+/** Paso actual de un evento: el inicial o uno de sus `steps`. */
+const eventStep=(s,step=s.event.step)=>step==='start'?events[s.event.id]:events[s.event.id].steps[step];
+/** Muestra un paso del evento y abre la votación con las opciones que se cumplen (`when`). */
+function showStep(s,step){
+  const st=eventStep(s,step);
+  const visible=st.options.map((option,i)=>[option,i]).filter(([option])=>!option.when||option.when(s));
+  Object.assign(s.event,{step,text:textOf(st.text,s),options:visible.map(([o])=>({label:textOf(o.label,s),detail:textOf(o.detail,s)})),map:visible.map(([,i])=>i),picks:null,chosen:null,after:null});
+  s.vote={kind:'event',options:visible.map((_,i)=>i),votes:{}};
+  noTimer(s);
+}
+/** Aplica la opción votada; si pide elegir algo a cada jugador, espera a que elijan. */
+function runEventOption(s,choice,rng){
+  s.vote=null;
+  if(!events[s.event?.id]){openRoute(s,rng);return;}
+  const index=s.event.map?.[choice]??choice;
+  const option=eventStep(s).options[index];
+  const result=option.apply?.(s,rng)||{};
+  if(option.pick){
+    const picks={};
+    for(const p of s.players){
+      const list=option.pick.choices(s,p,rng);
+      if(list?.length)picks[p.id]={kind:option.pick.kind,prompt:option.pick.prompt,required:!!option.pick.required,choices:list};
+    }
+    if(Object.keys(picks).length){
+      Object.assign(s.event,{picks,chosen:{step:s.event.step,index},after:result});
+      noTimer(s);
+      return;
+    }
+  }
+  continueEvent(s,result,rng);
+}
+/** Lo que elige un jugador en un evento (índice de `choices`, o null para no elegir nada). */
+function eventPick(s,p,index,rng){
+  const pk=s.event?.picks?.[p.id];
+  if(!pk||pk.done)fail('No tienes nada que elegir.');
+  if(index!==null&&!(Number.isInteger(index)&&index>=0&&index<pk.choices.length))fail('Opción inválida.');
+  if(index===null&&pk.required)index=0;
+  pk.done=true;
+  const option=eventStep(s,s.event.chosen.step).options[s.event.chosen.index];
+  option.pick.resolve(s,p,index===null?null:pk.choices[index],rng);
+  const waiting=s.players.filter(other=>s.event.picks[other.id]&&!s.event.picks[other.id].done).length;
+  if(!waiting)continueEvent(s,s.event.after,rng);
+  else armTimer(s,s.players.length-waiting);
+}
+function continueEvent(s,result={},rng){
+  if(result.fight){ambush(s,result,rng);return;}
+  if(result.step){showStep(s,result.step);return;}
+  openRoute(s,rng);
+}
+/** Emboscada: el evento acaba en combate (normal o de élite) en este mismo piso, con un premio extra si se gana. */
+function ambush(s,{fight,bonus},rng){
+  s.floor--;   // startEvent ya contó el piso y openFloor lo vuelve a contar
+  s.node={...s.node,kind:fight==='elite'?'elite':'combat'};
+  s.ambush=bonus||null;
+  note(s,'¡Emboscada!');
+  openFloor(s,rng,fight==='elite');
+}
+/** Premio extra de una emboscada ganada (lo llama finish, junto al botín normal). */
+function ambushBonus(s,rng){
+  const bonus=s.ambush;
+  s.ambush=null;
+  if(!bonus)return;
+  for(const p of s.players){
+    if(bonus.gold)p.gold+=bonus.gold;
+    if(bonus.item==='rare')giveItem(s,p,rareItem(s,rng));
+    if(bonus.item==='legend')giveItem(s,p,legendItem(s,rng));
+    if(bonus.gem)giveItem(s,p,fineGem(s,rng));
+    if(bonus.mastery){
+      const best=trainingChoices(p).filter(c=>c.rank>0).sort((a,b)=>b.rank-a.rank)[0];
+      if(best){setRank(s,p,best.index,3);note(s,p.name+': '+best.name+' sube a 3/3.');}
+    }
+  }
+  if(bonus.text)note(s,bonus.text);
+}
 /** Re-tirar el género de la tienda: crece con el piso y con cada re-tirada en la misma tienda. */
 export function shopRerollCost(s){return 10+Math.floor(s.floor*1.5)+8*(s.rerolls||0);}
 // 8 objetos: 6 piezas de equipo y 2 al azar (equipo o gema).
@@ -2537,19 +2712,21 @@ function give(s,p,a){
   to.bag.push(adoptWeapon(to,item));
   note(s,p.name+' da '+item.name+' a '+to.name+'.');
 }
+/** Entra en un evento del acto actual (sin repetir los ya vistos en este acto si quedan otros). */
 function startEvent(s,rng){
-  const hasHeroes=heroesOf(s).length>0;
-  const pool=Object.keys(events).filter(id=>!s.route.seen.includes(id)&&(hasHeroes||!events[id].needsHeroes));
-  const id=pick(pool.length?pool:Object.keys(events).filter(id=>hasHeroes||!events[id].needsHeroes),rng);
-  s.route.seen.push(id);
   s.floor++;
   for(const p of s.players)p.level=s.floor;
-  const event=events[id];
+  const ids=Object.keys(events),act=actOf(s.floor);
+  const fresh=list=>list.filter(id=>!s.route.seen.includes(id));
+  const mine=ids.filter(id=>events[id].act===act);
+  const pool=fresh(mine).length?fresh(mine):fresh(ids).length?fresh(ids):mine.length?mine:ids;
+  const id=pick(pool,rng);
+  s.route.seen.push(id);
+  s.ambush=null;
   s.phase='event';
-  s.event={id,title:event.title,text:event.text,options:event.options.map(({label,detail})=>({label,detail}))};
-  s.vote={kind:'event',options:event.options.map((_,i)=>i),votes:{}};
-  noTimer(s);
-  note(s,'Piso '+s.floor+' · Evento: '+event.title+'.');
+  s.event={id,title:events[id].title,image:id,data:{}};
+  showStep(s,'start');
+  note(s,'Piso '+s.floor+' · Evento: '+events[id].title+'.');
 }
 /**
  * Cartas de habilidad tras un combate:
@@ -2587,6 +2764,7 @@ export function tick(s,rng=Math.random) {
     }
     openRoute(s,rng);return true;
   }
+  if(s.phase==='event'&&s.event?.picks){for(const p of s.players)if(s.event?.picks?.[p.id]&&!s.event.picks[p.id].done)eventPick(s,p,null,rng);return true;}
   if(s.phase==='map'||s.phase==='event'){resolveVote(s,rng);return true;}
   if(s.phase==='shop'||s.phase==='forge'){openRoute(s,rng);return true;}
   if(s.phase!=='combat')return false;
@@ -2653,6 +2831,7 @@ function awayDue(s){
     const unit=s.units[s.turn];
     return !!(unit&&!unit.enemy&&alive(unit)&&!s.enemyPlan&&playerOf(s,unit.id)?.away);
   }
+  if(s.phase==='event'&&s.event?.picks)return here.every(p=>!s.event.picks[p.id]||s.event.picks[p.id].done);
   if((s.phase==='map'||s.phase==='event')&&s.vote)return here.every(p=>Object.hasOwn(s.vote.votes,p.id));
   if(s.phase==='shop'||s.phase==='forge')return here.every(p=>s.ready.includes(p.id));
   if(s.phase==='reward')return here.every(p=>s.picks.includes(p.id)&&(!s.training||p.trained));
@@ -3570,8 +3749,10 @@ export function act(s,id,a,rng=Math.random) {
     return;
   }
   if(calm&&['equip','unequip','socket','unsocket'].includes(a.type)){gearAction(s,player,a,rng);return;}
+  if(s.phase==='event'&&a.type==='eventPick'){eventPick(s,player,a.choice??null,rng);return;}
   if(s.phase==='map'||s.phase==='event'){
     if(a.type!=='vote')fail('Ahora toca votar.');
+    if(!s.vote)fail('Esperando a que el grupo elija.');
     castVote(s,player,a.option,rng);
     return;
   }
@@ -3727,4 +3908,4 @@ export function act(s,id,a,rng=Math.random) {
 }
 
 /** Solo para los tests: mover unidades y empezar turnos a mano. */
-export const _test={openFloor:(...a)=>openFloor(...a),move:(...a)=>move(...a),beginTurn:(...a)=>beginTurn(...a),summon:(...a)=>summon(...a),drainMp:(...a)=>drainMp(...a)};
+export const _test={showEvent:(...a)=>showStep(...a),finish:(...a)=>finish(...a),openFloor:(...a)=>openFloor(...a),move:(...a)=>move(...a),beginTurn:(...a)=>beginTurn(...a),summon:(...a)=>summon(...a),drainMp:(...a)=>drainMp(...a)};

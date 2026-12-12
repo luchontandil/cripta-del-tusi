@@ -52,8 +52,8 @@ export const server = createServer(async (req,res) => {
       return;
     }
     // Tilesets e ilustraciones: solo PNG/JPG con nombres simples dentro de tiles/, y los iconos de habilidad en
-    // tiles/icons/<clase>/<habilidad>.png (letras, cifras y guiones; nada de «..»).
-    if (req.method === 'GET' && /^\/tiles\/(icons\/[a-z]+\/[a-z0-9-]+|[a-z0-9_]+)\.(png|jpg)$/.test(path)) {
+    // tiles/icons/<clase>/<habilidad>.png (letras, cifras y guiones; nada de «..»); las ilustraciones de eventos en tiles/events/<id>.jpg.
+    if (req.method === 'GET' && /^\/tiles\/(icons\/[a-z]+\/[a-z0-9-]+|events\/[a-z0-9_]+|[a-z0-9_]+)\.(png|jpg)$/.test(path)) {
       const content = await readFile(new URL('.'+path,import.meta.url)).catch(()=>null);
       if (!content) return send(404,{error:'Tileset no encontrado.'});
       res.writeHead(200, {'Content-Type':path.endsWith('.jpg')?'image/jpeg':'image/png','Cache-Control':'public, max-age=3600'});

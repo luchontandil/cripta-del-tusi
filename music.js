@@ -1,5 +1,5 @@
 // Sonido del juego: efectos, ambiente por acto y música de fondo.
-import {icon} from './icons.js?v=304';
+import {icon} from './icons.js?v=305';
 export function setupSfx(button){
   let context,master;
   let muted=false;
@@ -124,7 +124,7 @@ export function setupSfx(button){
   // ── Banco de sonidos (OpenGameArt CC0 + Little Robot Sound Factory CC-BY 3.0; ver sfx/CREDITS.md) ──
   // Cada clave tiene varias variantes; se elige una al azar con un ligero cambio de tono.
   const base=new URL('./sfx/',import.meta.url);
-  const SFX_VERSION='28';   // súbelo al cambiar archivos del banco
+  const SFX_VERSION='30';   // súbelo al cambiar archivos del banco
   const diag={decoded:0,failed:0,lastError:''};
   let bank=null,bankLoading=null;
   const buffers=new Map();
@@ -290,7 +290,7 @@ export function setupSfx(button){
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){menu.hidden=true;reflect();anchor.focus();}});
   document.addEventListener('click',event=>{
     const control=event.target.closest?.('button, summary');
-    if(control&&!buttons.includes(control)&&!control.closest('#board')&&!control.disabled)play('click',{exact:true,file:'click_1',volume:.8});   // siempre el mismo clic, sin variar el tono
+    if(control&&!buttons.includes(control)&&!control.closest('#board')&&!control.disabled)play('click',{exact:true,file:'click_1',volume:1});   // siempre el mismo clic, sin variar el tono
   },true);
   play.attach=b=>{attach(b);reflect();};
   play.music=key=>actMusic(key||'');

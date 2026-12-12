@@ -1,5 +1,5 @@
 // Sonido del juego: efectos, ambiente por acto y música de fondo.
-import {icon} from './icons.js?v=289';
+import {icon} from './icons.js?v=290';
 export function setupSfx(button){
   let context,master;
   let muted=false;
@@ -32,10 +32,8 @@ export function setupSfx(button){
       return true;
     }catch{return false;}
   }
-  // Música de fondo en bucle («Dungeon Pulse»). Se descarga en streaming desde que carga la página
-  // y suena en cuanto el navegador lo permite (con el primer gesto del jugador).
+  // Reproductor <audio> de la antigua música general («Dungeon Pulse», hoy sin uso: la del menú y la de cada acto van por Web Audio, más abajo).
   const track=new Audio();
-  track.src=new URL('./sfx/music_dungeon.ogg?v=1',import.meta.url).href;
   track.loop=true;track.preload='auto';track.crossOrigin='anonymous';
   let music=null,routed=false;
   // El volumen de la música se aplica siempre, pase o no por el mezclador de Web Audio:
@@ -61,12 +59,49 @@ export function setupSfx(button){
       music={};
     }
     applyMusicVolume();
+    if(actKey){track.pause();playAct();return;}
     track.play().catch(()=>{music=null;});
   }
   function stopMusic(){
-    track.pause();
+    track.pause();stopAct();
   }
-  function resumeMusic(){if(music&&!muted&&volumeMusic>0&&track.paused){applyMusicVolume();track.play().catch(()=>{});}}
+  function resumeMusic(){
+    if(actKey){if(!muted&&volumeMusic>0)playAct();return;}
+    if(music&&!muted&&volumeMusic>0&&track.paused){applyMusicVolume();track.play().catch(()=>{});}
+  }
+  // Música de cada acto: bucles sin corte por Web Audio (el <audio> deja un hueco al repetir).
+  // Sin acto (portada, sala) suena la pista general. LOOPS: duración exacta del bucle en segundos.
+  const LOOPS={music_menu:27.429,music_graveyard:32,music_crypt:24.32,music_arcane:20.025};
+  let actKey='music_menu',actTrack=null;   // empieza con la del menú
+  function stopAct(){
+    if(!actTrack)return;
+    const old=actTrack;actTrack=null;
+    if(!old.gain)return;   // aún se estaba descargando: no llega a sonar
+    old.gain.gain.setTargetAtTime(0,context.currentTime,.8);
+    setTimeout(()=>{try{old.source.stop();}catch{}},4000);
+  }
+  function playAct(){
+    if(actTrack?.key===actKey||!actKey||muted||!context)return;
+    stopAct();
+    const key=actKey,slot={key};actTrack=slot;
+    buffer(key).then(data=>{
+      if(!data||actTrack!==slot)return;
+      const source=context.createBufferSource(),gain=context.createGain();
+      source.buffer=data;source.loop=true;source.loopEnd=Math.min(LOOPS[key]||data.duration,data.duration);
+      gain.gain.value=0;gain.gain.setTargetAtTime(1,context.currentTime,1.2);
+      source.connect(gain).connect(musicBus);source.start();
+      Object.assign(slot,{source,gain});
+    });
+  }
+  /** Cambia la música al acto indicado ('' = la del menú). */
+  function actMusic(key){
+    key=key||'music_menu';
+    if(key===actKey)return;
+    actKey=key;
+    if(!key){stopAct();resumeMusic();return;}
+    track.pause();
+    if(context&&!muted&&volumeMusic>0)playAct();
+  }
   // Algunos navegadores (Firefox) dejan el audio suspendido: se reintenta con cada gesto.
   const unlock=()=>{if(muted)return;if(!context)ready();else if(context.state!=='running')context.resume().catch(()=>{});startMusic();resumeMusic();};
   for(const type of ['pointerdown','keydown','touchend'])document.addEventListener(type,unlock,true);
@@ -86,7 +121,7 @@ export function setupSfx(button){
   // ── Banco de sonidos (OpenGameArt CC0 + Little Robot Sound Factory CC-BY 3.0; ver sfx/CREDITS.md) ──
   // Cada clave tiene varias variantes; se elige una al azar con un ligero cambio de tono.
   const base=new URL('./sfx/',import.meta.url);
-  const SFX_VERSION='14';   // súbelo al cambiar archivos del banco
+  const SFX_VERSION='15';   // súbelo al cambiar archivos del banco
   const diag={decoded:0,failed:0,lastError:''};
   let bank=null,bankLoading=null;
   const buffers=new Map();
@@ -255,6 +290,7 @@ export function setupSfx(button){
     if(control&&!buttons.includes(control)&&!control.closest('#board')&&!control.disabled)play('click');
   },true);
   play.attach=b=>{attach(b);reflect();};
+  play.music=key=>actMusic(key||'');
   play.ambient=key=>{loadBank().then(()=>ambient(key));};
   // Utilidades para el editor de SFX.
   play.bank=()=>loadBank().then(()=>bank);

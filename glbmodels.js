@@ -438,7 +438,51 @@ function meshyMage(data,{staffGear,tint}={}){
 /** Enemigo de Meshy sin rig (espectro, Plañidera, cuervo): la malla entera se anima por código. `hover`: altura a la que
  *  flota (0 = apoyado); `hop`: da saltitos al andar (cuervo) en vez de deslizarse. Al atacar se lanza hacia delante,
  *  al recibir un golpe tiembla y se echa atrás. */
-function meshyFloater({scene,height},{size=1.2,hover=0,hop=false,sway=.08}={}){
+/**
+ * Movimiento propio por código de los modelos sin esqueleto (`style` de meshyFloater). Devuelve true si se encarga
+ * de todo; `k` es la escala del modelo y `base` su altura de flote (en unidades del modelo).
+ *  - jelly (limos): se aplasta y estira al respirar, salta al andar y se estira hacia delante al atacar.
+ *  - worm (gusano): se yergue y se mece, culebrea al andar y se echa atrás antes de lanzarse.
+ *  - skull (calavera): flota nerviosa, castañetea de vez en cuando y embiste girando.
+ *  - wraith (Rey Umbral): flota lento, respira hinchándose y se alza antes de golpear.
+ */
+function floaterStyle(style,body,t,{swing,walking,hurt,phase,k,base}){
+  const shake=hurt?Math.sin(t*60)*.03/k:0;
+  if(style==='jelly'){
+    const hop=walking?Math.abs(Math.sin(t*8+phase)):0,land=walking?Math.pow(1-hop,4):0;
+    const breathe=Math.sin(t*3.2+phase);
+    const sy=1+.07*breathe+.2*hop-.22*land+.25*Math.max(0,swing)-(hurt?.2:0);
+    const sxz=1/Math.sqrt(Math.max(.4,sy));
+    body.scale.set(sxz,sy,sxz*(1+.2*Math.max(0,swing)));
+    body.position.set(shake,base+hop*.18/k,swing*.3/k);
+    body.rotation.set(walking?.12:0,0,Math.sin(t*2.1+phase)*.03);
+    return true;
+  }
+  if(style==='worm'){
+    const rear=Math.sin(t*1.4+phase),wiggle=Math.sin(t*(walking?9:2.6)+phase);
+    // swing<0: se echa atrás (anticipación); swing>0: se lanza hacia delante.
+    body.rotation.set(-.08+rear*.06-Math.min(0,swing)*.5+Math.max(0,swing)*.55-(hurt?.3:0),wiggle*(walking?.12:.05),wiggle*(walking?.14:.07));
+    body.scale.set(1,1+.04*rear,1);
+    body.position.set(shake,base+(walking?Math.abs(wiggle)*.04/k:0),swing*.25/k);
+    return true;
+  }
+  if(style==='skull'){
+    const bob=Math.sin(t*3.1+phase)*.07+.07,dart=Math.sin(t*.9+phase*3);
+    const chatter=Math.max(0,Math.sin(t*.7+phase))>.92?Math.sin(t*40)*.07:0;
+    body.position.set(Math.sin(t*1.7+phase)*.04/k+shake+dart*.02/k,base+bob/k,swing*.45/k);
+    body.rotation.set(chatter-.1*Math.sin(t*1.3+phase)+swing*.4+(walking?.25:0)-(hurt?.3:0),Math.sin(t*.8+phase)*.25+swing*Math.PI*.5,Math.sin(t*1.9+phase)*.08);
+    return true;
+  }
+  if(style==='wraith'){
+    const breathe=Math.sin(t*1.3+phase);
+    body.scale.set(1+.025*breathe,1+.04*breathe+.08*Math.max(0,-swing),1+.025*breathe);
+    body.position.set(shake,base+(Math.sin(t*1.1+phase)*.08+.08+Math.max(0,-swing)*.15)/k,swing*.3/k);
+    body.rotation.set(swing*.3+(walking?.15:0)-(hurt?.2:0),Math.sin(t*.5+phase)*.08,Math.sin(t*.9+phase)*.04);
+    return true;
+  }
+  return false;
+}
+function meshyFloater({scene,height},{size=1.2,hover=0,hop=false,sway=.08,style=null}={}){
   const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
   const model=scene.clone();body.add(model);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
@@ -446,6 +490,7 @@ function meshyFloater({scene,height},{size=1.2,hover=0,hop=false,sway=.08}={}){
   model.position.y=-box.min.y;figure.scale.setScalar(k);
   const base=hover/k;
   const animate=(t,{swing=0,walking=false,hurt=false,phase=0})=>{
+    if(style&&floaterStyle(style,body,t,{swing,walking,hurt,phase,k,base}))return;
     const bob=hop?(walking?Math.abs(Math.sin(t*11+phase))*.12:0):Math.sin(t*2.4+phase)*.06+.06;
     body.position.y=base+bob/k;
     body.position.z=swing*.35/k-(hurt?.12/k:0);
@@ -492,12 +537,12 @@ const builders={bat:meshyBat,skelarcher:meshySkeletonArcher,
   // Grito de huesos: un tramo del clip `shout` (dura 7 s; se usa de 0,3 a 2,8 s, acelerado).
   skeletonking:data=>riggedCharacter(data,{size:2,head:2.05,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
     moves:{shout:{clip:'shout',from:.3,release:1.5,to:2.8,at:700}}}),
-  skull:data=>meshyFloater(data,{size:.75,hover:.45,sway:.12}),
-  slime:data=>meshyFloater(data,{size:.85,sway:.04}),
-  slimelet:data=>meshyFloater(data,{size:.55,sway:.04}),
-  slimeking:data=>meshyFloater(data,{size:1.5,sway:.03}),
-  worm:data=>meshyFloater(data,{size:1.3,sway:.1}),
-  umbralking:data=>meshyFloater(data,{size:2.1,hover:.3,sway:.05}),skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja,mago:meshyMage,
+  skull:data=>meshyFloater(data,{size:.75,hover:.45,style:'skull'}),
+  slime:data=>meshyFloater(data,{size:.85,style:'jelly'}),
+  slimelet:data=>meshyFloater(data,{size:.55,style:'jelly'}),
+  slimeking:data=>meshyFloater(data,{size:1.5,style:'jelly'}),
+  worm:data=>meshyFloater(data,{size:1.3,style:'worm'}),
+  umbralking:data=>meshyFloater(data,{size:2.1,hover:.3,style:'wraith'}),skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja,mago:meshyMage,
   zombie:meshyZombie,ghoul:meshyGhoul,gul:meshyGul,gravedigger:meshyGravedigger,
   wraith:data=>meshyFloater(data,{size:1.3,hover:.25}),
   mourner:data=>meshyFloater(data,{size:2,hover:.3,sway:.05}),

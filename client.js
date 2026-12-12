@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=306';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=306';
-import {setupSfx} from './music.js?v=306';
-import {icon} from './icons.js?v=306';
-import {openMapEditor} from './mapeditor.js?v=306';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=307';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=307';
+import {setupSfx} from './music.js?v=307';
+import {icon} from './icons.js?v=307';
+import {openMapEditor} from './mapeditor.js?v=307';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=306').then(({createIso})=>{
+import('./isometric.js?v=307').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=306',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=307',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -2413,6 +2413,10 @@ function boardPoint(pos,height){
   return {left:((col+.5)/state.width*100)+'%',top:((row+.5)/state.height*100)+'%'};
 }
 const hidePawn=id=>playing?.unit===id||pending.some(event=>event.kind==='move'&&event.unit===id);
+// Unidades invocadas cuyo evento aún no se ha reproducido: el tablero 3D las esconde hasta entonces.
+hidePawn.summon=id=>pending.some(event=>event.summoned===id);
+/** Respiro (ms) entre una acción y la siguiente (otro ataque o el siguiente que se mueve), para que se entienda qué pasó. */
+const ACTION_BEAT=450;
 function updatePawns(){
   for(const pawn of el('board').querySelectorAll('.pawn'))pawn.classList.toggle('in-motion',hidePawn(pawn.dataset.unit));
 }
@@ -2600,17 +2604,25 @@ function unshownHp(id){
 async function animate(){
   if(playing||!pending.length||!state)return;
   const epoch=animationEpoch;
+  let acted=false;
   while(pending.length&&epoch===animationEpoch){
     const event=pending.shift();
     playing=event;
     if(!['combat','reward','won','lost'].includes(state.phase))continue;
+    // Tras un golpe o un conjuro, un respiro antes de la acción siguiente (o de que el siguiente se mueva).
+    if(acted&&iso?.active&&(event.kind==='move'||event.kind==='spell'&&!event.trigger)){
+      acted=false;await new Promise(r=>setTimeout(r,ACTION_BEAT));
+      if(epoch!==animationEpoch)break;
+    }
     if(event.kind!=='move'){
-      // Algunas habilidades piden esperar a que llegue la flecha antes de mostrar el daño.
+      // Las habilidades piden esperar a que llegue el golpe o el proyectil antes de mostrar el daño.
       const wait=impact(event);
       iso?.refreshHp?.();
-      if(wait>0)await new Promise(r=>setTimeout(r,Math.min(1500,wait)));
+      acted=true;
+      if(wait>0)await new Promise(r=>setTimeout(r,Math.min(2500,wait)));
       continue;
     }
+    acted=false;
     if(!event.blink)stepSounds(event);
     if(iso?.active){
       await iso.move(event);

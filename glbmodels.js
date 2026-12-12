@@ -150,7 +150,11 @@ function makeFist(color){
  *  {tipo:{clip, from, release, to, at, yaw}}. Reproduce el clip de `from` a `to` (segundos del clip) a la velocidad que
  *  hace coincidir `release` con `at` ms tras empezar (cuando sale la flecha) y gira la figura `yaw` mientras dura.
  *  `calm` = {clip: k}: calma los giros del tronco de ese clip y lo pone de frente (calmClip); por defecto, el reposo a 0,35. */
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.35},fists={}}={}){
+/** Ritmo de los ataques de los modelos con esqueleto (1 = el de Meshy) y fracción del clip en la que golpean. */
+const ATTACK_PACE=.7,ATTACK_HIT=.45;
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.35},fists={},pace=ATTACK_PACE,flinch=1}={}){
+  // Enemigos y jefes atacan y conjuran a `pace` de su velocidad (los héroes pasan pace:1: sus efectos van sincronizados).
+  moves=Object.fromEntries(Object.entries(moves).map(([k,m])=>[k,{...m,at:Math.round(m.at/pace)}]));
   const root=new T.Group(),figure=new T.Group();root.add(figure);
   const model=cloneSkinned(scene);figure.add(model);applyTint(model,tint,tintBand);
   figure.scale.setScalar(size/height);
@@ -176,7 +180,8 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
   for(let c of clips){
     if(c.name in drift)c=tameRootMotion(c,drift[c.name]);
     if(c.name in calm)c=calmClip(c,calm[c.name],model.getObjectByName('Hips')?.position);
-    const a=mixer.clipAction(c);a.timeScale=speeds[c.name]??1;
+    // Los ataques iban demasiado rápidos para leer quién pega y cuándo.
+    const a=mixer.clipAction(c);a.timeScale=(speeds[c.name]??1)*(c.name==='attack'?pace:1);
     if(c.name!=='idle'&&c.name!=='walk'){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true;}
     acts[c.name]=a;
   }
@@ -204,6 +209,9 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     if(dying){if(!dead){dead=true;move=null;busy=acts.death;play('death',.1);}}
     else if(fresh&&moves[action.type])startMove(moves[action.type]);
     else if(!busy&&!walking&&acts.attack&&Math.abs(swing)>.05){busy=acts.attack;play('attack',.08);}
+    // Golpe recibido. Con `flinch` < 1 (jefes) el clip de dolor se mezcla flojo encima del que va, sin cortarlo: apenas
+    // se inmutan en vez de echarse atrás como cualquier bicho.
+    else if(hurt&&!hitSeen&&flinch<1&&acts.hit){hitSeen=true;const h=acts.hit;h.reset();h.clampWhenFinished=false;h.setEffectiveWeight(flinch);h.play();}
     else if(hurt&&!hitSeen&&!move&&acts.hit&&busy!==acts.attack){hitSeen=true;busy=acts.hit;play('hit',.06);}
     if(!hurt)hitSeen=false;
     if(!busy)play(walking?'walk':'idle');
@@ -213,7 +221,9 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     yaw+=((move?.yaw||0)-yaw)*Math.min(1,dt*10);figure.rotation.y=yaw;
   };
   // Momento (ms) en que suelta la flecha en cada acción: isometric.js lo usa para lanzar el proyectil a tiempo.
-  const release=Object.fromEntries(Object.entries(moves).map(([k,m])=>[k,m.at]));
+  // Sin `moves`, el golpe del clip `attack` cae hacia la mitad (ATTACK_HIT): ahí salen el daño y los destellos.
+  const attackHit=acts.attack?Math.round(acts.attack.getClip().duration/acts.attack.timeScale*ATTACK_HIT*1000):0;
+  const release={...(attackHit?{melee:attackHit,cast:attackHit}:{}),...Object.fromEntries(Object.entries(moves).map(([k,m])=>[k,m.at]))};
   // Acción en curso y segundo del clip: lo usan los constructores que mueven piezas por código (lanza de la Valkyria).
   const current=()=>({move,time:busy?.time??0,dead,walking:lastWalking});
   return {root,figure,legs:[],arms:[],head,animate,ownDeath:true,release,current};
@@ -275,7 +285,7 @@ function applyTint(model,tint,band){
 function meshyArcher(data,{bowGear,tint}={}){
   const shot={clip:'shoot',from:2.3,release:4.0,to:4.8,at:600,yaw:-Math.PI/2};
   const cast={clip:'cast',from:0,release:1.9,to:2.67,at:700};
-  return riggedCharacter(data,{size:1.25,head:1.25,tint,
+  return riggedCharacter(data,{pace:1,size:1.25,head:1.25,tint,
     // Mano izquierda: su Y apunta por los dedos (al objetivo al disparar) y su Z hacia arriba. El arco va a lo largo de Z
     // con la curva (su +X) hacia el objetivo; la empuñadura (x≈.1 en el arco) queda en la palma.
     gear:bowGear?{LeftHand:[bowGear(),[0,-.02,0],[Math.PI/2,Math.PI/2,0]]}:{},
@@ -293,7 +303,7 @@ function meshyArcher(data,{bowGear,tint}={}){
 function meshyValkyrie(data,{spearGear,valkyrieCape,tint}={}){
   // La lanza la lleva holdPole; su ángulo en cada acción lo marca `aim` (como spearPose).
   const cape=valkyrieCape?.(tint);
-  const m=riggedCharacter(data,{size:1.3,head:1.3,fists:{LeftHand:VALKYRIE_GLOVE},   // la derecha la cierra holdPole
+  const m=riggedCharacter(data,{pace:1,size:1.3,head:1.3,fists:{LeftHand:VALKYRIE_GLOVE},   // la derecha la cierra holdPole
     speeds:{walk:1.3,hit:1.6,death:2.3},
     drift:{thrust:.12,throw:.2,slam:.3,sweep:.3,guard:.3,charge:0,leap:[0,.35],hit:.3},
     moves:{
@@ -394,7 +404,7 @@ function holdPole(m,mesh,{idle=.18,walk=.3,rest=.72,ground=null,fist:skin=null}=
  *  color del jugador en multijugador. */
 function meshyNinja(data,{daggerGear,tint}={}){
   const throwMove={clip:'throw',from:.15,release:.55,to:1.2,at:120};
-  return riggedCharacter(data,{size:1.2,head:1.2,tint,tintBand:TINT_PURPLE,
+  return riggedCharacter(data,{pace:1,size:1.2,head:1.2,tint,tintBand:TINT_PURPLE,
     gear:daggerGear?{RightHand:[daggerGear(),[0,.06,0],[Math.PI/2,0,0]],LeftHand:[daggerGear(),[0,.06,0],[Math.PI/2,0,0]]}:{},
     // El clip de caminar trae avance propio (la cadera se adelanta ~1,7 m por ciclo): se le quita (drift walk:1) para
     // que el movimiento lo ponga solo el juego, y va a ×2,2 para que los pasos acompañen el avance sin patinar.
@@ -416,7 +426,7 @@ const MAGE_HAT={id:'mago',hex:'#6a7fae',dark:'#2c3650'};
  *  por pose de isometric.js (magePoses): rayo con un brazo, empujar, alzar y descargar, tormenta y carga. Todas sueltan
  *  en M_CAST (260 ms) salvo la carga, que estalla a los 520 ms como su efecto. El sombrero toma el color del jugador. */
 function meshyMage(data,{staffGear,tint}={}){
-  const m=riggedCharacter(data,{size:1.25,head:1.3,tint:tint||MAGE_HAT,tintBand:TINT_GREEN,
+  const m=riggedCharacter(data,{pace:1,size:1.25,head:1.3,tint:tint||MAGE_HAT,tintBand:TINT_GREEN,
     speeds:{walk:1.2,hit:1.6,death:2.3},
     drift:{bolt:.2,wave:.2,area:.2,storm:.2,charge:.2,sky:.2,burst:.2,throw:.2,chain:.2,hit:.3},
     moves:{
@@ -518,7 +528,7 @@ function meshyGravedigger(data){
   const shovel=shovelGear();
   // Palazo: la pala toca abajo a los 1,62 s del clip; el tramo se acelera para que llegue a los 520 ms, y el daño
   // se muestra entonces (isometric.js espera `release.melee`), no al empezar a levantar la pala.
-  return riggedCharacter(data,{size:1.75,head:1.8,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
+  return riggedCharacter(data,{flinch:.3,size:1.75,head:1.8,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
     // Exhumar y Enterrar (poderes: acciones push/cast): brazos abiertos (catálogo 130, clip `summon`).
     moves:{melee:{clip:'attack',from:.35,release:1.62,to:1.83,at:520},
       push:{clip:'summon',from:.6,release:1.46,to:2.3,at:420},cast:{clip:'summon',from:.6,release:1.46,to:2.3,at:420}},
@@ -540,7 +550,7 @@ function meshySkeletonArcher(data){
 const builders={bat:meshyBat,skelarcher:meshySkeletonArcher,
   necro:data=>riggedCharacter(data,{size:1.3,head:1.35,speeds:{walk:1.2,attack:1.5,hit:1.6,death:2.2},drift:{hit:.3,attack:.2}}),
   // Grito de huesos: un tramo del clip `shout` (dura 7 s; se usa de 0,3 a 2,8 s, acelerado).
-  skeletonking:data=>riggedCharacter(data,{size:2,head:2.05,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
+  skeletonking:data=>riggedCharacter(data,{flinch:.3,size:2,head:2.05,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
     moves:{shout:{clip:'shout',from:.3,release:1.5,to:2.8,at:700}}}),
   skull:data=>meshyFloater(data,{size:.75,hover:.45,style:'skull'}),
   slime:data=>meshyFloater(data,{size:.85,style:'jelly'}),
@@ -559,7 +569,7 @@ const builders={bat:meshyBat,skelarcher:meshySkeletonArcher,
   voidmage:data=>riggedCharacter(data,{size:1.3,head:1.35,speeds:{walk:1.2,attack:1.5,hit:1.6,death:2.2},drift:{hit:.3,attack:.2}}),
   crystalgolem:data=>riggedCharacter(data,{size:1.65,head:1.7,speeds:{walk:1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}}),
   oracle:data=>meshyFloater(data,{size:1.9,hover:.3,sway:.05}),
-  archmage:data=>riggedCharacter(data,{size:2.15,head:2.2,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}})};
+  archmage:data=>riggedCharacter(data,{flinch:.3,size:2.15,head:2.2,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}})};
 /** Tipos que comparten modelo con otro (mismo GLB, distinto tamaño). */
 const sameModel={gul:'ghoul',slimelet:'slime',slimeking:'slime'};
 preload('zombie','./models/zombi/zombi.glb');
@@ -602,6 +612,7 @@ const propSpecs={
   lapida:{file:'./models/cementerio/lapida.glb',height:.78},
   cruz:{file:'./models/cementerio/cruz.glb',height:.95},
   arbol:{file:'./models/cementerio/arbol.glb',height:2.3},
+  tumba:{file:'./models/cementerio/tumba.glb',length:.98,sink:.52},
   arbusto:{file:'./models/cementerio/arbusto.glb',height:.7},
   tronco:{file:'./models/cementerio/tronco.glb',length:1.4},
   banco:{file:'./models/cementerio/banco.glb',length:1.2},
@@ -647,7 +658,9 @@ for(const [name,spec] of Object.entries(propSpecs)){
     // Pivote abajo y en el centro: se apoya en el suelo de su casilla.
     const center=box.getCenter(new T.Vector3());
     const ky=spec.flat?spec.flat/size.y:k;                            // `flat`: alto final fijo (lo demás, a escala)
-    scene.position.set(-center.x*k,-box.min.y*ky,-center.z*k);scene.scale.set(k,ky,k);
+    // `sink`: fracción del alto que queda bajo el suelo (p. ej. la tumba: la tierra de la base va enterrada y solo asoman
+    // el borde de la fosa, el montón y la lápida).
+    scene.position.set(-center.x*k,-box.min.y*ky-(spec.sink||0)*size.y*ky,-center.z*k);scene.scale.set(k,ky,k);
     scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.metalness=0;o.material.roughness=.95;if(spec.bright)o.material.color.multiplyScalar(spec.bright);}});
     props.set(name,scene);
   }).catch(err=>console.warn('No se pudo cargar',spec.file,err)));

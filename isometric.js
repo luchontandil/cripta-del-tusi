@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=306';
-import {teamTint} from './engine.js?v=306';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=306';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=307';
+import {teamTint} from './engine.js?v=307';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=307';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -606,7 +606,6 @@ export function createIso(mount,onCell){
   const gasPuffs=[];
   // Avisos de trampa en el suelo (aro y brillo del gas) y sus mallas compartidas.
   const trapMarks=[];
-  const trapRing=new T.RingGeometry(.36,.44,32).rotateX(-Math.PI/2);
   /** Velos de niebla de los biomas abiertos (buildOpenGround), que se mecen en draw(). */
   let fogVeils=[];
   // Casilla bajo el ratón: mismo estilo que las de movimiento (relleno tenue + esquinas en «L» que laten), en blanco.
@@ -904,7 +903,9 @@ export function createIso(mount,onCell){
     const hurt=model.hurt,ht=hurt?(now-hurt.start)/320:2;
     let flash=0;
     if(ht<1){
-      const k=Math.sin(ht*Math.PI),len=Math.hypot(hurt.dx,hurt.dz)||1,a=-model.root.rotation.y;
+      // Los duros acusan menos el golpe: jefes un 30 % del retroceso, élites un 60 %.
+      const heft=model.unit?.boss?.3:model.unit?.elite?.6:1;
+      const k=Math.sin(ht*Math.PI)*heft,len=Math.hypot(hurt.dx,hurt.dz)||1,a=-model.root.rotation.y;
       const wx=hurt.dx/len,wz=hurt.dz/len;
       L.position.x+=(wx*Math.cos(a)-wz*Math.sin(a))*.14*k;
       L.position.z+=(wx*Math.sin(a)+wz*Math.cos(a))*.14*k;
@@ -1374,15 +1375,18 @@ export function createIso(mount,onCell){
       }
       if(open&&state.water?.includes(pos)){
         // Cementerio: las casillas de «líquido» son tumbas abiertas (no se pisan, no tapan la visión; de ellas exhuma el
-        // Sepulturero). Fosa oscura con borde de tierra, montón de tierra a un lado y lápida a la cabecera.
-        const grave=new T.Group(),along=random(state.mapSeed,pos+31)<.5;
+        // Sepulturero). Modelo de Meshy (fosa con tierra amontonada, tablones y lápida), girado al azar; si aún no ha
+        // cargado, la versión de piezas: fosa oscura con borde de tierra, montón de tierra a un lado y lápida.
+        const dug=glbProp('tumba');
+        if(dug){dug.position.set(coord.x,0,coord.z);dug.rotation.y=Math.floor(random(state.mapSeed,pos+31)*4)*Math.PI/2;stage.add(dug);}
+        else{const grave=new T.Group(),along=random(state.mapSeed,pos+31)<.5;
         grave.position.set(coord.x,0,coord.z);grave.rotation.y=along?0:Math.PI/2;stage.add(grave);
         piece(grave,'cube','#0b0a08',0,.012,0,.5,.02,.82);
         for(const [x,z,sx,sz] of [[-.29,0,.1,.92],[.29,0,.1,.92],[0,-.44,.5,.08],[0,.44,.5,.08]])
           piece(grave,'cube','#3d2f22',x,.03,z,sx,.06,sz).receiveShadow=true;
         const mound=piece(grave,'orb','#4a3a29',.36,.02,.08,.26,.16,.5);mound.castShadow=true;
         const stone=glbProp('lapida');
-        if(stone){stone.scale.setScalar(.6);stone.position.set(0,0,-.47);grave.add(stone);}
+        if(stone){stone.scale.setScalar(.6);stone.position.set(0,0,-.47);grave.add(stone);}}
       }else if(cryptKit&&state.water?.includes(pos)){
         // Cripta: las casillas de «líquido» son fosas de huesos (no se pisan, no tapan la visión): hoyo oscuro con brocal
         // de piedra y un montón de huesos y calaveras dentro.
@@ -1428,12 +1432,9 @@ export function createIso(mount,onCell){
           });
         }
       }
-      // Gas: aro verde que late en el suelo, para que se vea sobre la hierba o la piedra.
+      // Gas: nada verde en el suelo (ni aro ni brillo, el usuario no lo quiere): el aviso es solo el humo. Fuera también
+      // el brillo que trae el modelo.
       if(trap?.kind==='gas'&&(open||trapModel)){
-        const ring=new T.Mesh(trapRing,new T.MeshBasicMaterial({color:'#9be05a',transparent:true,opacity:.5,depthWrite:false}));
-        ring.position.set(coord.x,.03,coord.z);ring.renderOrder=2;stage.add(ring);
-        trapMarks.push({mesh:ring,gas:true,phase:random(state.mapSeed,pos+91)*6.28});
-        // Sin brillo verde por debajo (no encajaba): el aviso lo dan el aro y el humo. Fuera también el que trae el modelo.
         trapModel?.traverse(o=>{if(o.isMesh&&o.material?.emissive){o.material.emissive.set(0);o.material.emissiveMap=null;o.material.needsUpdate=true;}});
       }
       if(trap?.kind==='spikes'&&!trapModel){
@@ -1729,6 +1730,10 @@ export function createIso(mount,onCell){
         model.ring=ring;
         model.shadow=shadow;
         Object.assign(model,makeLabel(u),{unit:u,phase:random(next.mapSeed,u.pos)*Math.PI*2});
+        // Invocadas: no se ven hasta que se reproduce su evento (cuando el invocador acaba de invocar).
+        if(active&&shouldAnimate.summon?.(u.id)){
+          model.appearAt=Infinity;model.root.visible=false;shadow.visible=false;model.label.style.visibility='hidden';
+        }
         // Limos pequeños de un limo que se divide: esperan a que acabe la muerte del grande (golpe + caída ≈ 1,2 s).
         if(active&&String(u.id).startsWith('split')){
           model.appearAt=performance.now()+1250;model.root.visible=false;shadow.visible=false;model.label.style.visibility='hidden';
@@ -3793,6 +3798,14 @@ void main(){
     }
     const from=logical(state,event.from);
     const travel=from.distanceTo(target);
+    // Invocación: la criatura sale del suelo entre polvo y la cola espera a que se vea antes de seguir.
+    if(event.summoned){
+      const minion=models.get(event.summoned);
+      if(minion?.appearAt===Infinity)minion.appearAt=time+180;
+      smokeBurst(target,{start:time,n:8,size:.8,dur:900,colors:['#4a4038','#6b5e50','#2f2924'],rise:.5});
+      later(time+180,()=>quake(.03,140));
+      return 650;
+    }
     const model=models.get(event.actor);
     if(model&&!event.trigger){
       model.strike=time;
@@ -3812,13 +3825,15 @@ void main(){
       // Devuelve cuánto esperar antes de mostrar el daño (p. ej., hasta que la flecha llega).
       return skillFx[event.name]({from,target,area:(event.area||[event.pos]).map(pos=>logical(state,pos)),time,travel,event})||0;
     }
-    // Golpe cuerpo a cuerpo de un modelo con su propio momento de impacto (p. ej. el palazo del Sepulturero):
-    // los destellos y el daño esperan a que el arma llegue.
-    const strikeWait=model&&!event.trigger&&model.action?.type==='melee'?model.release?.melee||0:0;
+    // Preparación: el golpe o el conjuro sale en el momento en que la animación descarga (el golpe del clip de ataque
+    // en los modelos de Meshy, p. ej. el palazo del Sepulturero; ~0,25 s en los de piezas). Hasta entonces no hay
+    // destellos, proyectil ni daño: antes el número salía mientras el bicho aún echaba el brazo atrás.
+    const act=model&&!event.trigger?model.action?.type:null;
+    const strikeWait=!act?0:act==='melee'?model.release?.melee||220:act==='cast'||act==='shoot'||act==='push'||act==='pull'?model.release?.[act]??model.release?.cast??260:0;
     if(strikeWait)time+=strikeWait;
     const ranged=travel>1.1&&!['heal','cleanse','dash','slash'].includes(event.effect);
-    // Proyectil visible: más lento, con halo y estela, del color de su elemento.
-    const flight=ranged?Math.min(620,200+travel*55):65;
+    // Proyectil visible: más lento, con halo y estela, del color de su elemento. El daño espera a que llegue.
+    const flight=ranged?Math.min(800,280+travel*75):65;
     if(ranged){
       const elementColor={fire:'#ff7a2e',ice:'#8fe3ff',lightning:'#ffe45c',chaos:'#9be05a',magic:'#c9a6ff'}[event.element];
       const tint=elementColor||color;
@@ -3847,7 +3862,7 @@ void main(){
           burst:true,origin:p,angle,wide:event.effect==='blast'?.58:.31,high:['heal','cleanse'].includes(event.effect)?.85:.57});
       }
     }
-    return strikeWait;
+    return strikeWait+(ranged?flight:0);
   }
   let firstShown=false,loading=null,waitFrames=0;
   function draw(now){

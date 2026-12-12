@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=306';
+import {builtinMaps} from './maps.js?v=307';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -2794,7 +2794,7 @@ function summon(s,boss,species,count,origins=[boss.pos]){
     minion.minion=boss.id;
     minion.pos=pos;
     s.units.push(minion);
-    emit(s,{kind:'spell',effect:'dash',actor:boss.id,from:boss.pos,pos});
+    emit(s,{kind:'spell',effect:'dash',actor:boss.id,from:boss.pos,pos,summoned:minion.id,trigger:true});
     made.push(minion);
   }
   if(made.length)note(s,boss.name+' invoca '+made.length+' '+monsterNames[species].toLowerCase()+(made.length>1?'s':'')+'.');

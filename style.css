@@ -251,7 +251,6 @@ summary{cursor:var(--cursor-hot)}
 .cell.glyph-damage{background:repeating-linear-gradient(45deg,#a24f38,#a24f38 5px,#6b301f 5px,#6b301f 9px)}
 .cell.glyph-poison{background:repeating-linear-gradient(45deg,#6b8143,#6b8143 5px,#3c482d 5px,#3c482d 9px)}
 .cell.glyph-slow{background:repeating-linear-gradient(45deg,#526e97,#526e97 5px,#283c59 5px,#283c59 9px)}
-.cell.rune{box-shadow:inset 0 0 0 3px #5fe8ff,inset 0 0 12px #5fe8ff}
 .cell.glyph-meteor{background:repeating-linear-gradient(45deg,#9e5a2a,#9e5a2a 5px,#4a2a18 5px,#4a2a18 9px)}
 .cell.glyph-seal{background:repeating-linear-gradient(45deg,#7b4a9e,#7b4a9e 5px,#40265a 5px,#40265a 9px)}
 .cell.water{cursor:var(--cursor);overflow:hidden;border-color:#7fd0ff33;

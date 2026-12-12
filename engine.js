@@ -837,7 +837,7 @@ export const bosses={
   oracle:{name:'Oráculo del Vacío',act:3,range:4,initiative:16,hp:1.1,element:'magic',
     powers:'Portal: cambia de sitio con el héroe más lejano. Mirada: rayo en línea que atraviesa a todos los héroes. Abre un ojo del vacío cada 4 turnos; los ojos a 3 casillas o menos de él atacan dos veces.'},
   archmage:{name:'El Archimago Caído',act:3,range:5,initiative:14,hp:1.35,element:'magic',
-    powers:'Con más de la mitad de vida: invoca gólems de cristal y lanza la Lluvia de estrellas (marca casillas que estallan en su siguiente turno). Con menos: Colapso, mueve las runas de teletransporte y hace caer casillas del borde al vacío.'},
+    powers:'Con más de la mitad de vida: invoca gólems de cristal y lanza la Lluvia de estrellas (marca casillas que estallan en su siguiente turno). Con menos: Colapso, hace caer casillas del borde al vacío.'},
   skeletonking:{name:'Rey Osario',act:2,range:1,initiative:12,hp:1.1,powers:'Invoca 2 esqueletos cada 3 turnos y, con el Grito de huesos, actúan enseguida.'},
   umbralking:{name:'Rey del Umbral',act:2,range:4,initiative:16,hp:1,element:'magic',powers:'Incorpóreo. Cadena que arrastra a un héroe hacia él; Sello: marca casillas que estallan en su siguiente turno.'}
 };
@@ -1295,35 +1295,7 @@ function makeLayout(s,rng){
     if(traps.some(t=>distance(s,t.pos,pos)<=2)){i--;continue;}
     traps.push({pos,kind:s.floor>=2&&rng()<.4?'gas':'spikes'});
   }
-  return {name,style,walls:blocks,water,traps,runes:biome==='arcane'?placeRunes(s,rng,blocks,traps):[]};
-}
-/**
- * Runas de teletransporte (Santuario arcano): 1 o 2 parejas de casillas. Quien acaba su movimiento en una aparece en
- * la otra. Cada pareja une la mitad izquierda con la derecha (lejos de las columnas de salida).
- */
-function placeRunes(s,rng,blocks,traps){
-  const w=s.width,used=new Set([...blocks,...traps.map(t=>t.pos)]);
-  const spots=side=>Array.from({length:w*s.height},(_,pos)=>pos).filter(pos=>{
-    const x=pos%w;
-    return onBoard(s,pos)&&!used.has(pos)&&x>=3&&x<=w-4&&(side?x>=w/2:x<w/2);
-  });
-  const runes=[];
-  for(let i=s.width>=15?2:1;i>0;i--){
-    const left=spots(false),right=spots(true);
-    if(!left.length||!right.length)break;
-    const a=pick(left,rng),b=pick(right,rng);
-    used.add(a);used.add(b);
-    for(const n of [...adjacent(s,a),...adjacent(s,b)])used.add(n);
-    runes.push([a,b]);
-  }
-  return runes;
-}
-/** Casilla de destino si la unidad acaba en una runa de teletransporte con la otra libre. */
-function runeExit(s,pos){
-  const pair=s.runes?.find(r=>r.includes(pos));
-  if(!pair)return null;
-  const to=pair[0]===pos?pair[1]:pair[0];
-  return free(s,to)?to:null;
+  return {name,style,walls:blocks,water,traps};
 }
 /** Daño esperado por turno de un héroe con su mejor habilidad ofensiva. */
 /** PA y PM base de todos los personajes. */
@@ -1574,7 +1546,6 @@ function openFloor(s,rng,elite=false,boss=null) {
   s.walls=layout.walls;
   s.water=layout.water;
   s.traps=layout.traps;
-  s.runes=layout.runes||[];
   const trapCells=new Set(s.traps.map(t=>t.pos));
   const free=Array.from({length:w*s.height},(_,pos)=>pos).filter(pos=>onBoard(s,pos)&&!s.walls.includes(pos)&&!s.water.includes(pos)&&!trapCells.has(pos));
   const rightScore=pos=>(pos%w)*4-Math.abs(Math.floor(pos/w)-mid);
@@ -1897,12 +1868,6 @@ function move(s,unit,path,voluntary=true,blink=false,style=null) {
     if(s.rotClouds?.length)rotCheck(s,unit);
   }
   graveCheck(s,unit);
-  const exit=s.runes?.length&&alive(unit)&&!blink?runeExit(s,unit.pos):null;
-  if(exit!=null){
-    emit(s,{kind:'spell',effect:'dash',name:'Runa',actor:unit.id,from:unit.pos,pos:exit,element:'magic',trigger:true});
-    note(s,unit.name+' pisa una runa y aparece al otro lado.');
-    move(s,unit,[exit],false,true);
-  }
 }
 /** ¿Siguen unidas todas las casillas transitables del tablero? (el Colapso no puede partirlo en islas). */
 function boardConnected(s){
@@ -2985,10 +2950,10 @@ function bossPower(s,boss,heroes,rng){
       }
       return false;
     }
-    // Segunda fase: Colapso cada 2 turnos. Mueve las runas y deja caer al vacío casillas libres del borde.
+    // Segunda fase: Colapso cada 2 turnos. Deja caer al vacío casillas libres del borde.
     if(cycle%2===0){
       const taken=new Set([...s.walls,...(s.water||[]),...(s.traps||[]).map(t=>t.pos),...s.units.filter(alive).map(u=>u.pos)]);
-      const loose=Array.from({length:s.width*s.height},(_,pos)=>pos).filter(pos=>onBoard(s,pos)&&!taken.has(pos)&&!s.runes?.some(r=>r.includes(pos))&&nearVoid(s,pos));
+      const loose=Array.from({length:s.width*s.height},(_,pos)=>pos).filter(pos=>onBoard(s,pos)&&!taken.has(pos)&&nearVoid(s,pos));
       const falling=[];
       for(let i=0;i<3&&loose.length;i++){
         const pos=loose.splice(Math.floor(rng()*loose.length),1)[0];
@@ -2997,9 +2962,8 @@ function bossPower(s,boss,heroes,rng){
         if(!boardConnected(s)){s.voids.pop();continue;}
         falling.push(pos);
       }
-      if(s.runes?.length)s.runes=placeRunes(s,rng,[...s.walls,...(s.water||[]),...s.units.filter(alive).map(u=>u.pos)],s.traps||[]);
       emit(s,{kind:'spell',effect:'blast',name:'Colapso',actor:boss.id,from:boss.pos,pos:boss.pos,area:falling,element:'magic'});
-      note(s,'Colapso: '+(falling.length?falling.length+' casillas caen al vacío':'el suelo tiembla')+(s.runes?.length?' y las runas cambian de sitio':'')+'.');
+      note(s,'Colapso: '+(falling.length?falling.length+' casillas caen al vacío':'el suelo tiembla')+'.');
     }
     return false;
   }

@@ -2475,7 +2475,7 @@ test('Rey Osario: Grito de huesos, los esqueletos invocados actúan justo despu�
   assert.deepEqual(minions.map(m=>s.units.indexOf(m)).sort(),[i+1,i+2]);
 });
 
-test('Santuario arcano: plataformas, runas y pasivos de su fauna',()=>{
+test('Santuario arcano: plataformas y pasivos de su fauna',()=>{
   const s=create();join(s,'p0','A','mago');
   labCombat(s,{act:3,room:'normal',heroes:[{classId:'mago',level:20}],
     enemies:[{kind:'arcwraith'},{kind:'voidmage'},{kind:'crystalgolem'},{kind:'voideye'}],immortal:true},rng);
@@ -2500,12 +2500,6 @@ test('Santuario arcano: plataformas, runas y pasivos de su fauna',()=>{
   hit(s,hero,golem,20,'damage',false,'fire');
   assert.ok(hero.hp<life,'el fuego se refracta');
   const after=hero.hp;hit(s,hero,golem,20,'damage',false,'physical');assert.equal(hero.hp,after);
-  // Runas: quien acaba el movimiento en una aparece en la otra.
-  const freeCells=Array.from({length:s.width*s.height},(_,p)=>p).filter(p=>onBoard(s,p)&&!s.walls.includes(p)&&!s.water.includes(p)&&!s.traps.some(t=>t.pos===p)&&!s.units.some(u=>u.hp>0&&u.pos===p));
-  const [a,b]=[freeCells.find(p=>p!==eye.pos&&freeCells.includes(p)),freeCells.at(-1)];
-  s.runes=[[a,b]];
-  _test.move(s,eye,[a],false);
-  assert.equal(eye.pos,b);
   // Ve lo oculto: el ojo ataca a un héroe invisible.
   assert.equal(monsterTraits.voideye.seeHidden,true);
 });

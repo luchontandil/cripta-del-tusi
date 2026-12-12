@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=284';
-import {teamTint} from './engine.js?v=284';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=284';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=285';
+import {teamTint} from './engine.js?v=285';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=285';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1048,7 +1048,11 @@ export function createIso(mount,onCell){
     if(!starTexture){
       const c=document.createElement('canvas');c.width=1920;c.height=1200;
       const g=c.getContext('2d');g.fillStyle='#010103';g.fillRect(0,0,c.width,c.height);
-      const R=i=>random(4242,i);
+      // Generador propio (mulberry32): con `random(semilla,i)` las coordenadas x e y salían correladas y las estrellas
+      // quedaban en fila.
+      let t=4242;
+      const next=()=>{t=(t+0x6D2B79F5)|0;let r=Math.imul(t^(t>>>15),1|t);r=(r+Math.imul(r^(r>>>7),61|r))^r;return((r^(r>>>14))>>>0)/4294967296;};
+      const R=()=>next();
       // Nebulosa: manchas grandes y suaves, casi grises (un toque frío), para que el vacío no sea un negro plano.
       for(let i=0;i<14;i++){
         const x=R(i)*c.width,y=(.25+R(i+50)*.5)*c.height,r=120+R(i+90)*320;
@@ -1086,7 +1090,7 @@ export function createIso(mount,onCell){
    * Santuario arcano: plataformas de piedra clara flotando en un vacío negro con estrellas (docs/actos.md §5).
    * Suelo de losas (tiles/arcane_floor.jpg, UV del mundo) con canto de roca; bajo cada casilla cuelgan pedruscos, más
    * largos en los bordes. Las casillas de vacío de la sala son huecos de verdad (se ve el cielo por ellos). Alrededor,
-   * rocas a la deriva y ruinas sobre islotes (columnas, arcos, estanterías, cristales). Runas de teletransporte en cian.
+   * rocas a la deriva y ruinas sobre islotes (columnas, arcos, estanterías, cristales).
    */
   function buildArcaneStage(stage,state,holes,w,h){
     const a=logical(state,0),b=logical(state,w*h-1);
@@ -1097,7 +1101,7 @@ export function createIso(mount,onCell){
     const view=new T.Vector3(17,17.5,18).normalize();
     const sky=new T.Mesh(new T.PlaneGeometry(160,100),new T.MeshBasicMaterial({map:starSky(),fog:false,depthWrite:false}));
     sky.position.set(cx,0,cz).addScaledVector(view,-45);sky.lookAt(sky.position.clone().add(view));sky.renderOrder=-10;
-    stage.add(sky);window.__sky=sky;window.__scene=scene;
+    stage.add(sky);
     // Losas: una malla con UV del mundo y su cuadrícula tenue.
     const pts=[],uvs=[],idx=[],lines=[];
     for(let p=0;p<w*h;p++){
@@ -1131,14 +1135,6 @@ export function createIso(mount,onCell){
         stage.add(m);
       }
     }
-    // Runas de teletransporte: círculo de runas cian y una columna de luz tenue.
-    for(const pair of state.runes||[])for(const pos of pair){
-      const c=logical(state,pos);
-      const disc=new T.Mesh(new T.PlaneGeometry(.92,.92).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:runeTexture(),color:'#22c8f0',transparent:true,depthWrite:false}));
-      disc.position.set(c.x,.014,c.z);disc.renderOrder=3;stage.add(disc);
-      const beam=new T.Mesh(new T.CylinderGeometry(.34,.4,1.4,16,1,true),new T.MeshBasicMaterial({color:'#6fe6ff',transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}));
-      beam.position.set(c.x,.7,c.z);stage.add(beam);
-    }
     // Alrededor: islotes con ruinas y rocas a la deriva, lejos del tablero (nada encima ni delante de las casillas).
     const fog={color:'#020206',from:Math.hypot(w,h)/2+4,to:Math.hypot(w,h)/2+22};
     const spots=[];
@@ -1163,22 +1159,6 @@ export function createIso(mount,onCell){
       const m=new T.Mesh(new T.DodecahedronGeometry(sz,0),rock);m.position.set(x,-2.5+R(2300+i)*4.5,z);m.rotation.set(R(2400+i)*3,R(2500+i)*3,0);
       stage.add(m);
     }
-  }
-  /** Dibujo de una runa de teletransporte: dos anillos con marcas y una estrella de seis puntas (canvas, se reutiliza). */
-  let teleportRune=null;
-  function runeTexture(){
-    if(teleportRune)return teleportRune;
-    const c=document.createElement('canvas');c.width=c.height=256;
-    const g=c.getContext('2d'),m=128;
-    g.strokeStyle='#ffffff';g.lineCap='round';
-    g.lineWidth=7;g.beginPath();g.arc(m,m,116,0,Math.PI*2);g.stroke();
-    g.lineWidth=4;g.beginPath();g.arc(m,m,92,0,Math.PI*2);g.stroke();
-    for(let i=0;i<16;i++){const a=i/16*Math.PI*2;g.beginPath();g.moveTo(m+Math.cos(a)*96,m+Math.sin(a)*96);g.lineTo(m+Math.cos(a)*112,m+Math.sin(a)*112);g.stroke();}
-    g.lineWidth=5;
-    for(const off of [0,Math.PI/3]){g.beginPath();for(let i=0;i<=3;i++){const a=off+i/3*Math.PI*2-Math.PI/2;const px=m+Math.cos(a)*80,py=m+Math.sin(a)*80;i?g.lineTo(px,py):g.moveTo(px,py);}g.stroke();}
-    g.beginPath();g.arc(m,m,22,0,Math.PI*2);g.stroke();
-    teleportRune=new T.CanvasTexture(c);teleportRune.colorSpace=T.SRGBColorSpace;
-    return teleportRune;
   }
   /**
    * Muros de la cripta (catacumbas bajo la catedral) hechos con las piezas de Meshy (models/cripta/). Siguen el contorno
@@ -1581,7 +1561,7 @@ export function createIso(mount,onCell){
   propsReady.then(()=>{if(state){stageKey='';sync(state,false);}});
   function sync(next,shouldAnimate){
     state=next;
-    const id=state.floor+':'+state.width+':'+state.height+':'+state.mapSeed+':'+(state.voids?.length||0)+':'+JSON.stringify(state.runes||[]);
+    const id=state.floor+':'+state.width+':'+state.height+':'+state.mapSeed+':'+(state.voids?.length||0);
     if(id!==stageKey){
       stageKey=id;
       rebuild();

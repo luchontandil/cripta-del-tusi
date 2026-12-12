@@ -84,7 +84,7 @@ pegados al objetivo), *Alzar muertos* (esqueleto donde cayó un enemigo, máx. 2
 casillas), *Flotar* (cruza líquidos y trampas), *Dividirse* (2 limos pequeños del 35 % de vida), *Coraza quitinosa* (+2
 de armadura), *Chillido* del murciélago (−1 PA; *Picar y huir* pasa a pasivo), *Sello* del Rey del Umbral (cruz que estalla
 en su siguiente turno) y *Grito de huesos* del Rey Osario (los esqueletos invocados actúan justo después de él). El
-arquero esqueleto tiene *Huesos tercos* (como el esqueleto). Pendiente: tileset de mármol, nichos, braseros, trono.
+arquero esqueleto tiene *Huesos tercos* (como el esqueleto). Hecho (v279): catacumbas de Meshy, nichos, braseros, trono y fosas de huesos.
 
 **Ambiente** (conceptos 3 y 4): el Acto 1 actual, ampliado. Piedra y ladrillo, **nichos con calaveras** (osario),
 sarcófagos con velas, braseros de hierro, charcos, telarañas; sala del trono con mármol, runas violetas, columnas,
@@ -113,7 +113,7 @@ estrellas y nebulosa violeta**; cristales flotantes, arcos rotos, estanterías y
 En el render: fondo de estrellas/nebulosa en lugar de negro y bordes de roca colgando bajo las casillas. Tileset
 `arcane.png`. El vacío entre plataformas son las casillas «fuera del mapa» que ya existen.
 
-**Mecánica propia:** *runas de teletransporte*: casillas por parejas; quien acaba el movimiento en una aparece en la otra.
+**Mecánica propia:** las plataformas y el vacío (las runas de teletransporte se probaron y se quitaron el 12/12/2026: el usuario no las quiere).
 
 | Enemigo | Papel | Ataque | Activa | Pasivo |
 |---|---|---|---|---|
@@ -130,8 +130,16 @@ refuerzo sombra.
 - Mitad: **Oráculo del Vacío** (el Oráculo de Ceniza rehecho, cumple el pendiente del backlog). *Portal*: cambia de sitio
   con un héroe; *Mirada*: rayo en línea que atraviesa; pasivo: los ojos del vacío cercanos atacan dos veces.
 - Final: **El Archimago Caído**, en el círculo de invocación. Dos fases: con más de la mitad de vida invoca gólems de
-  cristal y lanza *Lluvia de estrellas* (meteoritos marcados un turno antes); con menos, *Colapso*: desplaza las runas de
-  teletransporte y hace caer casillas al vacío.
+  cristal y lanza *Lluvia de estrellas* (meteoritos marcados un turno antes); con menos, *Colapso*: hace caer casillas al vacío.
+
+**Estado (12/12/2026):** hecho. Bioma `arcane` con plataformas (contorno `platforms`: grietas de vacío cruzadas por
+pasarelas), el vacío no tapa la vista, 5 enemigos y 2 jefes con modelos de Meshy
+(normales 1,3, gólem 1,65, Oráculo 1,9, Archimago 2,15). Piedra gris clara sobre vacío negro con estrellas, rocas
+colgando, pebeteros de llama blanca azulada y ruinas flotando (`models/arcano/`). Detalles que difieren del plan: *Fase*
+esquiva uno de cada cuatro golpes (sin azar); *Destierro* manda al héroe a la casilla libre más lejana de sus compañeros;
+el Oráculo abre un ojo del vacío cada 4 turnos; la *Lluvia de estrellas* marca la casilla de cada héroe y cae en el
+siguiente turno del Archimago (glifo `meteor`); el *Colapso* (cada 2 turnos con menos de la mitad de vida) tira hasta 3
+casillas libres del borde sin partir el tablero. Captura: `docs/actos/arcano-mapa-nuevo.jpg`.
 
 ## 6. Qué hace falta
 
@@ -140,7 +148,7 @@ refuerzo sombra.
 | General | `actBiomes = ['graveyard','crypt','arcane']`; `fauna` y `bosses` por acto; tercera habilidad y pasivos; tests | Iconos de las habilidades enemigas |
 | Acto 1 | Tumbas abiertas; podredumbre; *Recomponerse*; *Incorpóreo* | Tileset `graveyard`, verja de borde, lápidas, ángel, árbol seco, farol; Meshy: zombi, necrófago, espectro, cuervo, gul, Sepulturero, Plañidera |
 | Acto 2 | *Dividirse*; *Alzar muertos*; mejoras de los dos reyes | Nichos de calaveras, braseros, estandartes, trono; Meshy: arquero esqueleto, nigromante (calavera, limo y gusano siguen siendo procedurales o se rehacen) |
-| Acto 3 | Runas de teletransporte; *Destierro*; *Refracción*; fases del jefe | Fondo de estrellas/nebulosa, bordes de roca colgando, tileset `arcane`, cristales, arcos; Meshy: espectro arcano, ojo, gólem de cristal, hechicero, sombra, Oráculo, Archimago |
+| Acto 3 | *Destierro*; *Refracción*; fases del jefe | Fondo de estrellas/nebulosa, bordes de roca colgando, tileset `arcane`, cristales, arcos; Meshy: espectro arcano, ojo, gólem de cristal, hechicero, sombra, Oráculo, Archimago |
 
 **Orden recomendado:** 1) motor general (biomas, fauna, tercera habilidad) con los enemigos que ya existen, para que el
 juego siga funcionando; 2) Acto 1 completo (es el primero que ve todo jugador); 3) Acto 2 (casi todo existe); 4) Acto 3.

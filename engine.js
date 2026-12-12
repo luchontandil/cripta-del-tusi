@@ -831,7 +831,8 @@ const fauna=[
 export const bosses={
   gravedigger:{name:'El Sepulturero',act:1,range:1,initiative:10,hp:1.1,
     powers:'Enterrar: hunde a un héroe en la tierra (no se mueve en su próximo turno). Exhumar: cada 5 turnos, si no le quedan zombis, levanta 2 de las tumbas abiertas. Junto a una lápida o tumba tiene +4 de armadura.'},
-  mourner:{name:'La Plañidera',act:1,range:4,initiative:14,hp:1.2,element:'ice',
+  // closeIn: aunque ataca a distancia, se acerca a los héroes en vez de mantenerse a 4 casillas (parecía huir de lado).
+  mourner:{name:'La Plañidera',act:1,range:4,initiative:14,hp:1.2,element:'ice',closeIn:true,
     powers:'Lamento fúnebre: −1 PM a todo el grupo. Posesión: levanta a un zombi, necrófago o esqueleto caído. Incorpórea: atraviesa obstáculos y unidades y recibe la mitad de daño físico.'},
   // Oráculo del Vacío: el antiguo Oráculo de Ceniza rehecho (misma clave para no romper partidas guardadas).
   oracle:{name:'Oráculo del Vacío',act:3,range:4,initiative:16,hp:1.1,element:'magic',
@@ -2164,7 +2165,8 @@ export function planEnemy(s,unit,heroes){
   // Para elegir destino, como si sus aliados no estorbaran: si un aliado tapa el paso, no se rinde; se acerca por
   // casillas libres hasta donde pueda (los de atrás se atascaban tras los de delante o tras las invocaciones del jefe).
   const plans=paths(s,unit,s.width*s.height,true);
-  const ranged=archetypeOf(unit)==='ranged';
+  const closeIn=unit.boss&&bosses[unit.look]?.closeIn;
+  const ranged=archetypeOf(unit)==='ranged'&&!closeIn;
   const firing=[];
   for(const [pos,path] of [[unit.pos,[]],...routes]){
     const target=attackOptions(s,unit,heroes,pos)[0];
@@ -2173,7 +2175,8 @@ export function planEnemy(s,unit,heroes){
     const adjacent=heroes.filter(h=>distance(s,pos,h.pos)===1).length;
     // Distancia: dispara desde lo más lejos que permita su alcance y nunca pegado a un héroe.
     // Cuerpo a cuerpo: va de frente por el camino más corto.
-    const stance=ranged?Math.min(nearest,unit.range)*3-adjacent*10-(nearest===2?3:0):-adjacent*.5;
+    // Los que se acercan (closeIn) prefieren quedar a 2 casillas del héroe más cercano.
+    const stance=ranged?Math.min(nearest,unit.range)*3-adjacent*10-(nearest===2?3:0):closeIn?-Math.abs(nearest-2)*2:-adjacent*.5;
     const score=priority(s,unit,target,pos)+stance-path.length*(ranged?.25:.6)-hazardsOn(s,path)*25;
     firing.push({path,score});
   }
@@ -2224,7 +2227,7 @@ function spotHeroes(s){
  */
 function retreat(s,unit,heroes){
   if(s.mp<=0||!alive(unit))return;
-  if(archetypeOf(unit)!=='ranged'&&unit.look!=='bat')return;
+  if(archetypeOf(unit)!=='ranged'&&unit.look!=='bat'||unit.boss&&bosses[unit.look]?.closeIn)return;
   const living=heroes.filter(alive);
   if(!living.length)return;
   const nearest=pos=>Math.min(...living.map(h=>distance(s,pos,h.pos)));

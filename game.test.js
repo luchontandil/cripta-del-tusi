@@ -2525,3 +2525,16 @@ test('El Archimago Caído: lluvia de estrellas y colapso sin partir el tablero',
   for(const p of seen)for(const n of [p-1,p+1,p-s.width,p+s.width])if(open.includes(n)&&distance(s,p,n)===1)seen.add(n);
   assert.equal(seen.size,open.length);
 });
+
+test('La Plañidera se acerca a los héroes en vez de mantenerse a 4 casillas',()=>{
+  const s=create();join(s,'p0','A','guardia');
+  labCombat(s,{act:1,room:'boss',heroes:[{classId:'guardia',level:10}],enemies:[{kind:'boss:mourner'}],immortal:true},rng);
+  const boss=s.units.find(u=>u.look==='mourner'),hero=s.units.find(u=>!u.enemy);
+  // Sala vacía: héroe y Plañidera en la misma fila, a 4 casillas.
+  s.walls=[];s.water=[];s.traps=[];s.voids=[];s.units=[hero,boss];
+  const row=Math.floor(s.height/2)*s.width;hero.pos=row+2;boss.pos=row+6;
+  s.turn=1;s.mp=3;
+  const plan=planEnemy(s,boss,[hero]);
+  assert.ok(plan.length>0,'debe moverse');
+  assert.ok(distance(s,plan.at(-1),hero.pos)<4,'termina más cerca del héroe');
+});

@@ -410,8 +410,10 @@ summary{cursor:var(--cursor-hot)}
 .inventory-slot.grade1{--rarity:var(--rarity-uncommon)}.inventory-slot.grade2{--rarity:var(--rarity-rare)}.inventory-slot.grade3{--rarity:var(--rarity-epic)}
 .inventory-slot.filled:hover{transform:translateY(-1px);box-shadow:0 0 12px color-mix(in srgb,var(--rarity) 35%,transparent)}
 .inventory-slot[open]{z-index:16}
+/* Ficha abierta hacia la derecha cuando a la izquierda no cabe (casillas del borde izquierdo). */
+.inventory-slot.open-right>.item{right:auto;left:0}
 .inventory-slot[open]>summary{background:#ffffff10}
-.inventory-slot>.item{position:absolute;z-index:15;top:calc(100% + 4px);right:0;width:min(230px,80vw);padding:10px;background:var(--bg-3);border:1px solid var(--line-gold);border-radius:8px;box-shadow:0 10px 26px #000c}
+.inventory-slot>.item{position:absolute;z-index:15;top:calc(100% + 4px);right:0;max-width:calc(100vw - 16px);box-sizing:border-box;width:min(230px,80vw);padding:10px;background:var(--bg-3);border:1px solid var(--line-gold);border-radius:8px;box-shadow:0 10px 26px #000c}
 .equipment-icon{width:44px;height:44px;display:block;image-rendering:pixelated;filter:drop-shadow(0 2px 2px #0009)}
 .inventory-slot summary .slot-sockets{position:absolute;bottom:3px;right:3px;display:flex;gap:2px;pointer-events:auto}
 .inventory-slot summary .socket-icon{width:14px;height:14px;background:var(--bg-0);border:1px solid var(--rarity-epic);border-radius:3px}
@@ -1800,14 +1802,15 @@ button:disabled{cursor:var(--cursor)}
 /* Ranura de equipo ocupada: el icono ya dice qué es, sin el rótulo de la ranura (las vacías lo conservan). */
 .equipment-grid .inventory-slot.filled>summary>small{display:none}
 /* Sin rótulo hay sitio: iconos más grandes en el equipo puesto (más aún en arma y peto, que son más altos). */
-.equipment-grid .inventory-slot.filled .equipment-icon:not(.socket-icon){width:58px;height:58px}
-.paper-doll>.doll-weapon.filled .equipment-icon:not(.socket-icon),.paper-doll>.doll-armor.filled .equipment-icon:not(.socket-icon){width:68px;height:68px}
+.equipment-grid .inventory-slot.filled>summary .equipment-icon:not(.socket-icon){width:58px;height:58px}
+.paper-doll>.doll-weapon.filled>summary .equipment-icon:not(.socket-icon),.paper-doll>.doll-armor.filled>summary .equipment-icon:not(.socket-icon){width:68px;height:68px}
 /* Los iconos del equipo nunca más anchos que su casilla (en columnas estrechas el arma y el peto se salían). */
-.paper-doll .inventory-slot .equipment-icon:not(.socket-icon),
-.paper-doll>.doll-weapon.filled .equipment-icon:not(.socket-icon),.paper-doll>.doll-armor.filled .equipment-icon:not(.socket-icon){max-width:calc(100% - 6px);height:auto;aspect-ratio:1}
+.paper-doll .inventory-slot>summary .equipment-icon:not(.socket-icon),.paper-doll .inventory-slot>span .equipment-icon,
+.paper-doll>.doll-weapon.filled>summary .equipment-icon:not(.socket-icon),.paper-doll>.doll-armor.filled>summary .equipment-icon:not(.socket-icon){max-width:calc(100% - 6px);height:auto;aspect-ratio:1}
 /* Mochila: casillas de tamaño fijo (cuadradas); el icono se ajusta a la casilla en vez de estirarla. */
 .bag-grid .inventory-slot>summary,.bag-grid .inventory-slot>span{overflow:hidden;min-height:0}
-.bag-grid .inventory-slot .equipment-icon:not(.socket-icon){width:86%;height:auto;aspect-ratio:1}
+/* Solo el icono de la casilla: el de la ficha desplegada (.item) conserva su tamaño (antes salía gigante). */
+.bag-grid .inventory-slot>summary .equipment-icon:not(.socket-icon){width:86%;height:auto;aspect-ratio:1}
 .stat-line b{white-space:nowrap}
 /* Perfil de clase (página de inicio): icono a la izquierda; a su derecha el nombre sobre la barra, y entre los dos
    miden exactamente lo mismo que el icono. */

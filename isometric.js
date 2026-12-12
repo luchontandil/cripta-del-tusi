@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=292';
-import {teamTint} from './engine.js?v=292';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=292';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=293';
+import {teamTint} from './engine.js?v=293';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=293';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -907,7 +907,8 @@ export function createIso(mount,onCell){
       const fall=ease(dt/.55);
       if(model.ownDeath){}                       // modelos con animación de muerte propia (GLB): solo se desvanecen
       else if(left){L.rotation.x=-Math.PI/2*fall*.95;L.position.y=.1*fall-.25*ease((dt-.6)/.4);}
-      else{L.scale.y=Math.max(.15,1-.85*fall);L.position.y-=.2*ease((dt-.5)/.5);}
+      // Sin brazos (flotantes, bichos): caen de lado y se hunden sin aplastarse (aplastados parecían un charco de moco).
+      else{L.rotation.z=1.2*fall;L.position.y-=.35*fall;}
       fade=1-ease((dt-.45)/.55);
       flash=Math.max(flash,(1-dt)*.25);
     }
@@ -1662,6 +1663,10 @@ export function createIso(mount,onCell){
         model.ring=ring;
         model.shadow=shadow;
         Object.assign(model,makeLabel(u),{unit:u,phase:random(next.mapSeed,u.pos)*Math.PI*2});
+        // Limos pequeños de un limo que se divide: esperan a que acabe la muerte del grande (golpe + caída ≈ 1,2 s).
+        if(active&&String(u.id).startsWith('split')){
+          model.appearAt=performance.now()+1250;model.root.visible=false;shadow.visible=false;model.label.style.visibility='hidden';
+        }
         // HD: cada héroe lleva una luz suave encima para no perderse en la penumbra.
         models.set(u.id,model);
       }
@@ -3814,6 +3819,14 @@ void main(){
     }
     const heroSpots=[...models.values()].filter(m=>!m.unit.enemy&&m.unit.hp>0).map(m=>m.root.position);
     for(const [id,model] of models){
+      // Aparición retrasada (limos pequeños): ocultos hasta appearAt y luego crecen de golpe.
+      if(model.appearAt){
+        const k=(now-model.appearAt)/260;
+        if(k<0)continue;
+        if(!model.root.visible){model.root.visible=true;model.shadow.visible=true;model.label.style.visibility='';}
+        model.root.scale.setScalar(k>=1?1:.2+.8*Math.sin(Math.min(1,k)*Math.PI*.6)/Math.sin(Math.PI*.6));
+        if(k>=1)model.appearAt=0;
+      }
       const walk=steps.get(id);
       // Los enemigos miran siempre hacia el héroe vivo más cercano (salvo al caminar o atacar).
       if(model.unit.enemy&&!walk&&heroSpots.length&&now-(model.strike??-10000)>350){

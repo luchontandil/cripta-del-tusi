@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=292';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=292';
-import {setupSfx} from './music.js?v=292';
-import {icon} from './icons.js?v=292';
-import {openMapEditor} from './mapeditor.js?v=292';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=293';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=293';
+import {setupSfx} from './music.js?v=293';
+import {icon} from './icons.js?v=293';
+import {openMapEditor} from './mapeditor.js?v=293';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=292').then(({createIso})=>{
+import('./isometric.js?v=293').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=292',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=293',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1611,7 +1611,14 @@ function inventorySlot(item,label,actions=[],fallback=''){
   if(!item)face.title=label?label+' · vacío':'Ranura vacía';
   else{
     face.setAttribute('aria-label',(label?label+' · ':'')+item.name);
-    tile.addEventListener('toggle',hideUnit);
+    tile.addEventListener('toggle',()=>{
+      hideUnit();
+      if(!tile.open)return;
+      // Solo una ficha abierta a la vez; y se abre hacia el lado donde cabe.
+      for(const other of document.querySelectorAll('details.inventory-slot[open]'))if(other!==tile)other.open=false;
+      const box=tile.getBoundingClientRect();
+      tile.classList.toggle('open-right',box.right<Math.min(230,innerWidth*.8)+8);
+    });
   }
   face.dataset.name=item?.name||'';
   if(item){

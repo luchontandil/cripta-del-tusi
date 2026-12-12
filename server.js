@@ -15,7 +15,7 @@ const liveVersion={
 import { persistent } from './store.js';
 
 export const rooms = new Map();
-const assets = {'/':'index.html','/client.js':'client.js','/engine.js':'engine.js','/art.js':'art.js','/music.js':'music.js','/icons.js':'icons.js','/style.css':'style.css',
+const assets = {'/':'index.html','/client.js':'client.js','/engine.js':'engine.js','/maps.js':'maps.js','/art.js':'art.js','/music.js':'music.js','/icons.js':'icons.js','/style.css':'style.css',
   '/isometric.js':'isometric.js','/models3d.js':'models3d.js','/glbmodels.js':'glbmodels.js','/mapeditor.js':'mapeditor.js','/three.module.js':'three.module.js','/three.core.js':'three.core.js','/three-LICENSE.txt':'three-LICENSE.txt','/favicon.svg':'favicon.svg'};
 const mime = {html:'text/html',js:'text/javascript',css:'text/css',txt:'text/plain',ogg:'audio/ogg',json:'application/json',md:'text/markdown',svg:'image/svg+xml',png:'image/png',glb:'model/gltf-binary'};
 const token = bytes => randomBytes(bytes).toString('hex');

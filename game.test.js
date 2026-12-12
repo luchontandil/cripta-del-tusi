@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {server} from './server.js';
-import {turnOrder,turnMp,comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterSkills,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint} from './engine.js';
+import {turnOrder,turnMp,comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterSkills,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint,setBaseMapChance,baseMaps,mapWarnings as baseWarnings} from './engine.js';
+// Los tests de salas generadas no quieren los mapas hechos a mano (maps.js); el suyo los vuelve a encender.
+setBaseMapChance(0);
 
 const rng=()=>.3;
 function battle(...classes) {
@@ -2537,4 +2539,26 @@ test('La Plañidera se acerca a los héroes en vez de mantenerse a 4 casillas',(
   const plan=planEnemy(s,boss,[hero]);
   assert.ok(plan.length>0,'debe moverse');
   assert.ok(distance(s,plan.at(-1),hero.pos)<4,'termina más cerca del héroe');
+});
+
+test('mapas hechos a mano: 6 por acto (élite y jefe incluidos), conectados y con sus puntos de aparición',()=>{
+  for(const act of [1,2,3]){
+    const list=baseMaps.filter(m=>m.act===act);
+    assert.equal(list.length,6);
+    assert.ok(list.some(m=>m.room==='elite')&&list.some(m=>m.room==='boss'));
+  }
+  for(const m of baseMaps){
+    assert.ok(m.width>=11&&m.width<=14&&m.height>=7&&m.height<=9,m.name+': tamaño '+m.width+'×'+m.height);
+    assert.ok(m.heroSpawns.length>=4&&m.enemySpawns.length>=8,m.name+': puntos de aparición');
+    assert.deepEqual(baseWarnings(m).filter(w=>/aisladas|transitables/.test(w)),[],m.name);
+  }
+  // Con la probabilidad al 100 %, una sala normal del acto 2 sale de la lista del acto 2.
+  setBaseMapChance(1);
+  try{
+    const s=create();join(s,'p0','A','guardia');
+    s.floor=actStart(2);                       // la siguiente sala es la segunda del acto 2
+    _test.openFloor(s,rng);
+    assert.match(s.customMap?.id||'',/^base2m/);
+    assert.equal(s.biome,'crypt');
+  }finally{setBaseMapChance(0);}
 });

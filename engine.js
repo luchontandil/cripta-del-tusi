@@ -1,3 +1,4 @@
+import {builtinMaps} from './maps.js?v=299';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -1042,11 +1043,12 @@ function contour(s,rng){
 export function roomForms(extra=0,rng=Math.random){
   const r=(a,b)=>a+Math.floor(rng()*(b-a+1));
   return [
-    {key:'estandar',name:'Sala',w:12+2*extra,h:7+extra},
-    {key:'pequena',name:'Sala pequeña',w:r(9,10)+extra,h:6},
-    {key:'larga',name:'Galería larga',w:Math.min(22,r(17,19)+2*extra),h:5+Math.min(1,extra)},
-    {key:'amplia',name:'Sala amplia',w:Math.min(22,r(15,16)+2*extra),h:Math.min(12,r(10,11)+extra)},
-    {key:'cuadrada',name:'Sala cuadrada',w:10+extra,h:Math.min(12,9+extra)}
+    // Tamaños contenidos (12/12/2026): antes había galerías de hasta 22 de largo y salas de 16×11.
+    {key:'estandar',name:'Sala',w:12+Math.min(2*extra,extra+1),h:7+Math.min(1,extra)},
+    {key:'pequena',name:'Sala pequeña',w:r(10,11)+extra,h:6+Math.min(1,extra)},
+    {key:'larga',name:'Galería larga',w:Math.min(15,r(13,14)+extra),h:6},
+    {key:'amplia',name:'Sala amplia',w:Math.min(15,r(12,13)+extra),h:Math.min(9,8+extra)},
+    {key:'cuadrada',name:'Sala cuadrada',w:10+extra,h:Math.min(9,8+extra)}
   ];
 }
 /**
@@ -1430,6 +1432,19 @@ export function mapWarnings(map){
   else if(!m.weight)out.push('Frecuencia 0 %: no sale en partidas.');
   return out;
 }
+/** Mapas hechos a mano que trae el juego (maps.js), ya validados. */
+const baseMaps=builtinMaps.map(m=>({...cleanMap(m),builtin:true}));
+/** Probabilidad de que una sala sin mapa del editor use uno de los hechos a mano (el resto se genera). */
+let BASE_MAP_CHANCE=.7;
+/** Cambia esa probabilidad (los tests de salas generadas la ponen a 0). */
+export function setBaseMapChance(p){BASE_MAP_CHANCE=p;}
+export {baseMaps};
+/** Mapa hecho a mano para esta sala (o null): del acto actual y de su tipo de sala, sin repetir el anterior. */
+function pickBaseMap(s,room,rng){
+  if(rng()>=BASE_MAP_CHANCE)return null;
+  const pool=baseMaps.filter(m=>m.act===actOf(s.floor)&&(m.room==='any'?room==='normal':m.room===room)&&m.id!==s.customMap?.id);
+  return pool.length?pool[Math.floor(rng()*pool.length)]:null;
+}
 /** Mapa creado para esta sala (o null): se recorre la zona en orden aleatorio y cada uno se tira con su frecuencia. */
 function pickCustomMap(s,room,rng){
   const pool=customMaps.filter(m=>m.enabled&&m.weight>0&&m.act===actOf(s.floor)&&(m.room==='any'||m.room===room));
@@ -1502,7 +1517,7 @@ export function testCustomMap(s,raw,rng=Math.random){
 function applyCustomMap(s,map){
   [s.width,s.height]=[map.width,map.height];
   s.voids=[...map.voids];s.shape=map.voids.length?'personalizado':'rectángulo';
-  s.roomForm='custom';s.roomFormName='Mapa del editor';
+  s.roomForm='custom';s.roomFormName=map.builtin?'Mapa del acto':'Mapa del editor';
   return {name:map.name,style:'custom',walls:[...map.walls],water:[...map.water],traps:map.traps.map(t=>({...t}))};
 }
 function openFloor(s,rng,elite=false,boss=null) {
@@ -1521,7 +1536,8 @@ function openFloor(s,rng,elite=false,boss=null) {
   // Formas de sala: unas ayudan al cuerpo a cuerpo (pequeñas), otras a la distancia (largas, amplias).
   const extra=s.players.length-1;
   // Mapa creado en el editor: el de prueba (s.testMap) o uno de la zona según su frecuencia.
-  const custom=s.testMap||pickCustomMap(s,boss?'boss':elite?'elite':'normal',mapRng);
+  const roomKind=boss?'boss':elite?'elite':'normal';
+  const custom=s.testMap||pickCustomMap(s,roomKind,mapRng)||pickBaseMap(s,roomKind,mapRng);
   s.testMap=null;
   s.customMap=custom?{id:custom.id,name:custom.name}:null;
   s.wallVariants=custom?{...custom.wallVariants}:{};
@@ -3713,4 +3729,4 @@ export function act(s,id,a,rng=Math.random) {
 }
 
 /** Solo para los tests: mover unidades y empezar turnos a mano. */
-export const _test={move:(...a)=>move(...a),beginTurn:(...a)=>beginTurn(...a),summon:(...a)=>summon(...a),drainMp:(...a)=>drainMp(...a)};
+export const _test={openFloor:(...a)=>openFloor(...a),move:(...a)=>move(...a),beginTurn:(...a)=>beginTurn(...a),summon:(...a)=>summon(...a),drainMp:(...a)=>drainMp(...a)};

@@ -95,7 +95,7 @@ No son de dominio público: solo para uso dentro de este juego, no se pueden reu
 
 ## Música
 
-- `music_dungeon.ogg` (sin uso desde el 12-12-2026, se guarda) ← «Dungeon Pulse», aportada por el propietario del proyecto (convertida a OGG, normalizada y preparada para repetirse en bucle).
+- `music_dungeon.ogg` (música del menú) ← «Dungeon Pulse», aportada por el propietario del proyecto (convertida a OGG, normalizada y preparada para repetirse en bucle).
 - `el_lightning_1..3.ogg` ← sfx100v2_thunder_01.ogg (sfx_100_v2, CC0, OpenGameArt) en tres tonos
 - `arcane_1..3.ogg` ← Spell_00.wav, Spell_01.wav, Spell_03.wav (Fantasy Sound Effects Library, Little Robot Sound Factory, CC-BY 3.0)
 
@@ -117,6 +117,5 @@ Los marcados *(IA)* se generaron con la IA de Soundza.
 - `hit_1-3`, `crit_1-2`, `arrowhit_1-2` ← golpes en carne *(IA)*, sin metal
 - `arcane`, `armor`, `arrow`, `blast`, `bones`, `cleanse`, `click`, `coins`, `dash`, `die_hero`, `die_monster`, `door`, `el_fire`, `el_ice`, `el_lightning`, `el_shadow`, `equip`, `glyph`, `heal`, `hurt_hero`, `levelup`, `loot`, `lose`, `page`, `push`, `shield`, `slow`, `step_wet`, `swing`, `thud`, `v_bat`, `v_boss`, `v_ghost`, `v_skeleton`, `v_slime`, `v_worm`, `venom`, `win` ← rehechos *(IA)* el 12-12-2026
 - `music_graveyard.ogg`, `music_crypt.ogg`, `music_arcane.ogg` (dark synth y techno) ← música de cada acto, bucles generados con la IA de Soundza *(IA)*
-- `music_menu.ogg` (dark synth techno) ← música del menú, bucle generado con la IA de Soundza *(IA)*
 - `cast_fire_1-2`, `cast_ice_1-2`, `cast_lightning_1-2`, `arcane_1-2`, `el_fire_1-2`, `el_lightning_1-2` ← hechizos del Mago, rehechos *(IA)*
 - `tempano_1-3`, `tempano_hit_1-4` ← sonidos originales de Témpano (antiguos `slow` y `el_ice`, ver arriba)

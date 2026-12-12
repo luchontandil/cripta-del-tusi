@@ -60,6 +60,7 @@ En cambios visuales (modelos, iconos, interfaz, estética) enseña capturas ante
 | `models3d.js` | Modelos low-poly hechos con piezas (`miniature`, `ps1Obstacle`), caras de 16×16 dibujadas por código, textura triplanar de obstáculos. |
 | `art.js` | Iconos de habilidades dibujados en canvas (`skillArt`, por nombre) y retratos. |
 | `mapeditor.js` | Editor de mapas + Laboratorio (solo admins). |
+| `maps.js` | Mapas hechos a mano por acto (6 cada uno: normales, élite y jefe), dibujados con texto. Salen en el 70 % de las salas sin mapa del editor (`pickBaseMap`); el resto se genera (`roomForms`, 10–15 × 6–9). |
 | `server.js` / `accounts.js` / `store.js` | Servidor HTTP/salas, cuentas y cartas, guardado en Upstash. |
 | `three.module.js` / `three.core.js` | three.js **r187** incluido en el repo (sin npm): se importa con ruta relativa. |
 | `game.test.js` | Tests (`node:test`). Helpers: `battle(classId)`, `timeout(s)` para avanzar turnos de la IA. |

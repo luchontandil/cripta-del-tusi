@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=298';
-import {teamTint} from './engine.js?v=298';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=298';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=299';
+import {teamTint} from './engine.js?v=299';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=299';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -594,6 +594,9 @@ export function createIso(mount,onCell){
   const torches=[];
   const torchLights=[];
   const gasPuffs=[];
+  // Avisos de trampa en el suelo (aro y brillo del gas) y sus mallas compartidas.
+  const trapMarks=[];
+  const trapRing=new T.RingGeometry(.36,.44,32).rotateX(-Math.PI/2),trapGlow=new T.CircleGeometry(.4,24).rotateX(-Math.PI/2);
   /** Velos de niebla de los biomas abiertos (buildOpenGround), que se mecen en draw(). */
   let fogVeils=[];
   // Casilla bajo el ratón: mismo estilo que las de movimiento (relleno tenue + esquinas en «L» que laten), en blanco.
@@ -1115,7 +1118,8 @@ export function createIso(mount,onCell){
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
     geo.setIndex(idx);geo.computeVertexNormals();
     const tex=groundRepeat('tiles/arcane_floor.jpg');
-    const floor=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:2,roughness:.85,metalness:0}));
+    // Losas teñidas de gris medio: blancas del todo, el verde del movimiento apenas se veía encima.
+    const floor=new T.Mesh(geo,new T.MeshStandardMaterial({color:'#8d8c94',map:tex,bumpMap:tex,bumpScale:2,roughness:.85,metalness:0}));
     floor.receiveShadow=true;stage.add(floor);
     const grid=new T.BufferGeometry();grid.setAttribute('position',new T.Float32BufferAttribute(lines,3));
     stage.add(new T.LineSegments(grid,new T.LineBasicMaterial({color:'#000000',transparent:true,opacity:.3})));
@@ -1286,7 +1290,7 @@ export function createIso(mount,onCell){
     overlays.length=0;
     torches.length=0;
     torchLights.length=0;
-    gasPuffs.length=0;
+    gasPuffs.length=0;trapMarks.length=0;
     fogVeils=[];
     pan.x=pan.z=0;
     const mode=state.biome||'crypt';
@@ -1386,6 +1390,27 @@ export function createIso(mount,onCell){
       const trapModel=trap&&(open||mode==='crypt'&&deluxe)?glbProp(open?(trap.kind==='gas'?'miasma':'estacas'):(trap.kind==='gas'?'rejilla':'pinchosCripta')):null;
       if(trapModel){
         trapModel.position.set(coord.x,0,coord.z);trapModel.rotation.y=Math.floor(random(state.mapSeed,pos+83)*4)*Math.PI/2;stage.add(trapModel);
+        // Estacas: la malla es una sola pieza (tierra + puntas). Cada una lleva su copia de la geometría y en draw()
+        // se encogen solo los vértices de arriba (las puntas); la tierra se queda quieta.
+        if(trap.kind==='spikes'){
+          trapModel.traverse(o=>{
+            if(!o.isMesh)return;
+            o.geometry=o.geometry.clone();
+            const attr=o.geometry.attributes.position;o.geometry.computeBoundingBox();
+            const {min,max}=o.geometry.boundingBox,cut=min.y+(max.y-min.y)*.38;
+            const tips=[];for(let i=0;i<attr.count;i++){const y=attr.getY(i);if(y>cut)tips.push(i,y);}
+            trapMarks.push({spikes:true,attr,cut,tips,phase:random(state.mapSeed,pos+87)});
+          });
+        }
+      }
+      // Gas: aro verde que late y brillo que respira en el suelo, para que se vea sobre la hierba o la piedra.
+      if(trap?.kind==='gas'&&(open||trapModel)){
+        const ring=new T.Mesh(trapRing,new T.MeshBasicMaterial({color:'#9be05a',transparent:true,opacity:.5,depthWrite:false}));
+        ring.position.set(coord.x,.03,coord.z);ring.renderOrder=2;stage.add(ring);
+        trapMarks.push({mesh:ring,gas:true,phase:random(state.mapSeed,pos+91)*6.28});
+        const glow=new T.Mesh(trapGlow,new T.MeshBasicMaterial({color:'#8fd14a',transparent:true,opacity:.35,depthWrite:false,blending:T.AdditiveBlending}));
+        glow.position.set(coord.x,.05,coord.z);glow.renderOrder=2;stage.add(glow);
+        trapMarks.push({mesh:glow,glow:true,gas:true,phase:random(state.mapSeed,pos+93)*6.28});
       }
       if(trap?.kind==='spikes'&&!trapModel){
         piece(stage,'cube','#2a2433',coord.x,.004,coord.z,.7,.02,.7);
@@ -1402,10 +1427,11 @@ export function createIso(mount,onCell){
             piece(stage,'cube','#4a4352',coord.x,.031,coord.z+d,.46,.03,.045);
           }
         }
-        for(let i=0;i<4;i++){
-          const wisp=piece(stage,'orb','#c6ec8a',coord.x,.1,coord.z,.12,.12,.12,true);
-          wisp.material=new T.MeshBasicMaterial({color:'#c6ec8a',transparent:true,opacity:0,depthWrite:false});
-          wisp.userData={x:coord.x,z:coord.z,phase:i/4,angle:i*1.9+pos};
+        // Humo: nubecillas suaves (sprites con degradado) que salen sin parar, giran, crecen y se deshacen.
+        for(let i=0;i<9;i++){
+          const wisp=new T.Sprite(new T.SpriteMaterial({map:smokeTexture(),color:i%3?'#9fdc55':'#c8f07a',transparent:true,opacity:0,depthWrite:false}));
+          wisp.position.set(coord.x,.1,coord.z);wisp.renderOrder=3;stage.add(wisp);
+          wisp.userData={x:coord.x,z:coord.z,phase:i/9,angle:i*2.4+pos,spin:(i%2?1:-1)*(.6+i*.07)};
           gasPuffs.push(wisp);
         }
       }
@@ -1434,6 +1460,12 @@ export function createIso(mount,onCell){
         // Santuario: la estantería enseña los libros a la cámara (mira al sur o al este).
         if(prop&&arcane&&variant===2)prop.rotation.y=-block.rotation.y+(pos%2)*Math.PI/2;
         if(prop)block.add(prop);else ps1Obstacle(block,'crypt',variant,pos%7+1);
+        // Cementerio: el obstáculo se asienta en un poco de tierra removida (mancha redonda y discreta, sin bordes),
+        // para que troncos y matorrales no se pierdan en la hierba sin que parezca una baldosa puesta.
+        if(open){
+          const patch=piece(block,'disc','#2f2a20',0,.008,0,.86,.012,.78);patch.receiveShadow=true;
+          patch.rotation.y=random(state.mapSeed,pos+71)*6.28;
+        }
       }else if(!open&&!arcane&&v<.085&&!state.water?.includes(pos)&&!trap){
         const chip=piece(stage,'cube',palette[0],coord.x-.22,.012,coord.z+.21,.22,.022,.035);
         chip.rotation.y=v*12;
@@ -3810,12 +3842,28 @@ void main(){
     }
     for(const puff of gasPuffs){
       // Cada voluta sube despacio, se ensancha y se desvanece; luego vuelve a nacer en la rejilla.
-      const {x,z,phase,angle}=puff.userData;
-      const t=reduced?phase:((now*.00035+phase)%1);
-      const drift=t*.16;
-      puff.position.set(x+Math.cos(angle+t*2)*drift,.06+t*.62,z+Math.sin(angle+t*2)*drift);
-      puff.scale.setScalar(.08+t*.2);
-      puff.material.opacity=Math.sin(t*Math.PI)*.38;
+      // Va siempre, también con «reducir movimiento»: es lento y es lo que avisa de la trampa.
+      const {x,z,phase,angle,spin}=puff.userData;
+      const t=(now*.00032+phase)%1;
+      const drift=.08+t*.42;
+      puff.position.set(x+Math.cos(angle+t*2.6)*drift,.1+t*1.35,z+Math.sin(angle+t*2.6)*drift);
+      puff.scale.setScalar(.22+t*.7);
+      puff.material.rotation=angle+t*spin*3;
+      puff.material.opacity=Math.min(1,t*5)*(1-t)*.6;
+    }
+    for(const mark of trapMarks){
+      // Aro que late despacio; el brillo del gas respira más fuerte, como si burbujeara.
+      if(mark.spikes){
+        // Estacas: cada ~2,6 s se esconden en la tierra y vuelven a salir de golpe.
+        const c=((now*.00038+mark.phase)%1);
+        const down=c<.55?0:c<.75?(c-.55)/.2:c<.8?1:Math.max(0,1-(c-.8)/.035);
+        const k=1-.85*down,{attr,cut,tips}=mark;
+        if(mark.k!==k){mark.k=k;for(let j=0;j<tips.length;j+=2)attr.setY(tips[j],cut+(tips[j+1]-cut)*k);attr.needsUpdate=true;}
+        continue;
+      }
+      const k=.5+.5*Math.sin(now*(mark.gas?.0032:.0024)+mark.phase);
+      if(mark.glow){mark.mesh.material.opacity=.18+.32*k;mark.mesh.scale.setScalar(.85+.2*k);}
+      else{mark.mesh.material.opacity=(mark.gas?.3:.5)+.4*k;mark.mesh.scale.setScalar(.95+.08*k);}
     }
     for(const [index,flame] of torches.entries()){
       const t=reduced?0:now*.007+index;

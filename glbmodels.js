@@ -617,6 +617,7 @@ const propSpecs={
   sarcofago:{file:'./models/cripta/sarcofago.glb',length:.95},
   columna:{file:'./models/cripta/columna.glb',height:2.3},
   escombros:{file:'./models/cripta/escombros.glb',length:.95},
+  huesos:{file:'./models/cripta/huesos.glb',length:.85},
   muroNicho:{file:'./models/cripta/muro_nicho.glb',length:1},
   muroLiso:{file:'./models/cripta/muro_liso.glb',length:1},
   hornacina:{file:'./models/cripta/hornacina.glb',length:1},

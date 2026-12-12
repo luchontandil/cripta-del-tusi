@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=302';
-import {teamTint} from './engine.js?v=302';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=302';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=303';
+import {teamTint} from './engine.js?v=303';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=303';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -34,8 +34,10 @@ function cryptWallMaterial(i,height){
   const t=cryptWallTex.clone();t.repeat.set(.5,height/2);t.offset.set((i%4)*.25,0);
   return cryptWallMats[key]=new T.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:2.5,roughness:.92,metalness:0});
 }
-const TILE_COLS=4,TILE_ROWS=4,FLOOR_TILES=12,WALL_ROW=3;
-const FLOOR_WEIGHTS=[10,9,8,7,6,5,4,3,2.5,2,1.5,1],FLOOR_WEIGHT_TOTAL=FLOOR_WEIGHTS.reduce((a,b)=>a+b,0);
+// Se usan las 8 primeras losas (filas 1–2): las 4 de la fila 3 traen huesos pintados, que se veían planos y al usuario no
+// le gustan.
+const TILE_COLS=4,TILE_ROWS=4,FLOOR_TILES=8,WALL_ROW=3;
+const FLOOR_WEIGHTS=[10,9,8,7,6,5,4,3],FLOOR_WEIGHT_TOTAL=FLOOR_WEIGHTS.reduce((a,b)=>a+b,0);
 const tileSheets={},tileMats={};
 let propTexture=null;
 function tileMaterial(mode,col,row){
@@ -217,6 +219,14 @@ function groundImage(src){
 }
 const groundTextures={};
 /** Textura repetible de three.js para el terreno de fuera del tablero. */
+/** Tileset entero como una textura (las casillas eligen su losa por UV): filtrado suave y sin mipmaps, para que no se
+ * mezclen las losas vecinas al alejar la cámara. */
+function tileAtlas(src){
+  if(groundTextures[src])return groundTextures[src];
+  const t=new T.TextureLoader().load(src);
+  t.colorSpace=T.SRGBColorSpace;t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.anisotropy=4;
+  return groundTextures[src]=t;
+}
 function groundRepeat(src){
   if(groundTextures[src])return groundTextures[src];
   const t=new T.TextureLoader().load(src);
@@ -596,7 +606,7 @@ export function createIso(mount,onCell){
   const gasPuffs=[];
   // Avisos de trampa en el suelo (aro y brillo del gas) y sus mallas compartidas.
   const trapMarks=[];
-  const trapRing=new T.RingGeometry(.36,.44,32).rotateX(-Math.PI/2),trapGlow=new T.CircleGeometry(.4,24).rotateX(-Math.PI/2);
+  const trapRing=new T.RingGeometry(.36,.44,32).rotateX(-Math.PI/2);
   /** Velos de niebla de los biomas abiertos (buildOpenGround), que se mecen en draw(). */
   let fogVeils=[];
   // Casilla bajo el ratón: mismo estilo que las de movimiento (relleno tenue + esquinas en «L» que laten), en blanco.
@@ -964,7 +974,9 @@ export function createIso(mount,onCell){
     for(let pos=0;pos<w*h;pos++){
       if(walls.has(pos)||holes.has(pos)||state.water?.includes(pos)||state.traps?.some(t=>t.pos===pos))continue;
       const v=random(state.mapSeed,pos+5003),c=logical(state,pos),ox=(random(state.mapSeed,pos+71)-.5)*.5,oz=(random(state.mapSeed,pos+13)-.5)*.5;
-      if(v<.05&&mode!=='arcane'){                 // huesos y calavera
+      if(v<.05&&mode!=='arcane'){                 // huesos y calavera (en la cripta, el montón de huesos de Meshy)
+        const pile=kit&&glbProp('huesos');
+        if(pile){pile.position.set(c.x+ox,0,c.z+oz);pile.rotation.y=v*120;stage.add(pile);continue;}
         for(let i=0;i<3;i++){const b=piece(stage,'cube','#d9cfb8',c.x+ox+(i-1)*.1,.03,c.z+oz,.22,.04,.05);b.rotation.y=v*40+i;b.castShadow=true;}
         if(v<.025){const sk=piece(stage,'orb','#e6dcc4',c.x+ox,.09,c.z+oz+.15,.16,.13,.16);sk.castShadow=true;piece(stage,'cube','#201a1a',c.x+ox-.03,.1,c.z+oz+.23,.03,.03,.01);piece(stage,'cube','#201a1a',c.x+ox+.03,.1,c.z+oz+.23,.03,.03,.01);}
       }else if(v<.075&&candles<7&&mode!=='arcane'){ // velas con su propia luz
@@ -1009,19 +1021,24 @@ export function createIso(mount,onCell){
     const ground=new T.Mesh(new T.PlaneGeometry(S,S).rotateX(-Math.PI/2),fadeMaterial(new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:2,roughness:.9,metalness:0}),fog));
     ground.position.set(cx,-.002,cz);ground.receiveShadow=true;stage.add(ground);
     ground.material.color.set('#6c6a78');                               // fuera del tablero, más oscuro
-    // Casillas jugables: el mismo dibujo (UV en coordenadas del mundo, encaja con el de fuera), a pleno color y con una
+    // Casillas jugables: cada una saca al azar una de las 8 losas sin huesos del tileset (tiles/crypt.png, de la más sana a la más
+    // rota, con peso decreciente) y la gira 0/90/180/270°, así el suelo no repite un dibujo fijo. A pleno color y con una
     // cuadrícula tenue, para que se lea dónde se puede pisar.
-    const pts=[],uvs=[],idx=[],lines=[];
+    const pts=[],uvs=[],idx=[],lines=[],inset=.006;
     for(let p=0;p<w*h;p++){
       if(holes.has(p)||state.water?.includes(p))continue;
       const c=logical(state,p),n=pts.length/3;
-      for(const [dx,dz] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]){pts.push(c.x+dx,0,c.z+dz);uvs.push((c.x+dx-x0)/8,(z0-c.z-dz)/8);}
+      let t=0,acc=random(state.mapSeed,p+9100)*FLOOR_WEIGHT_TOTAL;while(t<FLOOR_TILES-1&&(acc-=FLOOR_WEIGHTS[t])>0)t++;
+      const u0=(t%TILE_COLS)/TILE_COLS+inset,u1=(t%TILE_COLS+1)/TILE_COLS-inset;
+      const v1=1-Math.floor(t/TILE_COLS)/TILE_ROWS-inset,v0=1-(Math.floor(t/TILE_COLS)+1)/TILE_ROWS+inset;
+      const corners=[[u0,v1],[u1,v1],[u1,v0],[u0,v0]],rot=Math.floor(random(state.mapSeed,p+9200)*4);
+      [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]].forEach(([dx,dz],i)=>{pts.push(c.x+dx,0,c.z+dz);uvs.push(...corners[(i+rot)%4]);});
       idx.push(n,n+3,n+1,n+1,n+3,n+2);
       lines.push(c.x-.5,.004,c.z-.5,c.x+.5,.004,c.z-.5, c.x-.5,.004,c.z-.5,c.x-.5,.004,c.z+.5, c.x+.5,.004,c.z-.5,c.x+.5,.004,c.z+.5, c.x-.5,.004,c.z+.5,c.x+.5,.004,c.z+.5);
     }
     const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
     geo.setIndex(idx);geo.computeVertexNormals();
-    const boardTex=groundRepeat('tiles/crypt_floor.jpg');
+    const boardTex=tileAtlas('tiles/crypt.png');
     const board=new T.Mesh(geo,new T.MeshStandardMaterial({map:boardTex,bumpMap:boardTex,bumpScale:2,roughness:.88,metalness:0}));
     board.receiveShadow=true;stage.add(board);
     const grid=new T.BufferGeometry();grid.setAttribute('position',new T.Float32BufferAttribute(lines,3));
@@ -1392,7 +1409,15 @@ export function createIso(mount,onCell){
         trapModel.position.set(coord.x,0,coord.z);trapModel.rotation.y=Math.floor(random(state.mapSeed,pos+83)*4)*Math.PI/2;stage.add(trapModel);
         // Estacas: la malla es una sola pieza (tierra + puntas). Cada una lleva su copia de la geometría y en draw()
         // se encogen solo los vértices de arriba (las puntas); la tierra se queda quieta.
-        if(trap.kind==='spikes'){
+        if(trap.kind==='spikes'&&!open){
+          // Cripta: el modelo trae las puntas metidas en los 9 agujeros de la rejilla y casi no se veían. Encima, 9 púas
+          // de acero que salen de cada agujero y se hunden bajo el suelo (el tablero las tapa al bajar).
+          const spikes=new T.Group();spikes.position.set(coord.x,0,coord.z);spikes.rotation.y=trapModel.rotation.y;stage.add(spikes);
+          const steel=new T.MeshStandardMaterial({color:'#e4e0ea',emissive:'#4a4652',metalness:.25,roughness:.4,flatShading:true});
+          const cone=new T.ConeGeometry(.055,.34,5).translate(0,.17,0);
+          for(const dx of [-.24,0,.24])for(const dz of [-.24,0,.24]){const m=new T.Mesh(cone,steel);m.position.set(dx,0,dz);m.castShadow=true;spikes.add(m);}
+          trapMarks.push({spikes:true,group:spikes,phase:random(state.mapSeed,pos+87)});
+        }else if(trap.kind==='spikes'){
           trapModel.traverse(o=>{
             if(!o.isMesh)return;
             o.geometry=o.geometry.clone();
@@ -1403,35 +1428,32 @@ export function createIso(mount,onCell){
           });
         }
       }
-      // Gas: aro verde que late y brillo que respira en el suelo, para que se vea sobre la hierba o la piedra.
+      // Gas: aro verde que late en el suelo, para que se vea sobre la hierba o la piedra.
       if(trap?.kind==='gas'&&(open||trapModel)){
         const ring=new T.Mesh(trapRing,new T.MeshBasicMaterial({color:'#9be05a',transparent:true,opacity:.5,depthWrite:false}));
         ring.position.set(coord.x,.03,coord.z);ring.renderOrder=2;stage.add(ring);
         trapMarks.push({mesh:ring,gas:true,phase:random(state.mapSeed,pos+91)*6.28});
-        const glow=new T.Mesh(trapGlow,new T.MeshBasicMaterial({color:'#8fd14a',transparent:true,opacity:.35,depthWrite:false,blending:T.AdditiveBlending}));
-        glow.position.set(coord.x,.05,coord.z);glow.renderOrder=2;stage.add(glow);
-        trapMarks.push({mesh:glow,glow:true,gas:true,phase:random(state.mapSeed,pos+93)*6.28});
+        // Sin brillo verde por debajo (no encajaba): el aviso lo dan el aro y el humo. Fuera también el que trae el modelo.
+        trapModel?.traverse(o=>{if(o.isMesh&&o.material?.emissive){o.material.emissive.set(0);o.material.emissiveMap=null;o.material.needsUpdate=true;}});
       }
       if(trap?.kind==='spikes'&&!trapModel){
         piece(stage,'cube','#2a2433',coord.x,.004,coord.z,.7,.02,.7);
         for(const [dx,dz] of [[-.17,-.17],[.17,-.17],[-.17,.17],[.17,.17],[0,0]])
           piece(stage,'cone','#c9c3d6',coord.x+dx,.11,coord.z+dz,.1,.2,.1).castShadow=true;
       }else if(trap?.kind==='gas'){
-        // Respiradero de piedra: aro, rejilla y un brillo verde por debajo; de él salen volutas pequeñas.
+        // Respiradero de piedra: aro y rejilla; de él salen volutas pequeñas.
         if(!trapModel){
           piece(stage,'disc','#2b2632',coord.x,.008,coord.z,.62,.03,.62);
-          const glow=piece(stage,'disc','#7fbf3a',coord.x,.012,coord.z,.44,.012,.44,true);
-          glow.material=new T.MeshBasicMaterial({color:'#8fd14a',transparent:true,opacity:.55,depthWrite:false});
           for(const d of [-.13,0,.13]){
             piece(stage,'cube','#4a4352',coord.x+d,.03,coord.z,.045,.03,.46);
             piece(stage,'cube','#4a4352',coord.x,.031,coord.z+d,.46,.03,.045);
           }
         }
         // Humo: nubecillas suaves (sprites con degradado) que salen sin parar, giran, crecen y se deshacen.
-        for(let i=0;i<9;i++){
+        for(let i=0;i<5;i++){
           const wisp=new T.Sprite(new T.SpriteMaterial({map:smokeTexture(),color:i%3?'#9fdc55':'#c8f07a',transparent:true,opacity:0,depthWrite:false}));
           wisp.position.set(coord.x,.1,coord.z);wisp.renderOrder=3;stage.add(wisp);
-          wisp.userData={x:coord.x,z:coord.z,phase:i/9,angle:i*2.4+pos,spin:(i%2?1:-1)*(.6+i*.07)};
+          wisp.userData={x:coord.x,z:coord.z,phase:i/5,angle:i*2.4+pos,spin:(i%2?1:-1)*(.6+i*.07)};
           gasPuffs.push(wisp);
         }
       }
@@ -1642,30 +1664,35 @@ export function createIso(mount,onCell){
         }
       }
     }
-    // Carne podrida: nube verde lima a ras de suelo donde murió un zombi (no oculta a nadie, a diferencia del humo).
+    // Carne podrida: donde murió un zombi salen volutas verdes como las de la trampa de gas (antes era una mancha verde
+    // plana en el suelo que no gustaba). Se animan junto a las de las trampas.
     const rotSig=JSON.stringify((state.rotClouds||[]).map(z=>z.cells));
     if(rotSig!==rotSignature){
       rotSignature=rotSig;rotGroup.clear();
       for(const zone of state.rotClouds||[])for(const cell of zone.cells){
         const p=logical(state,cell);
-        const sheet=new T.Mesh(smokePlane,new T.MeshBasicMaterial({map:smokeTexture(),color:'#9be03a',transparent:true,opacity:.42,depthWrite:false,side:T.DoubleSide}));
-        sheet.rotation.x=-Math.PI/2;sheet.position.set(p.x,.18,p.z);sheet.scale.setScalar(1.25);
-        rotGroup.add(sheet);
+        for(let i=0;i<5;i++){
+          const wisp=new T.Sprite(new T.SpriteMaterial({map:smokeTexture(),color:i%3?'#9fdc55':'#c8f07a',transparent:true,opacity:0,depthWrite:false}));
+          wisp.position.set(p.x,.1,p.z);wisp.renderOrder=3;
+          wisp.userData={x:p.x,z:p.z,phase:i/5,angle:i*2.4+cell,spin:(i%2?1:-1)*(.6+i*.07)};
+          rotGroup.add(wisp);
+        }
       }
     }
     const smokeSig=JSON.stringify(state.smokes||[]);
     if(smokeSig!==smokeSignature){
       smokeSignature=smokeSig;
       smokeGroup.clear();
-      // Cada casilla con humo: una nube plana flotante (como un glifo), semitransparente, que tapa la casilla entera.
+      // Cada casilla con humo: una nube plana flotante (como un glifo), tenue para que no distraiga (antes eran dos capas
+      // densas que tapaban el tablero).
       for(const zone of state.smokes||[])for(const [i,cell] of zone.cells.entries()){
         const p=logical(state,cell);
-        for(let layer=0;layer<2;layer++){
-          const mat=new T.MeshBasicMaterial({map:smokeTexture(),color:layer?'#c9ceda':'#8f95a6',transparent:true,opacity:layer?.28:.36,depthWrite:false,side:T.DoubleSide});
+        for(let layer=0;layer<1;layer++){
+          const mat=new T.MeshBasicMaterial({map:smokeTexture(),color:'#a9afbe',transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide});
           const sheet=new T.Mesh(smokePlane,mat);
           sheet.rotation.x=-Math.PI/2;sheet.rotation.z=random(cell,layer+3)*Math.PI*2;
           sheet.position.set(p.x,.32+layer*.16,p.z);
-          sheet.scale.setScalar(1.3+layer*.1);
+          sheet.scale.setScalar(1.1);
           sheet.renderOrder=3+layer;
           sheet.userData={base:sheet.position.y,phase:random(cell*5+i,layer)*6.28,spin:(layer?-1:1)*.00012};
           smokeGroup.add(sheet);
@@ -3833,7 +3860,7 @@ void main(){
     previousFrame=now;
     clock.value=now/1000;
     if(zoomTarget!==magnification)stepZoom(reduced?1:delta/1000);
-    if(!reduced)for(const sheet of smokeGroup.children){sheet.position.y=sheet.userData.base+Math.sin(now*.0011+sheet.userData.phase)*.04;sheet.rotation.z+=sheet.userData.spin*16;sheet.material.opacity=(sheet.renderOrder===3?.36:.28)*(.85+.15*Math.sin(now*.0016+sheet.userData.phase));}
+    if(!reduced)for(const sheet of smokeGroup.children){sheet.position.y=sheet.userData.base+Math.sin(now*.0011+sheet.userData.phase)*.04;sheet.rotation.z+=sheet.userData.spin*16;sheet.material.opacity=.16*(.85+.15*Math.sin(now*.0016+sheet.userData.phase));}
     for(const piece of scorchGroup.children){const d=piece.userData;
       if(d.kind==='cracks')piece.material.opacity=.45+.3*Math.sin(now*.004+d.phase);
       else if(d.kind==='flame'){const t=reduced?.4:((now*.0012+d.phase)%1);piece.position.set(d.x+Math.sin(t*9+d.phase*6)*.04,.1+t*.55,d.z);
@@ -3847,16 +3874,16 @@ void main(){
       veil.position.x=x+Math.sin(now*.00012+phase)*.6;veil.position.z=z+Math.cos(now*.0001+phase)*.4;
       veil.material.opacity=reduced?.28:.26+Math.sin(now*.0004+phase)*.08;
     }
-    for(const puff of gasPuffs){
+    for(const puff of [...gasPuffs,...rotGroup.children]){
       // Cada voluta sube despacio, se ensancha y se desvanece; luego vuelve a nacer en la rejilla.
       // Va siempre, también con «reducir movimiento»: es lento y es lo que avisa de la trampa.
       const {x,z,phase,angle,spin}=puff.userData;
       const t=(now*.00032+phase)%1;
-      const drift=.08+t*.42;
-      puff.position.set(x+Math.cos(angle+t*2.6)*drift,.1+t*1.35,z+Math.sin(angle+t*2.6)*drift);
-      puff.scale.setScalar(.22+t*.7);
+      const drift=.05+t*.22;
+      puff.position.set(x+Math.cos(angle+t*2.6)*drift,.08+t*.85,z+Math.sin(angle+t*2.6)*drift);
+      puff.scale.setScalar(.14+t*.36);
       puff.material.rotation=angle+t*spin*3;
-      puff.material.opacity=Math.min(1,t*5)*(1-t)*.6;
+      puff.material.opacity=Math.min(1,t*5)*(1-t)*.5;
     }
     for(const mark of trapMarks){
       // Aro que late despacio; el brillo del gas respira más fuerte, como si burbujeara.
@@ -3864,6 +3891,7 @@ void main(){
         // Estacas: cada ~2,6 s se esconden en la tierra y vuelven a salir de golpe.
         const c=((now*.00038+mark.phase)%1);
         const down=c<.55?0:c<.75?(c-.55)/.2:c<.8?1:Math.max(0,1-(c-.8)/.035);
+        if(mark.group){mark.group.position.y=-.36*down;continue;}
         const k=1-.85*down,{attr,cut,tips}=mark;
         if(mark.k!==k){mark.k=k;for(let j=0;j<tips.length;j+=2)attr.setY(tips[j],cut+(tips[j+1]-cut)*k);attr.needsUpdate=true;}
         continue;
@@ -3967,12 +3995,13 @@ void main(){
         model.flames.visible=burning;
         if(burning){
           for(const t of model.flames.userData.tongues){
-            const f=reduced?1:.75+.35*Math.abs(Math.sin(now*.013+t.seed))+.15*Math.sin(now*.031+t.seed*3);
+            // Se anima también con «reducir movimiento» (como las trampas): quieto no se leía como fuego.
+            const f=.75+.35*Math.abs(Math.sin(now*.013+t.seed))+.15*Math.sin(now*.031+t.seed*3);
             t.outer.scale.set(.13,.38*f,.13);t.outer.position.y=.18*f;
             t.inner.scale.set(.07,.22*f,.07);t.inner.position.y=.12*f;
           }
-          model.flames.rotation.y=reduced?0:now*.0015;
-          if(!reduced&&now-(model.lastEmber||0)>110){
+          model.flames.rotation.y=now*.0015;
+          if(now-(model.lastEmber||0)>110){
             model.lastEmber=now;
             const p=model.root.position,a=Math.random()*Math.PI*2;
             const ember=piece(transient,'gem',Math.random()<.5?'#ffb347':'#ff6a2a',p.x+Math.sin(a)*.25,.35,p.z+Math.cos(a)*.25,.06,.06,.06,true);

@@ -20,3 +20,4 @@
 | `rejilla.glb` | 01a2656e-2627-74f6-9d8b-7d355d705cdb | 01a2656f-336e-7358-bdf8-b18d9a6442a7 |
 | `sarcofago.glb` | 01a2656d-dae3-7336-92e6-d058a6cab6e9 | 01a2656e-df3c-74ab-a7d7-909fcea79a34 |
 | `trono.glb` | 01a2656d-fae8-726f-a37b-51c7a924a7c5 | 01a2656f-0322-750e-9409-a06b50129c0c |
+| `huesos.glb` (montón de huesos del suelo; imagen `01a26b11-4158-773b-a5db-a5d1a1e1ee45`, 24 créditos) | 01a26b11-cb81-76f4-b2d5-8853b0778735 | — |

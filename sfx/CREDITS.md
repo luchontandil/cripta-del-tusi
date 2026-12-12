@@ -184,10 +184,6 @@ Fuente: https://kenney.nl/assets/impact-sounds · https://kenney.nl/assets/inter
 - `bones_2.ogg` ← impactWood_light_001.ogg
 - `bones_3.ogg` ← impactWood_light_002.ogg
 - `bones_4.ogg` ← impactWood_light_003.ogg
-- `arrowhit_1.ogg` ← impactPlank_medium_000.ogg
-- `arrowhit_2.ogg` ← impactPlank_medium_001.ogg
-- `arrowhit_3.ogg` ← impactPlank_medium_002.ogg
-- `arrowhit_4.ogg` ← impactPlank_medium_003.ogg
 - `arrow_1..4.ogg` ← `swing_1..4` (swishes de artisticdude, CC0) acelerados ×1,3
 
 ## Dungeon Crawl: RPG Game Sounds — Soundsnap (licencia de Soundsnap del propietario del proyecto)
@@ -231,11 +227,6 @@ No son de dominio público: solo para uso dentro de este juego, no se pueden reu
 Descargados el 12-12-2026, recortados, pasados a mono y nivelados con el banco.
 Los marcados *(IA)* se generaron con la IA de Soundza.
 
-- `hit_1.ogg` ← Wet Impact Flesh Hit — https://soundza.com/sound/wet-impact-flesh-hit
-- `hit_2.ogg` ← bullet impact body flesh 05 — https://soundza.com/sound/bullet-impact-body-flesh-05
-- `hit_3.ogg` ← bullet impact body flesh 08 — https://soundza.com/sound/bullet-impact-body-flesh-08
-- `crit_1.ogg` ← Bone Crunch Hit 8 — https://soundza.com/sound/bone-crunch-hit-8
-- `crit_2.ogg` ← Heavy Sword Impact — https://soundza.com/sound/heavy-sword-impact
 - `step_1.ogg`–`step_3.ogg` ← Footstep 4, 1 y 2 (RPG Sound Pack) — https://soundza.com/sound/footstep-4
 - `step_dirt_1.ogg` ← Footstep on Dirt — https://soundza.com/sound/footstep-on-dirt
 - `step_dirt_2.ogg` ← Single Footstep on Dirt 1 — https://soundza.com/sound/single-footstep-on-dirt-1
@@ -247,3 +238,4 @@ Los marcados *(IA)* se generaron con la IA de Soundza.
 - `anvil_1-2`, `card_1-2` ← forja y cartas *(IA)*
 - `amb_graveyard.ogg` ← Graveyard Night Wind — https://soundza.com/sound/graveyard-night-wind
 - `amb_arcane.ogg` ← Dark Hyperspace Drone — https://soundza.com/sound/dark-hyperspace-drone
+- `hit_1-3`, `crit_1-2`, `arrowhit_1-2` ← golpes en carne *(IA)*, sin metal

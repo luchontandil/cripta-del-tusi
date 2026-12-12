@@ -1,5 +1,5 @@
 // Sonido del juego: efectos, ambiente por acto y música de fondo.
-import {icon} from './icons.js?v=288';
+import {icon} from './icons.js?v=289';
 export function setupSfx(button){
   let context,master;
   let muted=false;
@@ -86,7 +86,7 @@ export function setupSfx(button){
   // ── Banco de sonidos (OpenGameArt CC0 + Little Robot Sound Factory CC-BY 3.0; ver sfx/CREDITS.md) ──
   // Cada clave tiene varias variantes; se elige una al azar con un ligero cambio de tono.
   const base=new URL('./sfx/',import.meta.url);
-  const SFX_VERSION='13';   // súbelo al cambiar archivos del banco
+  const SFX_VERSION='14';   // súbelo al cambiar archivos del banco
   const diag={decoded:0,failed:0,lastError:''};
   let bank=null,bankLoading=null;
   const buffers=new Map();
@@ -157,10 +157,13 @@ export function setupSfx(button){
       ambience={source,gain};
     });
   }
+  loadBank();   // se descarga al cargar la página: así el primer sonido ya sale del banco
   const play=(effect,options)=>{
     if(!ready())return;
     loadBank();
-    if(sample(effect,options))return;
+    // Mientras el banco se descarga, o si la clave no existe, silencio: los pitidos
+    // sintéticos de abajo solo suenan si el banco entero no se pudo cargar.
+    if(!bank||sample(effect,options)||Object.keys(bank).length)return;
     switch(effect){
       case 'click': tone(470,230,.06,.16,'triangle'); break;
       case 'heal':case 'cleanse':

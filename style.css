@@ -668,19 +668,35 @@ summary{cursor:var(--cursor-hot)}
 .event-option:hover{border-color:var(--gold)}
 .event-option.voted{border-color:var(--gold);background:linear-gradient(180deg,#4a3a63,#2c2340);box-shadow:0 0 0 1px var(--gold-glow),0 0 18px #f2cd8a33}
 .event-card .vote-status{justify-content:center}
-/* Evento como libro abierto: ilustración a la izquierda, texto y opciones a la derecha. */
-.event-book{position:relative;display:grid;grid-template-columns:minmax(280px,.82fr) 1fr;max-width:1060px;width:100%;margin:auto;border-radius:10px;background:linear-gradient(90deg,#1b1620,#231c26 43%,#0b090d 45%,#231c26 47%,#1b1620);border:1px solid #4a3c2c;box-shadow:0 24px 60px #000c,inset 0 0 0 6px #120e14,inset 0 0 0 7px #3a2e22;padding:10px;gap:0;perspective:1400px;min-height:560px}
-.event-book::after{content:'';position:absolute;top:10px;bottom:10px;left:calc(45% - 1px);width:2px;background:linear-gradient(#0000,#000a 20%,#000a 80%,#0000);pointer-events:none}
-.event-page{padding:12px 22px;min-width:0}
-.event-left{display:grid;padding:0}
-.event-illustration{width:100%;height:100%;min-height:540px;border-radius:6px 2px 2px 6px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#1d3a4c,#0d0b14 70%);border:1px solid #3a2e22;box-shadow:inset 0 0 40px #000,0 0 26px #93e2ff1a}
-.event-illustration img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(.92)}
-.event-art-fallback{display:grid;place-items:center;width:100%;height:100%;color:#93e2ff66}
+/* Evento como libro abierto, en azul oscuro: tapas con filete dorado, dos páginas con sombra en el lomo y canto de
+   hojas; a la izquierda la ilustración con los bordes difuminados, a la derecha el texto y las opciones. */
+.event-book{position:relative;display:grid;grid-template-columns:minmax(280px,.82fr) 1fr;max-width:1060px;width:100%;margin:auto;min-height:560px;padding:16px 18px 24px;gap:0;perspective:1400px;border-radius:12px;
+  background:radial-gradient(120% 90% at 50% 40%,#18233a,#0e1422 75%,#080b14);border:1px solid #05070d;
+  box-shadow:0 30px 70px #000d,inset 0 0 0 4px #0e1422,inset 0 0 0 5px #b88a4a77,inset 0 0 0 7px #0e1422}
+/* Canto de las hojas, asomando por debajo. */
+.event-book::before{content:'';position:absolute;left:22px;right:22px;bottom:11px;height:11px;border-radius:0 0 4px 4px;
+  background:repeating-linear-gradient(180deg,#3a4660 0 1px,#1a2234 1px 2px);pointer-events:none}
+/* Sombra del lomo entre las dos páginas. */
+.event-book::after{content:'';position:absolute;z-index:2;top:16px;bottom:24px;left:calc(18px + (100% - 36px)*.45 - 18px);width:36px;pointer-events:none;
+  background:linear-gradient(90deg,#0000,#00000040 35%,#000000a6 50%,#00000040 65%,#0000)}
+.event-page{position:relative;z-index:1;min-width:0}
+.event-left{display:grid;padding:22px 26px 22px 22px;border-radius:6px 2px 2px 6px;
+  background:linear-gradient(90deg,#141c2c 0%,#1c263a 6%,#212c42 60%,#1a2336 92%,#121828 100%)}
+.event-right{display:grid;align-content:start;gap:10px;text-align:left;padding:24px 26px 22px 32px;border-radius:2px 6px 6px 2px;
+  background:linear-gradient(90deg,#121828 0%,#1a2336 6%,#212c42 40%,#1c263a 94%,#141c2c 100%)}
+.event-illustration{position:relative;width:100%;height:100%;min-height:520px;overflow:hidden;background:none}
+/* Solo los bordes se difuminan (en rectángulo), para que la imagen se funda con la página. */
+.event-illustration img{width:100%;height:100%;object-fit:cover;display:block;
+  -webkit-mask-image:linear-gradient(90deg,#0000,#000 7%,#000 93%,#0000),linear-gradient(180deg,#0000,#000 6%,#000 94%,#0000);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(90deg,#0000,#000 7%,#000 93%,#0000),linear-gradient(180deg,#0000,#000 6%,#000 94%,#0000);mask-composite:intersect}
+.event-art-fallback{display:grid;place-items:center;width:100%;height:100%;color:#93e2ff55}
 .event-art-fallback .icon{width:72px;height:72px}
-.event-right{display:grid;align-content:start;gap:10px;padding:14px 18px 14px 30px;text-align:left}
 .event-right h3{font-family:var(--font-title);font-weight:400;font-size:2.2rem;line-height:1.05;color:var(--gold)}
-.event-right .event-text{margin:0;max-width:none;font-size:.98rem;line-height:1.5;color:#d8cdbd}
+.event-right .event-text{margin:0;max-width:none;font-size:.98rem;line-height:1.5;color:#d8dce8}
 .event-right .vote-status{justify-content:flex-start}
+.event-book .event-option{background:#0b1020aa;border:1px solid #3a4a6a}
+.event-book .event-option:hover{border-color:var(--gold)}
+.event-book .event-option.voted{background:#22305066;border-color:var(--gold);box-shadow:0 0 0 1px var(--gold-glow)}
 .event-book.turning .event-page{animation:page-turn .45s ease-out}
 @keyframes page-turn{from{opacity:0;transform:rotateY(-14deg) translateX(-14px)}to{opacity:1;transform:none}}
 .event-picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
@@ -2048,3 +2064,4 @@ body.in-forge .shop-footer{margin-bottom:auto}
   .anvil-card{padding:8px 10px}
   body.in-forge .forge-bar-hint{display:none}
 }
+.event-hint{color:var(--faint);font-size:.78rem}

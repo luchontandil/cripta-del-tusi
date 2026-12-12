@@ -60,7 +60,7 @@ En cambios visuales (modelos, iconos, interfaz, estética) enseña capturas ante
 | `models3d.js` | Modelos low-poly hechos con piezas (`miniature`, `ps1Obstacle`), caras de 16×16 dibujadas por código, textura triplanar de obstáculos. |
 | `art.js` | Iconos de habilidades dibujados en canvas (`skillArt`, por nombre) y retratos. |
 | `mapeditor.js` | Editor de mapas + Laboratorio (solo admins). |
-| `maps.js` | Mapas hechos a mano por acto (6 en el Cementerio y la Cripta; 20 en el Santuario, templo de columnas: 10 normales, 6 de élite y 4 de jefe), dibujados con texto. Salen en el 70 % de las salas sin mapa del editor (en el Santuario, en todas; `pickBaseMap`); el resto se genera (`roomForms`, 10–15 × 6–9). |
+| `maps.js` | Mapas hechos a mano: **20 por acto** (10 normales, 6 de élite y 4 de jefe), dibujados con texto, cada uno con su imagen de referencia de Meshy en `docs/referencias/<acto>/` (`lamina.jpg` las junta). Salen siempre que no haya mapa del editor (`pickBaseMap`); el generador de salas (`roomForms`) queda de reserva. |
 | `server.js` / `accounts.js` / `store.js` | Servidor HTTP/salas, cuentas y cartas, guardado en Upstash. |
 | `three.module.js` / `three.core.js` | three.js **r187** incluido en el repo (sin npm): se importa con ruta relativa. |
 | `game.test.js` | Tests (`node:test`). Helpers: `battle(classId)`, `timeout(s)` para avanzar turnos de la IA. |

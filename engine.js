@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=301';
+import {builtinMaps} from './maps.js?v=302';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -1434,15 +1434,15 @@ export function mapWarnings(map){
 }
 /** Mapas hechos a mano que trae el juego (maps.js), ya validados. */
 const baseMaps=builtinMaps.map(m=>({...cleanMap(m),builtin:true}));
-/** Probabilidad de que una sala sin mapa del editor use uno de los hechos a mano (el resto se genera). */
-let BASE_MAP_CHANCE=.7;
+/** Probabilidad de que una sala sin mapa del editor use uno de los hechos a mano (con 20 por acto, siempre; el
+ * generador de salas queda de reserva y para los tests). */
+let BASE_MAP_CHANCE=1;
 /** Cambia esa probabilidad (los tests de salas generadas la ponen a 0). */
 export function setBaseMapChance(p){BASE_MAP_CHANCE=p;}
 export {baseMaps};
 /** Mapa hecho a mano para esta sala (o null): del acto actual y de su tipo de sala, sin repetir el anterior. */
 function pickBaseMap(s,room,rng){
-  // El Santuario (acto 3) es un templo: siempre sale uno de sus 20 mapas hechos a mano (los generados quedan sueltos).
-  if(rng()>=(actOf(s.floor)===3&&BASE_MAP_CHANCE>0?1:BASE_MAP_CHANCE))return null;
+  if(rng()>=BASE_MAP_CHANCE)return null;
   const pool=baseMaps.filter(m=>m.act===actOf(s.floor)&&(m.room==='any'?room==='normal':m.room===room)&&m.id!==s.customMap?.id);
   return pool.length?pool[Math.floor(rng()*pool.length)]:null;
 }

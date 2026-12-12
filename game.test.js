@@ -2541,11 +2541,11 @@ test('La Plañidera se acerca a los héroes en vez de mantenerse a 4 casillas',(
   assert.ok(distance(s,plan.at(-1),hero.pos)<4,'termina más cerca del héroe');
 });
 
-test('mapas hechos a mano: 6 por acto (20 en el Santuario: 10 normales, 6 de élite y 4 de jefe), conectados',()=>{
+test('mapas hechos a mano: 20 por acto (10 normales, 6 de élite y 4 de jefe), conectados',()=>{
   for(const act of [1,2,3]){
     const list=baseMaps.filter(m=>m.act===act);
-    assert.equal(list.length,act===3?20:6);
-    if(act===3)assert.deepEqual(['any','elite','boss'].map(r=>list.filter(m=>m.room===r).length),[10,6,4]);
+    assert.equal(list.length,20);
+    assert.deepEqual(['any','elite','boss'].map(r=>list.filter(m=>m.room===r).length),[10,6,4]);
     assert.ok(list.some(m=>m.room==='elite')&&list.some(m=>m.room==='boss'));
   }
   for(const m of baseMaps){

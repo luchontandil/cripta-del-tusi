@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=303';
-import {teamTint} from './engine.js?v=303';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=303';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=304';
+import {teamTint} from './engine.js?v=304';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=304';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -3996,11 +3996,12 @@ void main(){
         if(burning){
           for(const t of model.flames.userData.tongues){
             // Se anima también con «reducir movimiento» (como las trampas): quieto no se leía como fuego.
+            // Las lenguas no giran: crecen y menguan a saltos y se mecen un poco de lado, como una llama.
             const f=.75+.35*Math.abs(Math.sin(now*.013+t.seed))+.15*Math.sin(now*.031+t.seed*3);
-            t.outer.scale.set(.13,.38*f,.13);t.outer.position.y=.18*f;
-            t.inner.scale.set(.07,.22*f,.07);t.inner.position.y=.12*f;
+            const sway=.12*Math.sin(now*.009+t.seed*2);
+            t.outer.scale.set(.13,.38*f,.13);t.outer.position.y=.18*f;t.outer.rotation.z=sway;
+            t.inner.scale.set(.07,.22*f,.07);t.inner.position.y=.12*f;t.inner.rotation.z=sway*1.3;
           }
-          model.flames.rotation.y=now*.0015;
           if(now-(model.lastEmber||0)>110){
             model.lastEmber=now;
             const p=model.root.position,a=Math.random()*Math.PI*2;

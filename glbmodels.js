@@ -612,7 +612,7 @@ const propSpecs={
   lapida:{file:'./models/cementerio/lapida.glb',height:.78},
   cruz:{file:'./models/cementerio/cruz.glb',height:.95},
   arbol:{file:'./models/cementerio/arbol.glb',height:2.3},
-  tumba:{file:'./models/cementerio/tumba.glb',length:.98,sink:.52},
+  tumba:{file:'./models/cementerio/tumba.glb',length:.98,sink:.47},
   arbusto:{file:'./models/cementerio/arbusto.glb',height:.7},
   tronco:{file:'./models/cementerio/tronco.glb',length:1.4},
   banco:{file:'./models/cementerio/banco.glb',length:1.2},

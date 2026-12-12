@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=307';
-import {teamTint} from './engine.js?v=307';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=307';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=308';
+import {teamTint} from './engine.js?v=308';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=308';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -368,10 +368,15 @@ function buildOpenGround(stage,state,info,mode){
   const pos=[],uv=[],idx=[];
   for(let ez=0;ez<H;ez++)for(let ex=0;ex<W;ex++){
     const x=ex-M,z=ez-M;
-    if(x>=0&&x<w&&z>=0&&z<h&&water.has(z*w+x))continue;
-    const cx=x-(w-1)/2,cz=z-(h-1)/2,n=pos.length/3;
-    for(const [dx,dz] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]){pos.push(cx+dx,0,cz+dz);uv.push((ex+dx+.5)/W,1-(ez+dz+.5)/H);}
-    idx.push(n,n+2,n+1,n,n+3,n+2);
+    const cx=x-(w-1)/2,cz=z-(h-1)/2;
+    const quad=(x0,z0,x1,z1)=>{const n=pos.length/3;
+      for(const [dx,dz] of [[x0,z0],[x1,z0],[x1,z1],[x0,z1]]){pos.push(cx+dx,0,cz+dz);uv.push((ex+dx+.5)/W,1-(ez+dz+.5)/H);}
+      idx.push(n,n+2,n+1,n,n+3,n+2);};
+    // Fosas (casillas de «agua»): solo un marco alrededor del agujero de la tumba (mismo tamaño que en el plano de fuera),
+    // para que el suelo pintado llegue hasta el borde del hoyo sin dejar un cuadrado de otro color.
+    if(x>=0&&x<w&&z>=0&&z<h&&water.has(z*w+x)){const q=.38;
+      quad(-.5,-.5,.5,-q);quad(-.5,q,.5,.5);quad(-.5,-q,-q,q);quad(q,-q,.5,q);continue;}
+    quad(-.5,-.5,.5,.5);
   }
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
@@ -382,7 +387,15 @@ function buildOpenGround(stage,state,info,mode){
   const outer=new T.MeshStandardMaterial({map:groundRepeat(info.textures.grass),roughness:1,metalness:0});
   outer.map=outer.map.clone();outer.map.repeat.set(40,40);outer.map.needsUpdate=true;
   fadeToFog(outer,radius*.75,radius+7);
-  const plane=new T.Mesh(new T.PlaneGeometry(120,120).rotateX(-Math.PI/2),outer);
+  // Con un agujero en cada fosa (casillas de agua del cementerio), para que se vea el hoyo de la tumba, que baja del suelo.
+  const outline=new T.Shape([new T.Vector2(-60,-60),new T.Vector2(60,-60),new T.Vector2(60,60),new T.Vector2(-60,60)]);
+  for(const p of water){const cx=p%w-(w-1)/2,cz=Math.floor(p/w)-(h-1)/2;
+    const q=.38;  // menor que la caja de la tumba (≈0,43 de medio lado, con paredes algo inclinadas), para que no asome el fondo
+    outline.holes.push(new T.Path([new T.Vector2(cx-q,-cz-q),new T.Vector2(cx-q,-cz+q),new T.Vector2(cx+q,-cz+q),new T.Vector2(cx+q,-cz-q)]));}
+  const outerGeo=new T.ShapeGeometry(outline).rotateX(-Math.PI/2);
+  // ShapeGeometry da UV = coordenadas: la textura se repite cada 3 casillas, como antes (40 veces en 120).
+  outer.map.repeat.set(1/3,1/3);
+  const plane=new T.Mesh(outerGeo,outer);
   plane.position.y=-.01;plane.receiveShadow=true;stage.add(plane);
   const fogC=new T.Color(info.fog),tmp=new T.Color();
   const tone=(hex,d)=>'#'+tmp.set(hex).lerp(fogC,Math.min(.92,Math.max(0,(d-radius*.8)/9))).getHexString();
@@ -1378,7 +1391,14 @@ export function createIso(mount,onCell){
         // Sepulturero). Modelo de Meshy (fosa con tierra amontonada, tablones y lápida), girado al azar; si aún no ha
         // cargado, la versión de piezas: fosa oscura con borde de tierra, montón de tierra a un lado y lápida.
         const dug=glbProp('tumba');
-        if(dug){dug.position.set(coord.x,0,coord.z);dug.rotation.y=Math.floor(random(state.mapSeed,pos+31)*4)*Math.PI/2;stage.add(dug);}
+        // La fosa baja por debajo del suelo (el suelo tiene un agujero en esta casilla, ver buildOpenGround). Al fondo, tierra
+        // oscura por si asoma algo por los bordes del modelo.
+        if(dug){dug.position.set(coord.x,0,coord.z);dug.rotation.y=Math.floor(random(state.mapSeed,pos+31)*4)*Math.PI/2;stage.add(dug);
+          const low=new T.Box3().setFromObject(dug).min.y;
+          // Forro del agujero del suelo: caja de tierra oscura vista por dentro (paredes y fondo), para que por las esquinas
+          // donde no llega el modelo no asome el fondo gris de la escena.
+          const depth=-low+.01,liner=new T.Mesh(new T.BoxGeometry(.77,depth,.77),new T.MeshStandardMaterial({color:'#2a2219',roughness:1,side:T.BackSide}));
+          liner.position.set(coord.x,-depth/2-.002,coord.z);stage.add(liner);}
         else{const grave=new T.Group(),along=random(state.mapSeed,pos+31)<.5;
         grave.position.set(coord.x,0,coord.z);grave.rotation.y=along?0:Math.PI/2;stage.add(grave);
         piece(grave,'cube','#0b0a08',0,.012,0,.5,.02,.82);
@@ -1490,12 +1510,7 @@ export function createIso(mount,onCell){
           halo.material=new T.MeshBasicMaterial({color,transparent:true,opacity:.16,depthWrite:false,blending:T.AdditiveBlending});
         }
         if(prop)block.add(prop);else ps1Obstacle(block,'crypt',variant,pos%7+1);
-        // Cementerio: el obstáculo se asienta en un poco de tierra removida (mancha redonda y discreta, sin bordes),
-        // para que troncos y matorrales no se pierdan en la hierba sin que parezca una baldosa puesta.
-        if(open){
-          const patch=piece(block,'disc','#2f2a20',0,.008,0,.86,.012,.78);patch.receiveShadow=true;
-          patch.rotation.y=random(state.mapSeed,pos+71)*6.28;
-        }
+        // Cementerio: sin mancha de tierra debajo (el disco marrón se veía como un círculo pegado al tronco).
       }else if(!open&&!arcane&&v<.085&&!state.water?.includes(pos)&&!trap){
         const chip=piece(stage,'cube',palette[0],coord.x-.22,.012,coord.z+.21,.22,.022,.035);
         chip.rotation.y=v*12;
@@ -1725,6 +1740,8 @@ export function createIso(mount,onCell){
         model.root.rotation.y=u.enemy?-.9:.9;
         figures.add(model.root);
         const shadow=piece(figures,'disc','#212538',coords.x,.016,coords.z,.69,.018,.60);
+        // Sin disco oscuro bajo las figuras (el usuario no lo quiere): el disco queda invisible y solo sirve de soporte al aro.
+        shadow.material=new T.MeshBasicMaterial({visible:false});
         const ring=piece(shadow,'ring','#ffd895',0,1,0,1.22,1.39,1.36,true);
         ring.geometry=ring.geometry.clone().rotateX(-Math.PI/2);
         model.ring=ring;

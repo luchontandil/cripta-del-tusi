@@ -116,7 +116,7 @@ Los marcados *(IA)* se generaron con la IA de Soundza.
 - `amb_arcane.ogg` ← Dark Hyperspace Drone — https://soundza.com/sound/dark-hyperspace-drone
 - `hit_1-3`, `crit_1-2`, `arrowhit_1-2` ← golpes en carne *(IA)*, sin metal
 - `arcane`, `armor`, `arrow`, `blast`, `bones`, `cleanse`, `click`, `coins`, `dash`, `die_hero`, `die_monster`, `door`, `el_fire`, `el_ice`, `el_lightning`, `el_shadow`, `equip`, `glyph`, `heal`, `hurt_hero`, `levelup`, `loot`, `lose`, `page`, `push`, `shield`, `slow`, `step_wet`, `swing`, `thud`, `v_bat`, `v_boss`, `v_ghost`, `v_skeleton`, `v_slime`, `v_worm`, `venom`, `win` ← rehechos *(IA)* el 12-12-2026
-- `music_graveyard.ogg` (guitarras acústica y eléctrica, Lyria), `music_crypt.ogg`, `music_arcane.ogg` (dark synth) ← música de cada acto, bucles generados con la IA de Soundza *(IA)*
+- `music_graveyard.ogg` (dark synth, dos vueltas del mismo tema), `music_crypt.ogg` (techno industrial), `music_arcane.ogg` (dark synth) ← música de cada acto, bucles generados con la IA de Soundza *(IA)*
 - `cast_fire_1-2`, `cast_ice_1-2`, `cast_lightning_1-2`, `arcane_1-2`, `el_fire_1-2`, `el_lightning_1-2` ← hechizos del Mago, rehechos *(IA)*
 - `tempano_1-3`, `tempano_hit_1-4` ← sonidos originales de Témpano (antiguos `slow` y `el_ice`, ver arriba)
 - `click_1-2` ← clic seco de piedra y cuero, generado con la IA de Soundza *(IA)*, recortado a 150 ms

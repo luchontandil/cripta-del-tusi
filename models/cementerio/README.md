@@ -29,4 +29,4 @@
 | `miasma.glb` | 01a26225-0d02-76e1-b2f7-34a57ea44713 | 01a26225-72a6-74f5-9205-83caf1398648 | Trampa de gas: tumba hundida, aplastada a 0,1 de alto (`flat`) para que sea una fosa; las volutas verdes salen igual |
 
 Ocupan 0,9 de la casilla y se giran de 90 en 90°. En la cripta siguen las trampas de piezas simples.
-| `tumba.glb` | 01a26c53-8135-7295-87b3-9ae1fcaf1636 | — | Tumba abierta (casillas de «líquido»): fosa, tierra amontonada, tablones y lápida. Imagen `01a26c52-f328-72c8-a4f2-e81a5208e1fd`; 24 créditos |
+| `tumba.glb` | 01a26c70-2aeb-7379-afe6-6494d126a292 | — | Tumba abierta (casillas de «líquido»): fosa con hoyo de verdad, tierra amontonada con pala y lápida; va hundida (`sink`) y el suelo tiene un agujero en esa casilla. Imagen `01a26c6f-cd5d-7068-aa71-b77ae7293671`; 24 créditos (sustituye a una primera versión maciza, otros 24) |

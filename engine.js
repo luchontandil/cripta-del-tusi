@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=307';
+import {builtinMaps} from './maps.js?v=308';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),

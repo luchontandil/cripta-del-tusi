@@ -800,7 +800,8 @@ export function runPoints(summary){
 }
 export const monsterNames={slime:'Limo',bat:'Murciélago',skull:'Calavera flotante',worm:'Gusano de cripta',slimeking:'Limo colosal',
   skeleton:'Esqueleto',zombie:'Zombi',ghoul:'Necrófago',gul:'Gul acorazado',wraith:'Espectro',crow:'Cuervo',
-  skelarcher:'Arquero esqueleto',necro:'Nigromante',slimelet:'Limo pequeño'};
+  skelarcher:'Arquero esqueleto',necro:'Nigromante',slimelet:'Limo pequeño',
+  arcwraith:'Espectro arcano',voideye:'Ojo del vacío',crystalgolem:'Gólem de cristal',voidmage:'Hechicero del vacío',voidshade:'Sombra del vacío'};
 /**
  * Pisos de cada acto. El jefe intermedio está a mitad del acto y el final en el último piso:
  * acto 1 → 4 y 8; acto 2 → 5 y 10 (una sala más antes de cada jefe); acto 3 → 6 y 12 (dos más).
@@ -813,19 +814,18 @@ export const actLength=act=>ACT_FLOORS[act-1];
 export const midBossFloor=act=>ACT_FLOORS[act-1]/2;
 export const actOf=floor=>{let act=1;while(act<ACTS&&Math.max(1,floor)>actStart(act+1))act++;return act;};
 export const actFloor=floor=>floor-actStart(actOf(floor));
-// Actos nuevos (docs/actos.md): Cementerio → Cripta → Santuario arcano. La Jungla y el Infierno se eliminaron
-// (10/12/2026). Mientras el Cementerio y el Santuario no tengan losetas, enemigos ni jefes propios, los tres actos usan
-// la cripta y su fauna (PROVISIONAL): al hacer cada acto se cambian su bioma, su fauna y sus jefes aquí.
+// Actos (docs/actos.md): Cementerio → Cripta → Santuario arcano. La Jungla y el Infierno se eliminaron (10/12/2026).
 export const actNames=['El Cementerio','La Cripta','El Santuario arcano'];
-/** Ambientación de cada acto: cementerio, cripta y (provisional, hasta tener `arcane`) cripta. */
-export const actBiomes=['graveyard','crypt','crypt'];
-/** Fauna de cada acto: cuerpo a cuerpo, a distancia, élite y refuerzo de élite (provisional, con lo que ya existe). */
+/** Ambientación de cada acto: cementerio, cripta y santuario arcano (plataformas flotando en el vacío). */
+export const actBiomes=['graveyard','crypt','arcane'];
+/** Fauna de cada acto: cuerpo a cuerpo, a distancia, élite y refuerzo de élite. */
 const fauna=[
   // Cementerio (docs/actos.md §3): zombi, necrófago y esqueleto; espectro a distancia; Gul acorazado; cuervos de refuerzo.
   {melee:['zombie','ghoul','skeleton'],ranged:['wraith'],elite:'gul',extra:'crow'},
   // Cripta (docs/actos.md §4): esqueleto, limo y murciélago; arquero esqueleto, calavera y nigromante; gusano de cripta.
   {melee:['skeleton','slime','bat'],ranged:['skelarcher','skull','necro'],elite:'worm',extra:'necro'},
-  {melee:['slime','bat'],ranged:['skull'],elite:'slimeking',extra:'worm'}
+  // Santuario arcano (docs/actos.md §5): espectro arcano y sombra; ojo y hechicero del vacío; gólem de cristal.
+  {melee:['arcwraith','voidshade'],ranged:['voideye','voidmage'],elite:'crystalgolem',extra:'voidshade'}
 ];
 /** Jefes: dos por acto (a mitad y al final), con sus poderes. `act`: el acto donde aparecen normalmente. */
 export const bosses={
@@ -833,12 +833,16 @@ export const bosses={
     powers:'Enterrar: hunde a un héroe en la tierra (no se mueve en su próximo turno). Exhumar: cada 5 turnos, si no le quedan zombis, levanta 2 de las tumbas abiertas. Junto a una lápida o tumba tiene +4 de armadura.'},
   mourner:{name:'La Plañidera',act:1,range:4,initiative:14,hp:1.2,element:'ice',
     powers:'Lamento fúnebre: −1 PM a todo el grupo. Posesión: levanta a un zombi, necrófago o esqueleto caído. Incorpórea: atraviesa obstáculos y unidades y recibe la mitad de daño físico.'},
-  oracle:{name:'Oráculo de Ceniza',act:3,range:4,initiative:16,hp:1,element:'fire',powers:'Mirada ardiente a distancia.'},
+  // Oráculo del Vacío: el antiguo Oráculo de Ceniza rehecho (misma clave para no romper partidas guardadas).
+  oracle:{name:'Oráculo del Vacío',act:3,range:4,initiative:16,hp:1.1,element:'magic',
+    powers:'Portal: cambia de sitio con el héroe más lejano. Mirada: rayo en línea que atraviesa a todos los héroes. Abre un ojo del vacío cada 4 turnos; los ojos a 3 casillas o menos de él atacan dos veces.'},
+  archmage:{name:'El Archimago Caído',act:3,range:5,initiative:14,hp:1.35,element:'magic',
+    powers:'Con más de la mitad de vida: invoca gólems de cristal y lanza la Lluvia de estrellas (marca casillas que estallan en su siguiente turno). Con menos: Colapso, mueve las runas de teletransporte y hace caer casillas del borde al vacío.'},
   skeletonking:{name:'Rey Osario',act:2,range:1,initiative:12,hp:1.1,powers:'Invoca 2 esqueletos cada 3 turnos y, con el Grito de huesos, actúan enseguida.'},
   umbralking:{name:'Rey del Umbral',act:2,range:4,initiative:16,hp:1,element:'magic',powers:'Incorpóreo. Cadena que arrastra a un héroe hacia él; Sello: marca casillas que estallan en su siguiente turno.'}
 };
 /** Jefes de cada acto: [opciones a mitad, opciones al final] (provisional hasta tener los jefes nuevos). */
-const actBosses=[[['gravedigger'],['mourner']],[['umbralking'],['skeletonking']],[['oracle'],['skeletonking','umbralking']]];
+const actBosses=[[['gravedigger'],['mourner']],[['umbralking'],['skeletonking']],[['oracle'],['archmage']]];
 /** Rasgos de cada monstruo: elemento de su ataque, robo de vida, encanto, armadura, movimiento. */
 export const monsterTraits={
   bat:{movement:1,initiative:9,hamstring:true,resist:{lightning:-30,physical:-15}},
@@ -856,7 +860,13 @@ export const monsterTraits={
   ghoul:{movement:1,initiative:10,hp:.8,feast:.5,resist:{chaos:30,fire:-20}},
   gul:{movement:1,initiative:9,ward:2,feast:.5,resist:{chaos:30,physical:15,fire:-20}},
   wraith:{element:'ice',range:4,ethereal:true,resist:{physical:50,ice:40,fire:-25}},
-  crow:{range:2,movement:1,initiative:12,hp:.6,peck:true,resist:{lightning:-30}}
+  crow:{range:2,movement:1,initiative:12,hp:.6,peck:true,resist:{lightning:-30}},
+  // Santuario arcano. dodge, seeHidden, refract, arcaneWard y voidborn: pasivos (monsterPassives).
+  arcwraith:{element:'magic',initiative:10,hp:.9,dodge:4,float:true,resist:{magic:40,physical:15,lightning:-25}},
+  voideye:{element:'magic',range:5,initiative:11,hp:.85,float:true,seeHidden:true,resist:{magic:30,ice:-25}},
+  crystalgolem:{ward:4,initiative:3,movement:-1,hp:1.35,refract:.25,resist:{physical:20,ice:20,lightning:-30}},
+  voidmage:{element:'lightning',range:5,initiative:9,arcaneWard:true,resist:{lightning:40,magic:20,physical:-15}},
+  voidshade:{movement:1,initiative:12,hp:.8,voidborn:true,resist:{chaos:40,fire:-25}}
 };
 /** Rasgos pasivos de los monstruos: siempre activos y visibles en su ficha. */
 export const monsterPassives={
@@ -871,7 +881,12 @@ export const monsterPassives={
   ghoul:{name:'Festín',text:'Se cura la mitad del daño que hace a un héroe por debajo de la mitad de vida.'},
   gul:{name:'Festín',text:'Se cura la mitad del daño que hace a un héroe por debajo de la mitad de vida.'},
   wraith:{name:'Incorpóreo',text:'Atraviesa obstáculos y unidades; recibe la mitad de daño físico.'},
-  crow:{name:'Ojos fuera',text:'Sus picotazos quitan 1 de alcance a las habilidades del héroe en su próximo turno.'}
+  crow:{name:'Ojos fuera',text:'Sus picotazos quitan 1 de alcance a las habilidades del héroe en su próximo turno.'},
+  arcwraith:{name:'Fase',text:'Esquiva uno de cada cuatro golpes que recibe. Flota sobre las trampas.'},
+  voideye:{name:'Ve lo oculto',text:'Ve y ataca a los héroes invisibles o escondidos en el humo.'},
+  crystalgolem:{name:'Refracción',text:'Devuelve el 25 % del daño mágico que recibe a quien se lo hace.'},
+  voidmage:{name:'Escudo arcano',text:'El primer golpe que recibe en cada turno le hace la mitad.'},
+  voidshade:{name:'Hija del vacío',text:'+1 PM si empieza su turno junto al vacío.'}
 };
 /** ¿Atraviesa obstáculos y unidades al moverse? (espectro y Plañidera). */
 const ethereal=unit=>!!monsterTraits[unit?.look]?.ethereal||unit?.look==='mourner'||unit?.look==='umbralking';
@@ -882,7 +897,8 @@ const UNDEAD=new Set(['skeleton','skelarcher','skull','zombie','ghoul','gul','wr
 /** Podredumbre (Mordisco infecto): las curas que recibe se quedan en la mitad. */
 const rotHeal=(unit,amount)=>unit?.effects?.rot?Math.floor(amount/2):amount;
 /** Resistencias de los jefes. */
-export const bossResist={gravedigger:{chaos:30,fire:-20},mourner:{physical:50,ice:40,fire:-25},skeletonking:{chaos:50,fire:-20},umbralking:{magic:30,lightning:-20},oracle:{fire:50,ice:-25}};
+export const bossResist={gravedigger:{chaos:30,fire:-20},mourner:{physical:50,ice:40,fire:-25},skeletonking:{chaos:50,fire:-20},umbralking:{magic:30,lightning:-20},
+  oracle:{magic:40,chaos:-20},archmage:{magic:40,lightning:20,physical:-15}};
 /**
  * Variantes de monstruo (campeones): aparecen más a menudo en actos avanzados.
  * Suman armadura, velocidad, daño, resistencias o efectos al golpear (−PA, −PM, robo de vida).
@@ -923,7 +939,12 @@ export const monsterSkills={
   ghoul:{name:'Salto al herido',cd:3,text:'Cada 3 turnos salta junto al héroe con menos vida (hasta 6 casillas).'},
   gul:{name:'Salto al herido',cd:3,text:'Cada 3 turnos salta junto al héroe con menos vida (hasta 6 casillas).'},
   wraith:{name:'Lamento',cd:3,text:'Cada 3 turnos su toque helado lamenta: −1 PM al objetivo y a los héroes pegados a él.'},
-  crow:{name:'Bandada',cd:4,text:'Cada 4 turnos llama a otro cuervo (como mucho 4).'}
+  crow:{name:'Bandada',cd:4,text:'Cada 4 turnos llama a otro cuervo (como mucho 4).'},
+  arcwraith:{name:'Parpadeo',cd:3,text:'Cada 3 turnos se teletransporta junto al héroe más cercano y le araña.'},
+  voideye:{name:'Mirada paralizante',cd:3,text:'Cada 3 turnos su rayo paraliza: −2 PM en el próximo turno del objetivo.'},
+  crystalgolem:{name:'Estallido de cristal',cd:3,text:'Cada 3 turnos estalla: golpea a todos los héroes pegados a él.'},
+  voidmage:{name:'Destierro',cd:4,text:'Cada 4 turnos destierra al objetivo: lo teletransporta lejos, a otra plataforma.'},
+  voidshade:{name:'Empujón',cd:3,text:'Cada 3 turnos su desgarro empuja 2 casillas.'}
 };
 /** Segundas habilidades (con su propia recarga). Vacío desde que se quitó la planta de la Jungla; aquí irán las de los
  *  enemigos nuevos (docs/actos.md). */
@@ -991,6 +1012,7 @@ const forms={
   rombo:(x,y)=>Math.abs(x-.5)*1.1+Math.abs(y-.5)<.74
 };
 function contour(s,rng){
+  if(actBiomes[actOf(s.floor)-1]==='arcane')return platforms(s,rng);
   if(s.floor===1)return {shape:'rectángulo',voids:[]};
   if(s.shape!=='irregular'&&rng()<.35){
     // Contorno irregular: mordiscos rectangulares al azar en los bordes de arriba y abajo.
@@ -1026,12 +1048,44 @@ export function roomForms(extra=0,rng=Math.random){
     {key:'cuadrada',name:'Sala cuadrada',w:10+extra,h:Math.min(12,9+extra)}
   ];
 }
+/**
+ * Santuario arcano: plataformas flotando en el vacío. Las 3 columnas de salida de cada bando son plataformas enteras;
+ * en medio, una o dos plataformas centrales. Entre ellas, grietas de vacío de una casilla cruzadas por pasarelas que
+ * dejan al menos 4 caminos separados (como pide makeLayout). Además, alguna esquina de plataforma se desmorona.
+ */
+function platforms(s,rng){
+  const w=s.width,h=s.height,voids=new Set();
+  const gaps=[3,w-4];
+  // Galerías anchas: una grieta más en medio, que parte la plataforma central en dos.
+  if(w>=15)gaps.splice(1,0,Math.floor(w/2));
+  const bridgeRows=()=>{
+    // Pasarelas: filas por las que se cruza la grieta (4 o más, nunca todas).
+    const rows=new Set();
+    while(rows.size<Math.min(h-2,Math.max(4,Math.ceil(h*.55))))rows.add(roll(0,h-1,rng));
+    return rows;
+  };
+  for(const x of gaps){
+    const rows=bridgeRows();
+    for(let y=0;y<h;y++)if(!rows.has(y))voids.add(y*w+x);
+  }
+  // Esquinas desmoronadas de las plataformas centrales (nunca en las columnas de salida).
+  for(let i=roll(1,3,rng);i>0;i--){
+    const x=roll(4,w-5,rng);
+    if(gaps.includes(x))continue;
+    const y=rng()<.5?0:h-1;
+    voids.add(y*w+x);
+    if(rng()<.5&&!gaps.includes(x+1)&&x+1<w-4)voids.add(y*w+x+1);
+  }
+  return {shape:'plataformas',voids:[...voids]};
+}
 /** Nombres de sala por ambientación: se combinan al azar. */
 const roomNames={
   crypt:[['Galería','Osario','Capilla','Pasaje','Cámara','Nave','Sepulcro','Calabozo','Cripta','Mazmorra'],
     ['de los ecos','del silencio','de los pilares','de las cadenas','del guardián','de huesos','sin nombre','de la vela negra','del carcelero','del eco roto']],
   graveyard:[['Camposanto','Fosa','Senda','Parcela','Arboleda','Panteón','Osario','Huerto','Claro','Hilera'],
-    ['de los cuervos','de la niebla','de los olvidados','del sepulturero','de las cruces','de los sauces muertos','sin lápida','del ángel roto','de la verja','de las hojas secas']]
+    ['de los cuervos','de la niebla','de los olvidados','del sepulturero','de las cruces','de los sauces muertos','sin lápida','del ángel roto','de la verja','de las hojas secas']],
+  arcane:[['Atrio','Puente','Observatorio','Biblioteca','Claustro','Escalinata','Círculo','Mirador','Archivo','Plataforma'],
+    ['de las estrellas','del vacío','de los ecos rotos','del archimago','de cristal','de las runas','sin fondo','de la nebulosa','del tiempo quieto','de los libros perdidos']]
 };
 /** Estilos de sala: cada uno coloca los obstáculos con reglas distintas y al azar. */
 const roomStyles={
@@ -1215,7 +1269,7 @@ function makeLayout(s,rng){
   const water=[];
   const open=candidates.filter(pos=>!boundary.has(pos));
   // Charcas: una en el primer piso, de 0 a 2 después.
-  const pools=s.floor===1?1:roll(0,2,rng);
+  const pools=biome==='arcane'?0:s.floor===1?1:roll(0,2,rng);
   // El agua (o lava) tampoco puede comerse la sala: como mucho ≈8 % del mapa.
   const waterCap=Math.max(3,Math.round(boardCells*.06))+water.length;
   for(let i=0;i<pools&&open.length&&water.length<waterCap;i++){
@@ -1241,7 +1295,35 @@ function makeLayout(s,rng){
     if(traps.some(t=>distance(s,t.pos,pos)<=2)){i--;continue;}
     traps.push({pos,kind:s.floor>=2&&rng()<.4?'gas':'spikes'});
   }
-  return {name,style,walls:blocks,water,traps};
+  return {name,style,walls:blocks,water,traps,runes:biome==='arcane'?placeRunes(s,rng,blocks,traps):[]};
+}
+/**
+ * Runas de teletransporte (Santuario arcano): 1 o 2 parejas de casillas. Quien acaba su movimiento en una aparece en
+ * la otra. Cada pareja une la mitad izquierda con la derecha (lejos de las columnas de salida).
+ */
+function placeRunes(s,rng,blocks,traps){
+  const w=s.width,used=new Set([...blocks,...traps.map(t=>t.pos)]);
+  const spots=side=>Array.from({length:w*s.height},(_,pos)=>pos).filter(pos=>{
+    const x=pos%w;
+    return onBoard(s,pos)&&!used.has(pos)&&x>=3&&x<=w-4&&(side?x>=w/2:x<w/2);
+  });
+  const runes=[];
+  for(let i=s.width>=15?2:1;i>0;i--){
+    const left=spots(false),right=spots(true);
+    if(!left.length||!right.length)break;
+    const a=pick(left,rng),b=pick(right,rng);
+    used.add(a);used.add(b);
+    for(const n of [...adjacent(s,a),...adjacent(s,b)])used.add(n);
+    runes.push([a,b]);
+  }
+  return runes;
+}
+/** Casilla de destino si la unidad acaba en una runa de teletransporte con la otra libre. */
+function runeExit(s,pos){
+  const pair=s.runes?.find(r=>r.includes(pos));
+  if(!pair)return null;
+  const to=pair[0]===pos?pair[1]:pair[0];
+  return free(s,to)?to:null;
 }
 /** Daño esperado por turno de un héroe con su mejor habilidad ofensiva. */
 /** PA y PM base de todos los personajes. */
@@ -1316,7 +1398,8 @@ export const ROOM_KINDS={any:'Cualquiera',normal:'Normal',elite:'Élite',boss:'J
 export const obstacleNames={
   crypt:['Columna rota','Sarcófago con velas','Huesos y escombros'],
   // Modelos de Meshy (isometric.js): lápida o cruz, árbol seco, matorral o tronco. El panteón solo va en el escenario.
-  graveyard:['Lápida o cruz','Árbol seco','Matorral o tronco']
+  graveyard:['Lápida o cruz','Árbol seco','Matorral o tronco'],
+  arcane:['Cristales','Columna rota','Estantería']
 };
 let customMaps=[];
 /** Lista de mapas creados que usa el juego (el servidor y el modo solitario la cargan al empezar). */
@@ -1491,6 +1574,7 @@ function openFloor(s,rng,elite=false,boss=null) {
   s.walls=layout.walls;
   s.water=layout.water;
   s.traps=layout.traps;
+  s.runes=layout.runes||[];
   const trapCells=new Set(s.traps.map(t=>t.pos));
   const free=Array.from({length:w*s.height},(_,pos)=>pos).filter(pos=>onBoard(s,pos)&&!s.walls.includes(pos)&&!s.water.includes(pos)&&!trapCells.has(pos));
   const rightScore=pos=>(pos%w)*4-Math.abs(Math.floor(pos/w)-mid);
@@ -1542,7 +1626,8 @@ export function lineOfSight(s,from,to,ignoreId) {
   // Los aliados de quien lanza no tapan la visión; los rivales sí.
   const caster=s.units.find(u=>u.id===ignoreId)||s.units.find(u=>alive(u)&&u.pos===from);
   const screens=s.units.filter(u=>alive(u)&&u.id!==ignoreId&&u.pos!==from&&u.pos!==to&&(!caster||!!u.enemy!==!!caster.enemy));
-  const blocked=new Set([...s.walls,...(s.voids||[]),...screens.map(u=>u.pos)]);
+  // El vacío de las salas con contorno tapa la vista; el del Santuario arcano (plataformas flotantes), no.
+  const blocked=new Set([...s.walls,...(s.biome==='arcane'?[]:s.voids||[]),...screens.map(u=>u.pos)]);
   let ix=0,iy=0;
   while(ix<dx||iy<dy) {
     const cross=(1+2*ix)*dy-(1+2*iy)*dx;
@@ -1639,6 +1724,18 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
   // Contagio: quien lo sufre hace un N % menos de daño.
   if(kind==='damage'&&actor?.effects?.feeble)raw=Math.max(1,Math.round(raw*(1-actor.effects.feeble.value/100)));
   const extra=kind==='damage'?(target.effects.expose?.value||0):0;
+  const guard=kind==='damage'&&target.enemy&&actor!==target?monsterTraits[target.look]||{}:{};
+  // Fase (espectro arcano): esquiva uno de cada cuatro golpes (sin azar, para que se pueda contar).
+  if(guard.dodge&&(target.dodges=(target.dodges||0)+1)%guard.dodge===0){
+    emit(s,{kind:'dodge',unit:target.id,pos:target.pos});
+    note(s,target.name+' entra en fase y esquiva el golpe.');
+    return;
+  }
+  // Escudo arcano (hechicero del vacío): el primer golpe que recibe en cada turno hace la mitad.
+  if(guard.arcaneWard){
+    const key=s.rounds+':'+s.turn;
+    if(target.wardTurn!==key){target.wardTurn=key;raw=Math.max(1,Math.floor(raw/2));note(s,'El escudo arcano de '+target.name+' detiene la mitad del golpe.');}
+  }
   let incoming=netDamage(target,raw,element,critical,extra);
   element=String(element).split(':')[0];
   // Escudos (Escudo sagrado y En guardia!): vida extra que se gasta antes que los PV.
@@ -1672,6 +1769,13 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
     }
   }
   note(s,actor.name+' → '+target.name+' · −'+damage+' PV'+(extra?' (+'+extra+' vulnerabilidad)':'')+(critical?' · crítico':''));
+  // Refracción (gólem de cristal): devuelve parte del daño mágico (hechizos, no golpes de arma) a quien lo lanzó.
+  if(guard.refract&&damage>0&&['magic','fire','ice','lightning'].includes(element)&&s.units.includes(actor)&&alive(actor)&&!actor.enemy){
+    const back=Math.max(1,Math.round(damage*guard.refract));
+    emit(s,{kind:'spell',effect:'arcane',actor:target.id,from:target.pos,pos:actor.pos,element:'magic',trigger:true});
+    note(s,target.name+' refracta el hechizo.');
+    hit(s,{name:'Refracción',pos:target.pos},actor,back,'damage',false,'magic');
+  }
   if(target.hp<=0){releaseMinions(s,target);if(monsterTraits[target.look]?.rotten)rotCloud(s,target);if(target.enemy&&monsterTraits[target.look]?.split)splitSlime(s,target);}
   // Golpes de fuego (monstruos, glifos, hechizos) prenden; el hielo apaga.
   else if((kind==='damage'||kind==='glyph')&&(burns||element!=='fire'))ignite(s,target,damage,element);
@@ -1733,6 +1837,7 @@ export function glyphPower(kind,floor=1){
   if(kind==='poison')return {damage:3+Math.floor(f/4),element:'chaos',poison:2+Math.floor(f/5),turns:2};
   if(kind==='slow')return {damage:3+Math.floor(f/4),element:'magic',slow:2};
   if(kind==='seal')return {damage:6+Math.floor(f/2),element:'magic',slow:1};
+  if(kind==='meteor')return {damage:7+Math.floor(f/2),element:'fire'};
   return {damage:7+Math.floor(f/2),element:'fire'};
 }
 /** Radio de los glifos de jefe (rombo de 13 casillas). */
@@ -1792,6 +1897,25 @@ function move(s,unit,path,voluntary=true,blink=false,style=null) {
     if(s.rotClouds?.length)rotCheck(s,unit);
   }
   graveCheck(s,unit);
+  const exit=s.runes?.length&&alive(unit)&&!blink?runeExit(s,unit.pos):null;
+  if(exit!=null){
+    emit(s,{kind:'spell',effect:'dash',name:'Runa',actor:unit.id,from:unit.pos,pos:exit,element:'magic',trigger:true});
+    note(s,unit.name+' pisa una runa y aparece al otro lado.');
+    move(s,unit,[exit],false,true);
+  }
+}
+/** ¿Siguen unidas todas las casillas transitables del tablero? (el Colapso no puede partirlo en islas). */
+function boardConnected(s){
+  const open=Array.from({length:s.width*s.height},(_,pos)=>pos).filter(pos=>onBoard(s,pos)&&!s.walls.includes(pos)&&!s.water?.includes(pos));
+  if(!open.length)return true;
+  const seen=new Set([open[0]]);
+  for(const pos of seen)for(const n of adjacent(s,pos))if(!s.walls.includes(n)&&!s.water?.includes(n))seen.add(n);
+  return seen.size===open.length;
+}
+/** ¿Está la casilla pegada al vacío (fuera del mapa o hueco del contorno)? */
+function nearVoid(s,pos){
+  const x=pos%s.width,y=Math.floor(pos/s.width);
+  return [[x+1,y],[x-1,y],[x,y+1],[x,y-1]].some(([a,b])=>a<0||b<0||a>=s.width||b>=s.height||s.voids?.includes(b*s.width+a));
 }
 /** Suelo ardiendo (Tierra quemada): un enemigo del lanzador que lo pisa o empieza su turno en él se quema. */
 function scorchCheck(s,unit){
@@ -1824,6 +1948,7 @@ function beginTurn(s) {
   // Los enemigos tienen 4 PM de base (uno más que los héroes).
   // Los de distancia, 3 PM (si no, disparan y huyen sin que se les pueda alcanzar).
   s.mp=turnMp(u,bonus.mp||0);
+  if(monsterTraits[u.look]?.voidborn&&s.mp>0&&nearVoid(s,u.pos)){s.mp++;note(s,u.name+' se alimenta del vacío: +1 PM.');}
   if(s.lab?.infinite&&!u.enemy){s.ap=99;s.mp=99;}
   s.turnStarted=Date.now();
   s.deadline=u.enemy?s.turnStarted+350:s.lab?null:s.turnStarted+60000;
@@ -1995,13 +2120,15 @@ export const glyphInfo={
   damage:{name:'Glifo de brasas'},
   poison:{name:'Glifo de veneno'},
   slow:{name:'Glifo de cadenas'},
-  seal:{name:'Sello del Umbral'}
+  seal:{name:'Sello del Umbral'},
+  meteor:{name:'Lluvia de estrellas'}
 };
 /** Descripción de un glifo con sus valores reales en este piso. */
 export function glyphText(kind,floor){
   const p=glyphPower(kind,floor);
   if(kind==='poison')return 'Al activarse en el turno del jefe, y al entrar o empezar el turno encima: '+p.damage+' de daño de sombra y veneno de '+p.poison+' PV durante 2 turnos.';
   if(kind==='seal')return 'Estalla en el siguiente turno del Rey del Umbral: '+p.damage+' de daño arcano y −1 PM a quien esté encima.';
+  if(kind==='meteor')return 'Cae en el siguiente turno del Archimago: '+p.damage+' de daño de fuego a quien esté encima.';
   if(kind==='slow')return 'En cada turno del jefe: '+p.damage+' de daño arcano y −'+p.slow+' PM en el próximo turno de quien esté encima.';
   return 'Al activarse en el turno del jefe, y al entrar o empezar el turno encima: '+p.damage+' de daño de fuego.';
 }
@@ -2490,7 +2617,8 @@ export function tick(s,rng=Math.random) {
     // Muñeco de prueba: no se mueve ni ataca.
     if(unit.dummy){advance(s,rng);return true;}
     // Los héroes invisibles (Capa, Huida magistral, Bomba de humo) no se pueden elegir como objetivo.
-    const heroes=s.units.filter(u=>!u.enemy&&alive(u)&&!hiddenUnit(s,u));
+    // Ve lo oculto (ojo del vacío): también elige a los héroes invisibles o escondidos en el humo.
+    const heroes=s.units.filter(u=>!u.enemy&&alive(u)&&(!hiddenUnit(s,u)||monsterTraits[unit.look]?.seeHidden));
     spotHeroes(s);
     if(!s.enemyPlan){
       if(unit.boss){
@@ -2523,6 +2651,10 @@ export function tick(s,rng=Math.random) {
     const target=attackOptions(s,unit,heroes.filter(alive),unit.pos)[0];
     if(target&&alive(unit)){
       monsterAttack(s,unit,target,rng);
+      // Oráculo del Vacío: los ojos del vacío a 3 casillas o menos de él atacan una segunda vez.
+      const again=unit.look==='voideye'&&s.units.some(o=>o.look==='oracle'&&alive(o)&&distance(s,o.pos,unit.pos)<=3)
+        ?attackOptions(s,unit,heroes.filter(alive),unit.pos)[0]:null;
+      if(again&&alive(unit)){note(s,'El Oráculo abre de nuevo el '+unit.name.toLowerCase()+'.');monsterAttack(s,unit,again,rng);}
       retreat(s,unit,heroes);
     }
   }else note(s,unit.name+(playerOf(s,unit.id)?.away?' no está conectado: pasa el turno.':' se quedó sin tiempo.'));
@@ -2560,7 +2692,7 @@ function monsterAttack(s,unit,target,rng){
   const trait=monsterTraits[unit.look]||{};
   const element=unit.element||trait.element||'physical';
   const cue=element==='fire'?'blast':element==='chaos'?'venom':element==='magic'||element==='lightning'?'arcane':unit.range>1?'arrow':'slash';
-  let special=skillReady(unit)&&!['slime','worm','ghoul','gul'].includes(unit.look)?unit.look:null;
+  let special=skillReady(unit)&&!['slime','worm','ghoul','gul','arcwraith'].includes(unit.look)?unit.look:null;
   // Alzar muertos: solo si hay un caído donde levantar el esqueleto y le quedan menos de 2.
   const corpse=special==='necro'&&s.units.filter(u=>alive(u)&&u.minion===unit.id).length<2
     ?s.units.find(u=>u.enemy&&!u.boss&&u.hp<=0&&!u.possessed&&freeCell(s,u.pos)):null;
@@ -2569,16 +2701,16 @@ function monsterAttack(s,unit,target,rng){
   if(corpse){corpse.possessed=true;note(s,unit.name+' alza a los muertos.');summon(s,unit,'skeleton',1,[corpse.pos]);}
   // Bandada: el cuervo llama a otro antes de picar (como mucho 4 cuervos vivos).
   if(special==='crow'&&s.units.filter(u=>alive(u)&&u.look==='crow').length<4)summon(s,unit,'crow',1);
-  // Golpe en área: aplastar del Limo colosal.
-  if(special==='slimeking'){
+  // Golpe en área: aplastar del Limo colosal y Estallido de cristal del gólem.
+  if(special==='slimeking'||special==='crystalgolem'){
     const victims=s.units.filter(u=>!u.enemy&&alive(u)&&distance(s,unit.pos,u.pos)===1);
     const cells=[unit.pos,...adjacent(s,unit.pos)];
-    emit(s,{kind:'spell',effect:'push',actor:unit.id,from:unit.pos,pos:unit.pos,area:cells});
-    for(const v of victims)hit(s,unit,v,unit.damage+1+roll(0,2,rng),'damage',false,element);
+    emit(s,{kind:'spell',effect:special==='crystalgolem'?'blast':'push',actor:unit.id,from:unit.pos,pos:unit.pos,area:cells,...(special==='crystalgolem'?{element:'magic'}:{})});
+    for(const v of victims)hit(s,unit,v,unit.damage+1+roll(0,2,rng),'damage',false,special==='crystalgolem'?'magic':element);
     return;
   }
   const wounded=target.hp<target.max/2;
-  emit(s,{kind:'spell',effect:special==='skull'?'arcane':special==='skeleton'?'push':special==='wraith'?'slow':cue,actor:unit.id,from:unit.pos,pos:target.pos,...(element!=='physical'?{element}:{})});
+  emit(s,{kind:'spell',effect:special==='skull'?'arcane':special==='skeleton'||special==='voidshade'?'push':special==='wraith'||special==='voideye'?'slow':cue,actor:unit.id,from:unit.pos,pos:target.pos,...(element!=='physical'?{element}:{})});
   const before=target.hp;
   // Vínculo: un nigromante a 2 casillas o menos refuerza a los no-muertos (+15 %).
   const bond=UNDEAD.has(unit.look)&&s.units.some(n=>n!==unit&&alive(n)&&n.enemy&&n.look==='necro'&&distance(s,n.pos,unit.pos)<=2)?1.15:1;
@@ -2598,6 +2730,9 @@ function monsterAttack(s,unit,target,rng){
     if(special==='skull'){effect(target,'weak',1,1);note(s,target.name+' queda maldito: −1 PA en su próximo turno.');}
     if(special==='bat'){effect(target,'weak',1,1);note(s,unit.name+' chilla: −1 PA en el próximo turno de '+target.name+'.');}
     if(special==='zombie'){effect(target,'rot',50,2);note(s,target.name+' se pudre: recibe la mitad de curación durante 2 turnos.');}
+    if(special==='voideye'){drainMp(s,target,2,1);note(s,target.name+' queda paralizado: −2 PM en su próximo turno.');}
+    if(special==='voidshade')shove(s,unit,target,2,false);
+    if(special==='voidmage')banish(s,unit,target);
   }
   // Lamento del espectro: −1 PM al objetivo y a los héroes pegados a él.
   if(special==='wraith')for(const v of s.units.filter(u=>!u.enemy&&alive(u)&&distance(s,u.pos,target.pos)<=1))drainMp(s,v,1,1);
@@ -2656,6 +2791,17 @@ function splitSlime(s,slime){
   }
   if(cells.length)note(s,slime.name+' se parte en '+cells.length+' limos pequeños.');
 }
+/** Destierro (hechicero del vacío): teletransporta al héroe a la casilla libre más lejana de sus compañeros. */
+function banish(s,caster,target){
+  const allies=s.units.filter(u=>!u.enemy&&alive(u)&&u!==target);
+  const spots=Array.from({length:s.width*s.height},(_,pos)=>pos).filter(pos=>free(s,pos)&&!s.traps?.some(t=>t.pos===pos)&&distance(s,pos,target.pos)>=4);
+  if(!spots.length)return;
+  const score=pos=>allies.reduce((sum,a)=>sum+Math.min(6,distance(s,pos,a.pos)),0)+distance(s,pos,target.pos)/4;
+  const to=spots.sort((a,b)=>score(b)-score(a))[0];
+  emit(s,{kind:'spell',effect:'dash',name:'Destierro',actor:caster.id,from:target.pos,pos:to,element:'lightning',trigger:true});
+  note(s,caster.name+' destierra a '+target.name+'.');
+  move(s,target,[to],false,true);
+}
 /** Invoca monstruos alrededor del jefe. */
 function summon(s,boss,species,count,origins=[boss.pos]){
   const near=origins.flatMap(o=>adjacent(s,o));
@@ -2691,11 +2837,13 @@ function drag(s,puller,target,n){
  * Habilidades de movimiento (salto del limo, excavar del gusano). Devuelve el objetivo junto al que cae, o null.
  */
 function monsterLeap(s,unit,heroes,canAttack){
-  if(!skillReady(unit)||!['slime','worm','ghoul','gul'].includes(unit.look))return null;
+  if(!skillReady(unit)||!['slime','worm','ghoul','gul','arcwraith'].includes(unit.look))return null;
+  if(unit.look==='arcwraith'&&canAttack)return null;
   if(unit.look==='slime'&&canAttack)return null;
   const living=heroes.filter(alive);
-  const pool=unit.look!=='worm'?living.filter(h=>distance(s,unit.pos,h.pos)<=6):living;
-  const target=[...pool].sort((a,b)=>a.hp-b.hp)[0];
+  const pool=unit.look!=='worm'&&unit.look!=='arcwraith'?living.filter(h=>distance(s,unit.pos,h.pos)<=6):living;
+  // Parpadeo: junto al héroe más cercano; los demás saltos, junto al más débil.
+  const target=[...pool].sort((a,b)=>unit.look==='arcwraith'?distance(s,unit.pos,a.pos)-distance(s,unit.pos,b.pos):a.hp-b.hp)[0];
   if(!target)return null;
   // Salto al herido: si ya está pegado al más débil, no gasta el salto.
   if(distance(s,unit.pos,target.pos)===1)return null;
@@ -2782,6 +2930,78 @@ function bossPower(s,boss,heroes,rng){
       emit(s,{kind:'spell',effect:'glyph',actor:boss.id,from:boss.pos,pos:target.pos});
       note(s,'El Rey del Umbral marca el suelo con su sello.');
     }
+  }
+  if(boss.look==='oracle'){
+    // Abre un ojo del vacío cada 4 turnos (como mucho 2 a la vez).
+    if(cycle%4===0&&s.units.filter(u=>alive(u)&&u.minion===boss.id).length<2)summon(s,boss,'voideye',1);
+    // Portal (ciclos 1, 4, 7…): cambia de sitio con el héroe más lejano, que queda rodeado de enemigos.
+    const far=[...alivePlayers].sort((a,b)=>distance(s,boss.pos,b.pos)-distance(s,boss.pos,a.pos))[0];
+    if(cycle%3===1&&far&&distance(s,boss.pos,far.pos)>=3){
+      const [a,b]=[boss.pos,far.pos];
+      emit(s,{kind:'spell',effect:'dash',name:'Portal',actor:boss.id,from:a,pos:b,element:'magic'});
+      note(s,'El Oráculo abre un portal y cambia de sitio con '+far.name+'.');
+      boss.pos=b;far.pos=a;
+      emit(s,{kind:'move',unit:boss.id,look:boss.look,from:a,path:[b],blink:true});
+      emit(s,{kind:'move',unit:far.id,look:far.classId,from:b,path:[a],blink:true});
+      return false;
+    }
+    // Mirada (ciclos pares): rayo en línea recta que atraviesa a todos los héroes (los muros lo paran).
+    if(cycle%2===0){
+      const rays=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>{
+        const cells=[];
+        for(let p=step(s,boss.pos,dx,dy),i=0;p>=0&&i<7&&!s.walls.includes(p);p=step(s,p,dx,dy),i++)cells.push(p);
+        return cells;
+      });
+      const victims=cells=>alivePlayers.filter(h=>cells.includes(h.pos));
+      const ray=rays.sort((a,b)=>victims(b).length-victims(a).length)[0];
+      if(ray&&victims(ray).length){
+        emit(s,{kind:'spell',effect:'arcane',name:'Mirada',actor:boss.id,from:boss.pos,pos:ray[ray.length-1],area:ray,element:'magic'});
+        note(s,'La Mirada del Oráculo atraviesa la sala.');
+        for(const h of victims(ray))hit(s,boss,h,3+Math.floor(s.floor/2),'damage',false,'magic');
+      }
+    }
+    return false;
+  }
+  if(boss.look==='archmage'){
+    // Lluvia de estrellas: las marcas del turno anterior caen ahora.
+    const stars=s.glyphs.filter(g=>g.owner===boss.id&&g.kind==='meteor');
+    if(stars.length){
+      s.glyphs=s.glyphs.filter(g=>!stars.includes(g));
+      for(const g of stars){
+        emit(s,{kind:'spell',effect:'blast',name:'Lluvia de estrellas',actor:boss.id,from:boss.pos,pos:g.cells[0],area:g.cells,element:'fire',trigger:true});
+        for(const h of alivePlayers.filter(h=>alive(h)&&g.cells.includes(h.pos)))triggerGlyph(s,g,h);
+      }
+      note(s,'Caen las estrellas.');
+    }
+    const enraged=boss.hp<=boss.max/2;
+    if(enraged&&!boss.collapse){boss.collapse=true;note(s,'El Archimago Caído pierde el control: el santuario empieza a derrumbarse.');}
+    if(!enraged){
+      // Primera fase: un gólem de cristal cada 4 turnos (como mucho 2) y Lluvia de estrellas en los turnos impares.
+      if(cycle%4===0&&s.units.filter(u=>alive(u)&&u.minion===boss.id).length<2)summon(s,boss,'crystalgolem',1);
+      if(cycle%2===1){
+        for(const h of alivePlayers)s.glyphs.push({owner:boss.id,kind:'meteor',cells:[h.pos],warn:true});
+        emit(s,{kind:'spell',effect:'glyph',actor:boss.id,from:boss.pos,pos:boss.pos,area:alivePlayers.map(h=>h.pos)});
+        note(s,'El Archimago marca el suelo: van a caer estrellas.');
+      }
+      return false;
+    }
+    // Segunda fase: Colapso cada 2 turnos. Mueve las runas y deja caer al vacío casillas libres del borde.
+    if(cycle%2===0){
+      const taken=new Set([...s.walls,...(s.water||[]),...(s.traps||[]).map(t=>t.pos),...s.units.filter(alive).map(u=>u.pos)]);
+      const loose=Array.from({length:s.width*s.height},(_,pos)=>pos).filter(pos=>onBoard(s,pos)&&!taken.has(pos)&&!s.runes?.some(r=>r.includes(pos))&&nearVoid(s,pos));
+      const falling=[];
+      for(let i=0;i<3&&loose.length;i++){
+        const pos=loose.splice(Math.floor(rng()*loose.length),1)[0];
+        s.voids.push(pos);
+        // Si la caída deja el tablero partido, la casilla vuelve a su sitio.
+        if(!boardConnected(s)){s.voids.pop();continue;}
+        falling.push(pos);
+      }
+      if(s.runes?.length)s.runes=placeRunes(s,rng,[...s.walls,...(s.water||[]),...s.units.filter(alive).map(u=>u.pos)],s.traps||[]);
+      emit(s,{kind:'spell',effect:'blast',name:'Colapso',actor:boss.id,from:boss.pos,pos:boss.pos,area:falling,element:'magic'});
+      note(s,'Colapso: '+(falling.length?falling.length+' casillas caen al vacío':'el suelo tiembla')+(s.runes?.length?' y las runas cambian de sitio':'')+'.');
+    }
+    return false;
   }
   if(boss.look==='umbralking'&&cycle%2===1){
     const target=near.find(h=>distance(s,boss.pos,h.pos)<=5&&lineOfSight(s,boss.pos,h.pos,boss.id));

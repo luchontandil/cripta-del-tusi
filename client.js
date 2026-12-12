@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=283';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=283';
-import {setupSfx} from './music.js?v=283';
-import {icon} from './icons.js?v=283';
-import {openMapEditor} from './mapeditor.js?v=283';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=284';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=284';
+import {setupSfx} from './music.js?v=284';
+import {icon} from './icons.js?v=284';
+import {openMapEditor} from './mapeditor.js?v=284';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=283').then(({createIso})=>{
+import('./isometric.js?v=284').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=283',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=284',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -921,6 +921,13 @@ function traitNote(trait={}){
   return text[0].toUpperCase()+text.slice(1)+'.';
 }
 function terrainNodes(pos){
+  // Runas de teletransporte del Santuario arcano (por parejas).
+  const pair=state.runes?.find(r=>r.includes(pos));
+  if(pair){
+    const other=pair[0]===pos?pair[1]:pair[0];
+    return [h('div','tip-glyph terrain-rune',icon('glyph'),h('div',null,h('strong',null,'Runa de teletransporte'),
+      h('p',null,'Quien acaba su movimiento aquí aparece en la otra runa ('+(other%state.width+1)+', '+(Math.floor(other/state.width)+1)+'), si está libre.'),h('small',null,'Afecta a héroes y monstruos')))];
+  }
   const trap=state.traps?.find(t=>t.pos===pos);
   if(trap)return [h('div','tip-glyph terrain-'+trap.kind,icon(trap.kind),h('div',null,h('strong',null,trapInfo[trap.kind].name),h('p',null,trapInfo[trap.kind].description(state.floor)),h('small',null,'Afecta a héroes y monstruos')))];
   if(state.water?.includes(pos)){
@@ -2427,14 +2434,21 @@ function resetAnimation(){
 }
 /** Voz de cada criatura (banco de sonidos). */
 const voices={skeleton:'v_skeleton',skeletonking:'v_boss',slime:'v_slime',slimeking:'v_slime',skull:'v_ghost',oracle:'v_ghost',
-  umbralking:'v_ghost',worm:'v_worm',bat:'v_bat'};
-const flying=new Set(['bat','skull','oracle','umbralking','slime','slimeking','worm']);
+  umbralking:'v_ghost',worm:'v_worm',bat:'v_bat',arcwraith:'v_ghost',voideye:'v_ghost',archmage:'v_boss'};
+const flying=new Set(['bat','skull','oracle','umbralking','slime','slimeking','worm','arcwraith','voideye']);
+/** Sonido de cada tipo de habilidad que no tiene uno con su mismo nombre en el banco (null: solo suena su elemento). */
+const spellSounds={lunge:'thrust',charge:'thrust',leap:'leap',pull:'pull',swap:'pull',haste:'buff',sprint:'buff',reach:'buff',
+  focus:'buff',domain:'buff',guard:'guard',cloak:'smoke',smoke:'smoke',curse:'curse',expose:'curse',disarm:'curse',corrode:'curse',
+  contagion:'curse',snare:'snare',detonate:'arrow',track:'arrow',storm:'storm',eclipse:'eclipse',fury:'fury',poison:'venom',chain:null};
 /** Sonidos de un evento del combate: acción, voz, golpe, muerte, trampas y glifos. */
 function eventSound(event){
   const unitOf=id=>state?.units.find(u=>u.id===id);
   if(event.kind==='spell'){
     const actor=unitOf(event.actor);
-    sfx(event.effect==='slash'?'swing':event.effect);
+    // Sonido de lanzamiento por tipo de habilidad (varios tipos comparten sonido).
+    // La Valkyria pega con la punta de la lanza: estocada en vez de tajo.
+    const cue=event.effect==='slash'?(actor?.classId==='guardia'?'thrust':'swing'):spellSounds[event.effect]??event.effect;
+    if(cue)sfx(cue);
     // La flecha: zumbido al soltarla y golpe seco al llegar.
     if(event.effect==='arrow')sfx('arrowhit',{delay:.25,volume:.85});
     // Sonido del elemento al impactar (llama, hielo que se quiebra, sombra, magia arcana),
@@ -2509,6 +2523,15 @@ function impact(event){
       el('animations').append(flash);
       setTimeout(()=>flash.remove(),600);
     }
+    return;
+  }
+  // Fase del espectro arcano: el golpe no le hace nada.
+  if(event.kind==='dodge'){
+    const tag=h('span','impact mp-loss block-loss','Esquiva');
+    Object.assign(tag.style,boardPoint(event.pos,1.48));
+    tag.style.setProperty('--float-offset','-30px');
+    el('animations').append(tag);
+    setTimeout(()=>tag.remove(),hitDuration);
     return;
   }
   // Daño absorbido por un escudo: «⛨ N» en gris azulado.
@@ -2763,7 +2786,7 @@ function drawBoard(turn,walking,skill){
     });
     const shadesIndex=((Math.imul(pos+1,2654435761)^state.mapSeed)>>>6)%shades.length;
     cell.style.setProperty('--tile',shades[shadesIndex]);
-    cell.className=['cell',voidCell&&'void',wall&&'wall',water&&'water',trap&&'trap trap-'+trap.kind,path&&'walk',blocked&&'no-sight',castRange&&'cast-range',aim&&'aim',glyph&&'glyph-'+glyph.kind,glyph?.warn&&'warn',guardZone&&'guard-zone',snare].filter(Boolean).join(' ');
+    cell.className=['cell',voidCell&&'void',wall&&'wall',water&&'water',trap&&'trap trap-'+trap.kind,path&&'walk',blocked&&'no-sight',castRange&&'cast-range',aim&&'aim',glyph&&'glyph-'+glyph.kind,glyph?.warn&&'warn',guardZone&&'guard-zone',snare,state.runes?.some(r=>r.includes(pos))&&'rune'].filter(Boolean).join(' ');
     if(voidCell){cell.disabled=true;cell.setAttribute('aria-hidden','true');}
     cell.setAttribute('aria-label',(unit?.name||(wall?'Muro':water?(state.biome==='graveyard'?'Tumba abierta':state.biome==='crypt'?'Fosa de huesos':'Agua'):trap?trapInfo[trap.kind].name:'Casilla'))+' '+(pos%state.width+1)+', '+(Math.floor(pos/state.width)+1));
     if(path){
@@ -2798,7 +2821,7 @@ function drawBoard(turn,walking,skill){
       cell.addEventListener('focus',inspect);
       cell.addEventListener('blur',hideUnit);
     }
-    if(glyph)cell.title=[cell.title,{damage:'Brasas',poison:'Veneno',slow:'Cadenas',seal:'Sello'}[glyph.kind],glyph.warn?'Se activa en el próximo turno del jefe':'Glifo activo'].filter(Boolean).join(' · ');
+    if(glyph)cell.title=[cell.title,{damage:'Brasas',poison:'Veneno',slow:'Cadenas',seal:'Sello',meteor:'Lluvia de estrellas'}[glyph.kind],glyph.warn?'Se activa en el próximo turno del jefe':'Glifo activo'].filter(Boolean).join(' · ');
     fragment.append(cell);
   }
   board.append(fragment);
@@ -2839,7 +2862,7 @@ function render(){
   el('copy-code').hidden=!session.code;
   el('glyph-legend').hidden=!(state.phase==='combat'&&state.glyphs.length);
   // Solo los tipos de glifo que hay ahora en el tablero.
-  for(const kind of ['damage','poison','slow','seal'])el('glyph-legend').querySelector('.g-'+kind).hidden=!state.glyphs.some(g=>g.kind===kind);
+  for(const kind of ['damage','poison','slow','seal','meteor'])el('glyph-legend').querySelector('.g-'+kind).hidden=!state.glyphs.some(g=>g.kind===kind);
   el('turns').replaceChildren(...initiative(turn));
   el('log').replaceChildren(...state.log.map(entry=>{
     const li=document.createElement('li');
@@ -3099,7 +3122,7 @@ const sfxLabels={armor:'Golpe en armadura',arrow:'Disparo de flecha',arrowhit:'I
   cleanse:'Purificar',click:'Clic de interfaz',coins:'Monedas',dash:'Salto y teletransporte',die_hero:'Muerte de héroe',die_monster:'Muerte de monstruo (sin uso)',thud:'Caída de un cuerpo',bones:'Huesos que caen',
   door:'Puerta y cambio de sala',equip:'Equipar objeto',glyph:'Glifo',heal:'Curación',hit:'Golpe recibido',hurt_hero:'Quejido de héroe',levelup:'Subir de nivel',
   loot:'Botín',lose:'Derrota',page:'Página y menú',push:'Empujón y tirón',shield:'Escudo',slash:'Corte',slow:'Ralentizar y hielo',step:'Pasos',
-  step_wet:'Pasos en el barro',step_dirt:'Pasos en tierra',crit:'Golpe crítico',gas:'Trampa de gas',turn:'Empieza tu turno',swing:'Golpe al aire',trap:'Trampa',venom:'Veneno',win:'Victoria',v_bat:'Voz: murciélago',v_beast:'Voz: bestia',
+  step_wet:'Pasos en el barro',step_dirt:'Pasos en tierra',thrust:'Estocada de lanza',leap:'Salto y caída',pull:'Cadena que arrastra',buff:'Mejora',guard:'En guardia',smoke:'Humo e invisibilidad',curse:'Maldición',snare:'Colocar trampa',storm:'Tormenta',eclipse:'Eclipse',fury:'Furia',crit:'Golpe crítico',gas:'Trampa de gas',turn:'Empieza tu turno',swing:'Golpe al aire',trap:'Trampa',venom:'Veneno',win:'Victoria',v_bat:'Voz: murciélago',v_beast:'Voz: bestia',
   v_boss:'Voz: jefe',v_ghost:'Voz: espectro',v_imp:'Voz: diablillo',v_plant:'Voz: planta',v_shade:'Voz: vampiro y súcubo',v_skeleton:'Voz: esqueleto',
   v_slime:'Voz: limo',v_worm:'Voz: gusano',amb_crypt:'Ambiente: mazmorra',el_fire:'Elemento: fuego (impacto)',el_ice:'Elemento: hielo (impacto)',el_shadow:'Elemento: caótico (impacto)',el_lightning:'Elemento: rayo (impacto)',arcane:'Hechizo mágico',amb_jungle:'Ambiente: jungla',amb_hell:'Ambiente: infierno'};
 // ───────────── Editor de mapas (solo administradores) ─────────────

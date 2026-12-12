@@ -820,13 +820,13 @@ test('Valkyria: Estocada empuja la línea, Liberación aparta alrededor, choques
 });
 
 test('cada acto tiene su ambientación, su fauna y salas generadas al azar',()=>{
-  // docs/actos.md: Cementerio, Cripta y (provisional, hasta tener el Santuario arcano) cripta.
-  assert.deepEqual(actBiomes,['graveyard','crypt','crypt']);
+  // docs/actos.md: Cementerio, Cripta y Santuario arcano.
+  assert.deepEqual(actBiomes,['graveyard','crypt','arcane']);
   const looks=act=>new Set(Array.from({length:8},(_,i)=>encounter(actStart(act)+1+i,4,{elite:i%3===0})).flat().map(u=>u.look));
   const [graveyard,crypt,arcane]=[looks(1),looks(2),looks(3)];
   for(const look of ['zombie','ghoul','skeleton','wraith','gul','crow'])assert.ok(graveyard.has(look),look);
   assert.ok(crypt.has('skeleton')&&crypt.has('slime'));
-  assert.ok(arcane.has('slime')&&arcane.has('skull'));
+  for(const look of ['arcwraith','voidshade','voideye','voidmage','crystalgolem'])assert.ok(arcane.has(look),look);
   // Nada de la Jungla ni del Infierno (eliminados).
   for(const set of [graveyard,crypt,arcane])for(const gone of ['slug','plant','lavaslime','vampire','imp','succubus'])assert.ok(!set.has(gone),gone);
   // Una partida real: cada sala nueva sale distinta (obstáculos, contorno, estilo y nombre).
@@ -2473,4 +2473,59 @@ test('Rey Osario: Grito de huesos, los esqueletos invocados actúan justo despu�
   const minions=s.units.filter(u=>u.hp>0&&u.minion===boss.id);
   assert.equal(minions.length,2);
   assert.deepEqual(minions.map(m=>s.units.indexOf(m)).sort(),[i+1,i+2]);
+});
+
+test('Santuario arcano: plataformas, runas y pasivos de su fauna',()=>{
+  const s=create();join(s,'p0','A','mago');
+  labCombat(s,{act:3,room:'normal',heroes:[{classId:'mago',level:20}],
+    enemies:[{kind:'arcwraith'},{kind:'voidmage'},{kind:'crystalgolem'},{kind:'voideye'}],immortal:true},rng);
+  assert.equal(s.biome,'arcane');
+  assert.ok(s.voids.length>0,'el Santuario tiene vacío entre plataformas');
+  // El vacío del Santuario no tapa la línea de visión.
+  const gap=s.voids.find(p=>p%s.width>0&&p%s.width<s.width-1);
+  assert.ok(lineOfSight(s,gap-1,gap+1));
+  const [wraith,mage,golem,eye]=['arcwraith','voidmage','crystalgolem','voideye'].map(k=>s.units.find(u=>u.look===k));
+  const hero=s.units.find(u=>!u.enemy);
+  // Fase: el cuarto golpe se esquiva.
+  wraith.resist={};
+  const hp=[];for(let i=0;i<4;i++){const before=wraith.hp;hit(s,hero,wraith,5,'damage',false,'magic');hp.push(before-wraith.hp);}
+  assert.deepEqual(hp.map(d=>d>0),[true,true,true,false]);
+  // Escudo arcano: el primer golpe del turno, a la mitad.
+  mage.resist={};mage.stats.ward=0;
+  let before=mage.hp;hit(s,hero,mage,10,'damage',false,'physical');assert.equal(before-mage.hp,5);
+  before=mage.hp;hit(s,hero,mage,10,'damage',false,'physical');assert.equal(before-mage.hp,10);
+  // Refracción: devuelve el 25 % del daño mágico, no el físico.
+  golem.resist={};golem.stats.ward=0;golem.hp=golem.max=999;
+  const life=hero.hp;
+  hit(s,hero,golem,20,'damage',false,'fire');
+  assert.ok(hero.hp<life,'el fuego se refracta');
+  const after=hero.hp;hit(s,hero,golem,20,'damage',false,'physical');assert.equal(hero.hp,after);
+  // Runas: quien acaba el movimiento en una aparece en la otra.
+  const freeCells=Array.from({length:s.width*s.height},(_,p)=>p).filter(p=>onBoard(s,p)&&!s.walls.includes(p)&&!s.water.includes(p)&&!s.traps.some(t=>t.pos===p)&&!s.units.some(u=>u.hp>0&&u.pos===p));
+  const [a,b]=[freeCells.find(p=>p!==eye.pos&&freeCells.includes(p)),freeCells.at(-1)];
+  s.runes=[[a,b]];
+  _test.move(s,eye,[a],false);
+  assert.equal(eye.pos,b);
+  // Ve lo oculto: el ojo ataca a un héroe invisible.
+  assert.equal(monsterTraits.voideye.seeHidden,true);
+});
+
+test('El Archimago Caído: lluvia de estrellas y colapso sin partir el tablero',()=>{
+  const s=create();join(s,'p0','A','guardia');
+  labCombat(s,{act:3,room:'boss',heroes:[{classId:'guardia',level:20}],enemies:[{kind:'boss:archmage'}],immortal:true},rng);
+  const boss=s.units.find(u=>u.look==='archmage');
+  assert.equal(boss.name,'El Archimago Caído');
+  // Fuerza turnos del jefe y comprueba las marcas y la caída de casillas.
+  const run=()=>{s.turn=s.units.indexOf(boss);_test.beginTurn(s);timeout(s);};
+  boss.cycle=1;run();
+  assert.ok(s.glyphs.some(g=>g.kind==='meteor'),'marca la lluvia de estrellas');
+  boss.hp=Math.floor(boss.max/3);
+  const voids=s.voids.length;
+  for(let i=0;i<4;i++){boss.cycle=0;run();}
+  assert.ok(s.voids.length>voids,'caen casillas al vacío');
+  // El tablero sigue de una pieza.
+  const open=Array.from({length:s.width*s.height},(_,p)=>p).filter(p=>onBoard(s,p)&&!s.walls.includes(p)&&!s.water.includes(p));
+  const seen=new Set([open[0]]);
+  for(const p of seen)for(const n of [p-1,p+1,p-s.width,p+s.width])if(open.includes(n)&&distance(s,p,n)===1)seen.add(n);
+  assert.equal(seen.size,open.length);
 });

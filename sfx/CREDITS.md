@@ -242,3 +242,4 @@ Los marcados *(IA)* se generaron con la IA de Soundza.
 - `gas_1.ogg` ← Short Gas Leak — https://soundza.com/sound/short-gas-leak
 - `trap_1.ogg`, `trap_2.ogg` ← estacas de hierro *(IA)*
 - `turn_1.ogg` ← campana grave en una cripta *(IA)*
+- `thrust_1`, `leap_1`, `pull_1`, `buff_1`, `guard_1`, `smoke_1`, `curse_1`, `snare_1`, `storm_1`, `eclipse_1`, `fury_1` ← habilidades *(IA)*

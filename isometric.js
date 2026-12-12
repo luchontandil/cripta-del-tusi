@@ -1,14 +1,15 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=283';
-import {teamTint} from './engine.js?v=283';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=283';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=284';
+import {teamTint} from './engine.js?v=284';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=284';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
 const tilesets={
   crypt:['#2f3446','#383c50','#2c3142','#41435a','#343a4c'],
   roots:['#3c524e','#465c50','#384a4a','#4e5f55','#415450'],
-  bones:['#4e4840','#5a5246','#474036','#625a4c','#514a3e']
+  bones:['#4e4840','#5a5246','#474036','#625a4c','#514a3e'],
+  arcane:['#8a8a92','#9a99a2','#7c7c86','#a6a5ad','#86868f']
 };
 // Tileset en archivo (prueba): tiles/<bioma>.png, cuadrícula de 4×4 casillas (32×32 o más):
 // filas 1-3 = 12 variantes de suelo ordenadas de más sana a más destruida, fila 4 = 4 variantes de pared.
@@ -49,9 +50,9 @@ function tileMaterial(mode,col,row){
   // En HD el propio dibujo hace de relieve: las juntas oscuras quedan hundidas y atrapan sombra.
   return tileMats[key]=new T.MeshStandardMaterial({map:t,roughness:.86,metalness:0,...(deluxe?{bumpMap:t,bumpScale:row===WALL_ROW?3:2.2}:{})});
 }
-const biomeLight={crypt:'#ffa45a',roots:'#c1f195',bones:'#9dffb8'};
-const biomeFog={crypt:'#07060d',roots:'#0d1412',bones:'#12110e'};
-const overlayColors={walk:'#62d68e',cast:'#9484b8',aim:'#e9c48a',route:'#bfe6f2',area:'#ff8a4a',blocked:'#b06070',damage:'#ea6a50',poison:'#9abe56',slow:'#9a86ff',seal:'#c46cff',foe:'#c97a6e',guard:'#d8c27a',snare:'#8fe3ff',snareToxic:'#a6d64a'};
+const biomeLight={crypt:'#ffa45a',roots:'#c1f195',bones:'#9dffb8',arcane:'#a8ecff'};
+const biomeFog={crypt:'#07060d',roots:'#0d1412',bones:'#12110e',arcane:'#020206'};
+const overlayColors={walk:'#62d68e',cast:'#9484b8',aim:'#e9c48a',route:'#bfe6f2',area:'#ff8a4a',blocked:'#b06070',damage:'#ea6a50',poison:'#9abe56',slow:'#9a86ff',seal:'#c46cff',meteor:'#ff9a4a',foe:'#c97a6e',guard:'#d8c27a',snare:'#8fe3ff',snareToxic:'#a6d64a'};
 const ink='#121423';
 const flatTile=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
 const waterGeometry=new T.PlaneGeometry(1,1,6,6).rotateX(-Math.PI/2);
@@ -949,7 +950,7 @@ export function createIso(mount,onCell){
       }
       const cap=piece(stage,'cube','#2a2c3a',x,1.95,z,alongX?1.04:.38,.12,alongX?.38:1.04);cap.castShadow=true;
     };
-    if(!kit){
+    if(!kit&&mode!=='arcane'){
       for(let x=0;x<w;x++){if(!holes.has(x)){const c=logical(state,x);tall(c.x,c.z-.65,true);}}
       for(let z=0;z<h;z++){if(!holes.has(z*w)){const c=logical(state,z*w);tall(c.x-.65,c.z,false);}}
     }
@@ -959,10 +960,10 @@ export function createIso(mount,onCell){
     for(let pos=0;pos<w*h;pos++){
       if(walls.has(pos)||holes.has(pos)||state.water?.includes(pos)||state.traps?.some(t=>t.pos===pos))continue;
       const v=random(state.mapSeed,pos+5003),c=logical(state,pos),ox=(random(state.mapSeed,pos+71)-.5)*.5,oz=(random(state.mapSeed,pos+13)-.5)*.5;
-      if(v<.05){                                  // huesos y calavera
+      if(v<.05&&mode!=='arcane'){                 // huesos y calavera
         for(let i=0;i<3;i++){const b=piece(stage,'cube','#d9cfb8',c.x+ox+(i-1)*.1,.03,c.z+oz,.22,.04,.05);b.rotation.y=v*40+i;b.castShadow=true;}
         if(v<.025){const sk=piece(stage,'orb','#e6dcc4',c.x+ox,.09,c.z+oz+.15,.16,.13,.16);sk.castShadow=true;piece(stage,'cube','#201a1a',c.x+ox-.03,.1,c.z+oz+.23,.03,.03,.01);piece(stage,'cube','#201a1a',c.x+ox+.03,.1,c.z+oz+.23,.03,.03,.01);}
-      }else if(v<.075&&candles<7){                 // velas con su propia luz
+      }else if(v<.075&&candles<7&&mode!=='arcane'){ // velas con su propia luz
         candles++;
         const cluster=kit&&glbProp('velas');
         if(cluster){cluster.position.set(c.x+ox,0,c.z+oz);cluster.rotation.y=v*80;stage.add(cluster);}
@@ -1038,6 +1039,146 @@ export function createIso(mount,onCell){
       if(!free(x,z,.5))continue;blocked.push({x,z,r:.5});
       place(R(7700+i)<.6?'escombros':'velas',x,z,R(7800+i)*6.3,.6+R(7900+i)*.4);
     }
+  }
+
+  // ───────────────────────── Santuario arcano (bioma `arcane`, Acto 3) ─────────────────────────
+  /** Cielo de estrellas: fondo de la escena pintado en un canvas (estrellas y nubes de nebulosa grises muy tenues). */
+  let starTexture=null;
+  function starSky(){
+    if(!starTexture){
+      const c=document.createElement('canvas');c.width=1920;c.height=1200;
+      const g=c.getContext('2d');g.fillStyle='#010103';g.fillRect(0,0,c.width,c.height);
+      const R=i=>random(4242,i);
+      // Nebulosa: manchas grandes y suaves, casi grises (un toque frío), para que el vacío no sea un negro plano.
+      for(let i=0;i<14;i++){
+        const x=R(i)*c.width,y=(.25+R(i+50)*.5)*c.height,r=120+R(i+90)*320;
+        const grad=g.createRadialGradient(x,y,0,x,y,r);
+        const tone=i%3===0?'120,130,170':i%3===1?'150,150,160':'110,120,150';
+        grad.addColorStop(0,'rgba('+tone+','+(.08+R(i+130)*.08)+')');grad.addColorStop(1,'rgba('+tone+',0)');
+        g.fillStyle=grad;g.fillRect(x-r,y-r,2*r,2*r);
+      }
+      // Estrellas: muchas diminutas y unas pocas grandes con halo.
+      for(let i=0;i<1400;i++){
+        // El render baja la resolución (píxel grande): estrellas de 2 a 5 px para que no desaparezcan.
+        const x=R(i+1000)*c.width,y=R(i+5000)*c.height,b=R(i+9000),size=b>.985?5:b>.9?3.5:2.2;
+        g.fillStyle='rgba('+(200+Math.round(R(i+13000)*55))+','+(210+Math.round(R(i+17000)*45))+',255,'+(.35+b*.65)+')';
+        g.fillRect(x,y,size,size);
+        if(b>.985){const halo=g.createRadialGradient(x,y,0,x,y,16);halo.addColorStop(0,'rgba(220,230,255,.55)');halo.addColorStop(1,'rgba(220,230,255,0)');g.fillStyle=halo;g.fillRect(x-16,y-16,32,32);}
+      }
+      starTexture=new T.CanvasTexture(c);starTexture.colorSpace=T.SRGBColorSpace;
+    }
+    return starTexture;
+  }
+  /** Roca flotante: losa de piedra con un pedrusco en punta colgando por debajo (para pebeteros y ruinas de fuera). */
+  function rockIsland(group,x,y,z,size,seed,fog=null){
+    const stone=fog?'#3a3a44':'#6e6d76',under='#3c3b44';
+    const top=piece(group,'cube',stone,x,y,z,size,.3,size);top.receiveShadow=true;top.castShadow=true;
+    const cone=piece(group,'cone',under,x,y-.15-size*.55,z,size*.8,size*1.1,size*.8);cone.rotation.x=Math.PI;cone.rotation.y=random(seed,3)*3;
+    return top;
+  }
+  /** Sitios de las tres luces del Santuario: rocas flotantes detrás del tablero (norte), a 1,6 casillas del borde. */
+  function arcaneLights(state,w,h){
+    const a=logical(state,0),b=logical(state,w*h-1);
+    const x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),z0=Math.min(a.z,b.z);
+    return [.08,.5,.92].map(f=>[x0+(x1-x0)*f,z0-1.7,'float']);
+  }
+  /**
+   * Santuario arcano: plataformas de piedra clara flotando en un vacío negro con estrellas (docs/actos.md §5).
+   * Suelo de losas (tiles/arcane_floor.jpg, UV del mundo) con canto de roca; bajo cada casilla cuelgan pedruscos, más
+   * largos en los bordes. Las casillas de vacío de la sala son huecos de verdad (se ve el cielo por ellos). Alrededor,
+   * rocas a la deriva y ruinas sobre islotes (columnas, arcos, estanterías, cristales). Runas de teletransporte en cian.
+   */
+  function buildArcaneStage(stage,state,holes,w,h){
+    const a=logical(state,0),b=logical(state,w*h-1);
+    const x0=Math.min(a.x,b.x)-.5,x1=Math.max(a.x,b.x)+.5,z0=Math.min(a.z,b.z)-.5,z1=Math.max(a.z,b.z)+.5;
+    const cx=(x0+x1)/2,cz=(z0+z1)/2,R=i=>random(state.mapSeed,i);
+    const ground=(x,z)=>x>=0&&x<w&&z>=0&&z<h&&!holes.has(z*w+x);
+    // Cielo: un plano enorme detrás del tablero, mirando a la cámara (dentro de su alcance), sin niebla.
+    const view=new T.Vector3(17,17.5,18).normalize();
+    const sky=new T.Mesh(new T.PlaneGeometry(160,100),new T.MeshBasicMaterial({map:starSky(),fog:false,depthWrite:false}));
+    sky.position.set(cx,0,cz).addScaledVector(view,-45);sky.lookAt(sky.position.clone().add(view));sky.renderOrder=-10;
+    stage.add(sky);window.__sky=sky;window.__scene=scene;
+    // Losas: una malla con UV del mundo y su cuadrícula tenue.
+    const pts=[],uvs=[],idx=[],lines=[];
+    for(let p=0;p<w*h;p++){
+      if(holes.has(p))continue;
+      const c=logical(state,p),n=pts.length/3;
+      for(const [dx,dz] of [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]]){pts.push(c.x+dx,0,c.z+dz);uvs.push((c.x+dx-x0)/4,(z0-c.z-dz)/4);}
+      idx.push(n,n+3,n+1,n+1,n+3,n+2);
+      lines.push(c.x-.5,.004,c.z-.5,c.x+.5,.004,c.z-.5, c.x-.5,.004,c.z-.5,c.x-.5,.004,c.z+.5, c.x+.5,.004,c.z-.5,c.x+.5,.004,c.z+.5, c.x-.5,.004,c.z+.5,c.x+.5,.004,c.z+.5);
+    }
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+    geo.setIndex(idx);geo.computeVertexNormals();
+    const tex=groundRepeat('tiles/arcane_floor.jpg');
+    const floor=new T.Mesh(geo,new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:2,roughness:.85,metalness:0}));
+    floor.receiveShadow=true;stage.add(floor);
+    const grid=new T.BufferGeometry();grid.setAttribute('position',new T.Float32BufferAttribute(lines,3));
+    stage.add(new T.LineSegments(grid,new T.LineBasicMaterial({color:'#000000',transparent:true,opacity:.3})));
+    // Canto de cada casilla y pedruscos colgando (los del borde, más largos).
+    const side=new T.MeshStandardMaterial({color:'#77767f',map:tex,roughness:.95,metalness:0});
+    const rock=new T.MeshStandardMaterial({color:'#4a4952',roughness:1,metalness:0,flatShading:true});
+    const block=new T.BoxGeometry(1,.42,1),spike=new T.ConeGeometry(.5,1,5).rotateX(Math.PI);
+    for(let p=0;p<w*h;p++){
+      if(holes.has(p))continue;
+      const x=p%w,z=Math.floor(p/w),c=logical(state,p);
+      const body=new T.Mesh(block,side);body.position.set(c.x,-.215,c.z);body.receiveShadow=true;stage.add(body);
+      const edge=!ground(x-1,z)||!ground(x+1,z)||!ground(x,z-1)||!ground(x,z+1);
+      const count=edge?1+Math.floor(R(p+300)*2):R(p+300)<.5?1:0;
+      for(let i=0;i<count;i++){
+        const len=(edge?.9:.5)+R(p*3+i+400)*(edge?1.4:.6),wide=.45+R(p*3+i+700)*.5;
+        const m=new T.Mesh(spike,rock);m.scale.set(wide,len,wide);
+        m.position.set(c.x+(R(p*5+i+800)-.5)*.5,-.42-len/2,c.z+(R(p*5+i+900)-.5)*.5);m.rotation.y=R(p+i+1000)*6;
+        stage.add(m);
+      }
+    }
+    // Runas de teletransporte: círculo de runas cian y una columna de luz tenue.
+    for(const pair of state.runes||[])for(const pos of pair){
+      const c=logical(state,pos);
+      const disc=new T.Mesh(new T.PlaneGeometry(.92,.92).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:runeTexture(),color:'#22c8f0',transparent:true,depthWrite:false}));
+      disc.position.set(c.x,.014,c.z);disc.renderOrder=3;stage.add(disc);
+      const beam=new T.Mesh(new T.CylinderGeometry(.34,.4,1.4,16,1,true),new T.MeshBasicMaterial({color:'#6fe6ff',transparent:true,opacity:.16,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending}));
+      beam.position.set(c.x,.7,c.z);stage.add(beam);
+    }
+    // Alrededor: islotes con ruinas y rocas a la deriva, lejos del tablero (nada encima ni delante de las casillas).
+    const fog={color:'#020206',from:Math.hypot(w,h)/2+4,to:Math.hypot(w,h)/2+22};
+    const spots=[];
+    const clear=(x,z,r)=>x<x0-r-1||x>x1+r+1||z<z0-r-1||z>z1+r+1;
+    for(let i=0;i<60&&spots.length<14;i++){
+      const ang=R(1200+i)*Math.PI*2,dist=Math.hypot(w,h)/2+3+R(1300+i)*9;
+      const x=cx+Math.cos(ang)*dist,z=cz+Math.sin(ang)*dist*.8;
+      if(!clear(x,z,1)||spots.some(o=>Math.hypot(o.x-x,o.z-z)<3))continue;
+      spots.push({x,z});
+      const y=-1.2+R(1400+i)*2.2,size=.9+R(1500+i)*1.4;
+      const group=new T.Group();group.position.y=y;stage.add(group);
+      rockIsland(group,x,-.15,z,size,state.mapSeed+i,fog);
+      const name=['arcColumna','arcArco','arcEstanteria','arcCristales','arcColumna'][i%5];
+      const prop=glbProp(name,fog);
+      if(prop){prop.position.set(x,0,z);prop.rotation.y=R(1600+i)*6.3;prop.scale.setScalar(Math.min(1,size*.8));group.add(prop);}
+    }
+    for(let i=0;i<40;i++){
+      const ang=R(2000+i)*Math.PI*2,dist=Math.hypot(w,h)/2+1.5+R(2100+i)*14;
+      const x=cx+Math.cos(ang)*dist,z=cz+Math.sin(ang)*dist*.85;
+      if(!clear(x,z,.3))continue;
+      const sz=.15+R(2200+i)*.5;
+      const m=new T.Mesh(new T.DodecahedronGeometry(sz,0),rock);m.position.set(x,-2.5+R(2300+i)*4.5,z);m.rotation.set(R(2400+i)*3,R(2500+i)*3,0);
+      stage.add(m);
+    }
+  }
+  /** Dibujo de una runa de teletransporte: dos anillos con marcas y una estrella de seis puntas (canvas, se reutiliza). */
+  let teleportRune=null;
+  function runeTexture(){
+    if(teleportRune)return teleportRune;
+    const c=document.createElement('canvas');c.width=c.height=256;
+    const g=c.getContext('2d'),m=128;
+    g.strokeStyle='#ffffff';g.lineCap='round';
+    g.lineWidth=7;g.beginPath();g.arc(m,m,116,0,Math.PI*2);g.stroke();
+    g.lineWidth=4;g.beginPath();g.arc(m,m,92,0,Math.PI*2);g.stroke();
+    for(let i=0;i<16;i++){const a=i/16*Math.PI*2;g.beginPath();g.moveTo(m+Math.cos(a)*96,m+Math.sin(a)*96);g.lineTo(m+Math.cos(a)*112,m+Math.sin(a)*112);g.stroke();}
+    g.lineWidth=5;
+    for(const off of [0,Math.PI/3]){g.beginPath();for(let i=0;i<=3;i++){const a=off+i/3*Math.PI*2-Math.PI/2;const px=m+Math.cos(a)*80,py=m+Math.sin(a)*80;i?g.lineTo(px,py):g.moveTo(px,py);}g.stroke();}
+    g.beginPath();g.arc(m,m,22,0,Math.PI*2);g.stroke();
+    teleportRune=new T.CanvasTexture(c);teleportRune.colorSpace=T.SRGBColorSpace;
+    return teleportRune;
   }
   /**
    * Muros de la cripta (catacumbas bajo la catedral) hechos con las piezas de Meshy (models/cripta/). Siguen el contorno
@@ -1171,7 +1312,7 @@ export function createIso(mount,onCell){
     const open=openBiomes[mode]||null;
     scene.fog.color.set(biomeFog[mode]||'#100d1a');
     // Luz de cada acto: mazmorra fría y oscura, jungla verde y húmeda, infierno rojo.
-    const mood={crypt:['#9aa2d8','#140c1c',1.6,'#ffc890',2.1,'#7a82e0',1.0]}[mode]||['#d9dcff','#2a1a33',2.3,'#ffd6a8',2.7,'#9fa6ff',1.35];
+    const mood={crypt:['#9aa2d8','#140c1c',1.6,'#ffc890',2.1,'#7a82e0',1.0],arcane:['#c4ccf0','#0a0814',1.9,'#e4e9ff',2.2,'#8f9fe8',1.0]}[mode]||['#d9dcff','#2a1a33',2.3,'#ffd6a8',2.7,'#9fa6ff',1.35];
     sky.color.set(mood[0]);sky.groundColor.set(mood[1]);sky.intensity=mood[2];
     key.color.set(mood[3]);key.intensity=mood[4];fill.color.set(mood[5]);fill.intensity=mood[6];
     // HD: ambiente oscuro y frío; la luz importante la ponen las antorchas y velas.
@@ -1192,13 +1333,15 @@ export function createIso(mount,onCell){
     const exposed=[];
     // Cripta con piezas de Meshy: los cantos del norte y del oeste los tapa el muro (cryptWalls); no hace falta el escalón.
     const cryptKit=mode==='crypt'&&deluxe&&!!glbProp('columna');
+    // Santuario arcano: plataformas flotantes (buildArcaneStage); sin losas sueltas ni escalón de borde.
+    const arcane=mode==='arcane'&&deluxe;
     for(let pos=0;pos<state.width*state.height;pos++){
       if(holes.has(pos)){overlays.push(null);continue;}
       const coord=logical(state,pos);
       const v=random(state.mapSeed,pos);
       const color=palette[Math.floor(v*palette.length)];
       // Cripta con piezas de Meshy: sin losas sueltas; el suelo es una sola malla continua (buildCryptSurround).
-      if(!open&&!cryptKit&&!state.water?.includes(pos)){
+      if(!open&&!cryptKit&&!arcane&&!state.water?.includes(pos)){
         // Juntas: antes cada losa era un bloque con una ranura honda alrededor; con una luz baja cerca, las caras
         // laterales se iluminaban y la ranura quedaba negra, como si las losas estuvieran muy separadas.
         // Ahora la ranura es poco profunda: debajo hay una capa de mortero casi a ras del suelo.
@@ -1212,7 +1355,7 @@ export function createIso(mount,onCell){
         if(top){slab.material=top;slab.rotation.y=Math.floor(random(state.mapSeed,pos+37)*4)*Math.PI/2;}
       }
       const x=pos%w,z=Math.floor(pos/w);
-      if(!open&&(!ground(x-1,z)||!ground(x+1,z)||!ground(x,z-1)||!ground(x,z+1))){
+      if(!open&&!arcane&&(!ground(x-1,z)||!ground(x+1,z)||!ground(x,z-1)||!ground(x,z+1))){
         piece(stage,'cube',ink,coord.x,-.24,coord.z,1,.36,1);
         if(!ground(x,z-1)&&cryptKit)exposed.push([coord.x,coord.z-.55,'n']);
         else if(!ground(x,z-1)){
@@ -1301,20 +1444,26 @@ export function createIso(mount,onCell){
         // escala real ocupa más de una casilla; solo sale en el escenario de alrededor.
         const prop=open?glbProp([['lapida','cruz'],['arbol','arbol'],['arbusto','tronco']][variant]?.[random(state.mapSeed,pos+61)<.5?0:1])
           // Cripta: sarcófago, columna (más baja que las del muro) o escombros con huesos.
-          :mode==='crypt'&&deluxe?glbProp(['sarcofago','columna','escombros'][variant]):null;
+          :mode==='crypt'&&deluxe?glbProp(['sarcofago','columna','escombros'][variant])
+          // Santuario: cristales, columna rota o estantería de libros.
+          :arcane?glbProp(['arcCristales','arcColumna','arcEstanteria'][variant]):null;
         if(prop&&!open&&variant===1)prop.scale.setScalar(.72);
         // Lápidas y cruces alineadas con las filas del camposanto (mirando a +Z, como las de fuera), apenas torcidas.
-        if(prop&&variant===0)prop.rotation.y=-block.rotation.y+(random(state.mapSeed,pos+67)-.5)*.25;
+        if(prop&&variant===0&&!arcane)prop.rotation.y=-block.rotation.y+(random(state.mapSeed,pos+67)-.5)*.25;
+        // Santuario: la estantería enseña los libros a la cámara (mira al sur o al este).
+        if(prop&&arcane&&variant===2)prop.rotation.y=-block.rotation.y+(pos%2)*Math.PI/2;
         if(prop)block.add(prop);else ps1Obstacle(block,'crypt',variant,pos%7+1);
-      }else if(!open&&v<.085&&!state.water?.includes(pos)&&!trap){
+      }else if(!open&&!arcane&&v<.085&&!state.water?.includes(pos)&&!trap){
         const chip=piece(stage,'cube',palette[0],coord.x-.22,.012,coord.z+.21,.22,.022,.035);
         chip.rotation.y=v*12;
       }
     }
     if(open)fogVeils=buildOpenGround(stage,state,open,mode);
-    const placement=open?[]:[.09,.49,.87].map(f=>exposed[Math.floor(exposed.length*f)]);
+    // Santuario: las tres luces van en pebeteros sobre rocas que flotan detrás del tablero (al norte).
+    const placement=open?[]:arcane?arcaneLights(state,w,h):[.09,.49,.87].map(f=>exposed[Math.floor(exposed.length*f)]);
     if(deluxe)dressStage(palette,mode,walls,holes,w,h,placement);
     if(deluxe&&mode==='crypt'&&glbProp('columna'))buildCryptSurround(stage,state,holes,w,h);
+    if(arcane)buildArcaneStage(stage,state,holes,w,h);
     // Bioma abierto: sin antorchas, pero con las mismas tres luces (apagadas y con sombra) para que el número de luces no
     // cambie entre salas: si cambia, Three.js recompila todos los shaders y la entrada al combate se congela.
     if(open)for(let i=0;i<3;i++){
@@ -1325,6 +1474,21 @@ export function createIso(mount,onCell){
     // Cripta con piezas de Meshy: braseros colgados del muro (mismas luces que las antorchas de siempre).
     const sconce=mode==='crypt'&&deluxe&&!!glbProp('brasero');
     placement.forEach(([x,z,side],index)=>{
+      if(side==='float'){
+        // Pebetero de llama blanca azulada sobre una roca flotante.
+        rockIsland(stage,x,-.15,z,.9,state.mapSeed+index);
+        const p=glbProp('arcPebetero');
+        if(p){p.position.set(x,0,z);stage.add(p);}else piece(stage,'column','#8d8c95',x,.5,z,.3,1,.3);
+        const top=p?1.12:1.08;
+        const color=biomeLight.arcane;
+        const flame=piece(stage,'gem',color,x,top,z,.16,.26,.16,true);torches.push(flame);
+        const light=new T.PointLight(color,34,12,2);light.position.set(x,top+.25,z+.2);
+        light.castShadow=true;light.shadow.mapSize.set(512,512);light.shadow.bias=-.004;light.shadow.radius=3;
+        stage.add(light);torchLights.push(light);
+        const halo=piece(stage,'orb',color,x,top+.04,z,.7,.7,.7,true);
+        halo.material=new T.MeshBasicMaterial({color,transparent:true,opacity:.16,depthWrite:false,blending:T.AdditiveBlending});
+        return;
+      }
       if(sconce){
         // Brasero colgado del muro, o de pie delante del trono (`apse`, a 1,1 de alto).
         const floor=side==='apse',bx=side==='w'?x+.3:x,bz=side==='w'?z:side==='n'?z+.3:z,by=floor?0:.72,top=floor?1.02:1.36;
@@ -1417,7 +1581,7 @@ export function createIso(mount,onCell){
   propsReady.then(()=>{if(state){stageKey='';sync(state,false);}});
   function sync(next,shouldAnimate){
     state=next;
-    const id=state.floor+':'+state.width+':'+state.height+':'+state.mapSeed;
+    const id=state.floor+':'+state.width+':'+state.height+':'+state.mapSeed+':'+(state.voids?.length||0)+':'+JSON.stringify(state.runes||[]);
     if(id!==stageKey){
       stageKey=id;
       rebuild();
@@ -1568,7 +1732,7 @@ export function createIso(mount,onCell){
       const o=overlays[i];
       if(!o)continue;
       const c=cell.classList;
-      const glyph=['damage','poison','slow','seal'].find(kind=>c.contains('glyph-'+kind));
+      const glyph=['damage','poison','slow','seal','meteor'].find(kind=>c.contains('glyph-'+kind));
       // Los glifos siempre se ven: por encima de la ruta, del movimiento y del alcance (solo el área del hechizo los tapa).
       const type=c.contains('area-preview')?'area':glyph||(c.contains('route')?'route':c.contains('no-sight')?'blocked':null)||(
         c.contains('aim')?'aim':c.contains('hero-trap-poison')?'snareToxic':c.contains('hero-trap')?'snare':c.contains('cast-range')?'cast':c.contains('walk')?'walk':c.contains('foe-reach')?'foe':c.contains('guard-zone')?'guard':null);
@@ -3612,7 +3776,7 @@ void main(){
       const elementColor={fire:'#ff7a2e',ice:'#8fe3ff',lightning:'#ffe45c',chaos:'#9be05a',magic:'#c9a6ff'}[event.element];
       const tint=elementColor||color;
       const actorUnit=state.units.find(u=>u.id===event.actor);
-      const lift=actorUnit&&['skull','bat','oracle','umbralking'].includes(actorUnit.look)?.35:0;
+      const lift=actorUnit&&['skull','bat','oracle','umbralking','voideye','arcwraith'].includes(actorUnit.look)?.35:0;
       const arrow=event.effect==='arrow';
       const shot=piece(transient,arrow?'cone':'orb',tint,from.x,.68+lift,from.z,arrow?.12:.27,arrow?.42:.27,arrow?.12:.27,true);
       const halo=arrow?null:piece(shot,'orb',tint,0,0,0,1.9,1.9,1.9,true);

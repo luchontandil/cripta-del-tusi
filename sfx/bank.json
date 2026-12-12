@@ -50,5 +50,16 @@
 "crit": 2,
 "step_dirt": 2,
 "gas": 1,
-"turn": 1
+"turn": 1,
+"thrust": 1,
+"leap": 1,
+"pull": 1,
+"buff": 1,
+"guard": 1,
+"smoke": 1,
+"curse": 1,
+"snare": 1,
+"storm": 1,
+"eclipse": 1,
+"fury": 1
 }

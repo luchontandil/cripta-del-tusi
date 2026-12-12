@@ -494,7 +494,15 @@ const builders={bat:meshyBat,skelarcher:meshySkeletonArcher,
   zombie:meshyZombie,ghoul:meshyGhoul,gul:meshyGul,gravedigger:meshyGravedigger,
   wraith:data=>meshyFloater(data,{size:1.3,hover:.25}),
   mourner:data=>meshyFloater(data,{size:2,hover:.3,sway:.05}),
-  crow:data=>meshyFloater(data,{size:.75,hop:true})};
+  crow:data=>meshyFloater(data,{size:.75,hop:true}),
+  // Santuario arcano (Acto 3). Tamaño por rareza: normales ~1,3, élite 1,65, jefe intermedio 1,9 y jefe final 2,15.
+  arcwraith:data=>meshyFloater(data,{size:1.3,hover:.25}),
+  voideye:data=>meshyFloater(data,{size:.9,hover:.5,sway:.1}),
+  voidshade:data=>riggedCharacter(data,{size:1.3,head:1.35,speeds:{walk:1.6,attack:1.8,hit:1.7,death:2.2},drift:{hit:.3,attack:.2}}),
+  voidmage:data=>riggedCharacter(data,{size:1.3,head:1.35,speeds:{walk:1.2,attack:1.5,hit:1.6,death:2.2},drift:{hit:.3,attack:.2}}),
+  crystalgolem:data=>riggedCharacter(data,{size:1.65,head:1.7,speeds:{walk:1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}}),
+  oracle:data=>meshyFloater(data,{size:1.9,hover:.3,sway:.05}),
+  archmage:data=>riggedCharacter(data,{size:2.15,head:2.2,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}})};
 /** Tipos que comparten modelo con otro (mismo GLB, distinto tamaño). */
 const sameModel={gul:'ghoul',slimelet:'slime',slimeking:'slime'};
 preload('zombie','./models/zombi/zombi.glb');
@@ -516,6 +524,13 @@ preload('tirador','./models/arquero/arquero.glb');
 preload('guardia','./models/valkyria/valkyria.glb');
 preload('sombra','./models/ninja/ninja.glb');
 preload('mago','./models/mago/mago.glb');
+preload('arcwraith','./models/espectro_arcano/espectro_arcano.glb');
+preload('voideye','./models/ojo_vacio/ojo_vacio.glb');
+preload('voidshade','./models/sombra_vacio/sombra_vacio.glb');
+preload('voidmage','./models/hechicero_vacio/hechicero_vacio.glb');
+preload('crystalgolem','./models/golem_cristal/golem_cristal.glb');
+preload('oracle','./models/oraculo_vacio/oraculo_vacio.glb');
+preload('archmage','./models/archimago/archimago.glb');
 
 /** Modelo GLB para ese tipo, o null si no hay (o aún no ha cargado). `helpers` trae piezas de models3d.js. */
 export function glbCreature(kind,helpers){
@@ -555,7 +570,13 @@ const propSpecs={
   lampara:{file:'./models/cripta/lampara.glb',length:1.2},
   trono:{file:'./models/cripta/trono.glb',height:2},
   pinchosCripta:{file:'./models/cripta/pinchos.glb',length:.9,flat:.14},
-  rejilla:{file:'./models/cripta/rejilla.glb',length:.9,flat:.1}
+  rejilla:{file:'./models/cripta/rejilla.glb',length:.9,flat:.1},
+  // Santuario arcano (Acto 3, models/arcano/): obstáculos (cristales, columna rota, estantería) y ruinas de fuera.
+  arcCristales:{file:'./models/arcano/cristales.glb',height:1.15},
+  arcColumna:{file:'./models/arcano/columna.glb',height:1.5},
+  arcEstanteria:{file:'./models/arcano/estanteria.glb',height:1.7,bright:2.2},   // madera muy oscura: se aclara
+  arcPebetero:{file:'./models/arcano/pebetero.glb',height:1.1},
+  arcArco:{file:'./models/arcano/arco.glb',height:2.6}
 };
 const props=new Map();
 const propLoads=[];
@@ -568,7 +589,7 @@ for(const [name,spec] of Object.entries(propSpecs)){
     const center=box.getCenter(new T.Vector3());
     const ky=spec.flat?spec.flat/size.y:k;                            // `flat`: alto final fijo (lo demás, a escala)
     scene.position.set(-center.x*k,-box.min.y*ky,-center.z*k);scene.scale.set(k,ky,k);
-    scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.metalness=0;o.material.roughness=.95;}});
+    scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.material.metalness=0;o.material.roughness=.95;if(spec.bright)o.material.color.multiplyScalar(spec.bright);}});
     props.set(name,scene);
   }).catch(err=>console.warn('No se pudo cargar',spec.file,err)));
 }

@@ -119,3 +119,4 @@ Los marcados *(IA)* se generaron con la IA de Soundza.
 - `music_graveyard.ogg`, `music_crypt.ogg`, `music_arcane.ogg` (dark synth y techno) ← música de cada acto, bucles generados con la IA de Soundza *(IA)*
 - `music_menu.ogg` (dark synth techno) ← música del menú, bucle generado con la IA de Soundza *(IA)*
 - `cast_fire_1-2`, `cast_ice_1-2`, `cast_lightning_1-2`, `arcane_1-2`, `el_fire_1-2`, `el_lightning_1-2` ← hechizos del Mago, rehechos *(IA)*
+- `ice_shard_1` ← Soundza «Ice Spell Burst»; `ice_shard_2` *(IA)*: Témpano del Mago, con paso alto

@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=296';
-import {teamTint} from './engine.js?v=296';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=296';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=297';
+import {teamTint} from './engine.js?v=297';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=297';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -3710,7 +3710,7 @@ void main(){
     const palette={heal:'#9bf2a5',cleanse:'#fff2ba',blast:'#ff884b',slow:'#9be8ff',venom:'#b9e574',expose:'#d9a3ff',
       arcane:'#bfb4ff',arrow:'#f6d18b',push:'#faf1a9',slash:'#ffdaa8',dash:'#bc91ee',poison:'#b9e574',glyph:'#ff8e66',burn:'#ff7a2e'};
     const color=palette[event.effect||event.kind]||'#f4c18e';
-    const time=performance.now();
+    let time=performance.now();
     const target=logical(state,event.pos);
     if(event.kind!=='spell'){
       const victim=event.unit&&models.get(event.unit);
@@ -3746,6 +3746,10 @@ void main(){
       // Devuelve cuánto esperar antes de mostrar el daño (p. ej., hasta que la flecha llega).
       return skillFx[event.name]({from,target,area:(event.area||[event.pos]).map(pos=>logical(state,pos)),time,travel,event})||0;
     }
+    // Golpe cuerpo a cuerpo de un modelo con su propio momento de impacto (p. ej. el palazo del Sepulturero):
+    // los destellos y el daño esperan a que el arma llegue.
+    const strikeWait=model&&!event.trigger&&model.action?.type==='melee'?model.release?.melee||0:0;
+    if(strikeWait)time+=strikeWait;
     const ranged=travel>1.1&&!['heal','cleanse','dash','slash'].includes(event.effect);
     // Proyectil visible: más lento, con halo y estela, del color de su elemento.
     const flight=ranged?Math.min(620,200+travel*55):65;
@@ -3777,6 +3781,7 @@ void main(){
           burst:true,origin:p,angle,wide:event.effect==='blast'?.58:.31,high:['heal','cleanse'].includes(event.effect)?.85:.57});
       }
     }
+    return strikeWait;
   }
   let firstShown=false,loading=null,waitFrames=0;
   function draw(now){

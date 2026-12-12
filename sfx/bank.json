@@ -77,5 +77,6 @@
 "amb_arcane": 1,
 "cast_fire": 2,
 "cast_ice": 2,
-"cast_lightning": 2
+"cast_lightning": 2,
+"ice_shard": 2
 }

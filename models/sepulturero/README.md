@@ -5,3 +5,4 @@
 - `sepulturero.glb`: optimizado con `tools/meshy/enemigo.mjs` (textura 512 px webp, ojos como brillo, meshopt).
 - Pala: `pala.glb` (824 triángulos, 12 + 15 créditos: imagen `01a26538-edee-71ad-ac9f-6105124556ef` a partir de la referencia del Sepulturero, 3D `01a26539-6a2f-76b2-ac91-b6e8efd3ad18`), optimizada con `tools/meshy/props.mjs` y pegada a la mano derecha (`shovelGear`).
 - Reposo de pie (12/12/2026, 3 créditos): catálogo 252 Idle 12, animate `01a26756-8ec6-7700-9639-3812f390a89a` (sustituye al clip `idle` con `tools/meshy/idle.mjs`).
+- Invocar (12/12/2026, 3 créditos): catálogo 130 Mage Spell Cast 1 (brazos abiertos), animate `01a2681a-fadc-73e6-9de9-7a15bff987d4`; clip `summon` añadido con `tools/meshy/clips.mjs`, para Exhumar y Enterrar. El palazo suelta el daño a los 520 ms (`moves.melee`).

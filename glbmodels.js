@@ -516,7 +516,12 @@ function shovelGear(){
 /** El Sepulturero: grande (jefe), golpe pesado a dos manos con la pala. */
 function meshyGravedigger(data){
   const shovel=shovelGear();
+  // Palazo: la pala toca abajo a los 1,62 s del clip; el tramo se acelera para que llegue a los 520 ms, y el daño
+  // se muestra entonces (isometric.js espera `release.melee`), no al empezar a levantar la pala.
   return riggedCharacter(data,{size:1.75,head:1.8,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
+    // Exhumar y Enterrar (poderes: acciones push/cast): brazos abiertos (catálogo 130, clip `summon`).
+    moves:{melee:{clip:'attack',from:.35,release:1.62,to:1.83,at:520},
+      push:{clip:'summon',from:.6,release:1.46,to:2.3,at:420},cast:{clip:'summon',from:.6,release:1.46,to:2.3,at:420}},
     gear:shovel?{RightHand:[shovel,[0,.06,0],[Math.PI,0,0]]}:{}});
 }
 /** Arco del arquero esqueleto (models/arquero_esqueleto/arco.glb), con el pivote en la empuñadura (mitad del arco). */

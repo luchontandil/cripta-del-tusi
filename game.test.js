@@ -1285,10 +1285,13 @@ test('vampirismo: el héroe recupera un % del daño que hace; pulir sube un tier
   hero.stats.leech=5;hero.hp=10;
   foe.pos=hero.pos-1;foe.hp=foe.max=200;foe.resist={};
   s.turn=s.units.indexOf(hero);s.ap=6;
+  const seq=s.seq;
   for(let i=0;i<3;i++){try{act(s,'p0',{type:'skill',skill:0,pos:foe.pos},rng);}catch{}}
-  const dealt=200-foe.hp;
-  assert.ok(dealt>0);
-  assert.equal(hero.hp,10+Math.floor(dealt*.05),'cura '+Math.floor(dealt*.05)+' de '+dealt);
+  // Cada golpe cura su 5 %, redondeado y con mínimo 1.
+  const hits=s.events.filter(e=>e.seq>seq&&e.kind==='damage'&&e.unit===foe.id&&e.amount>0).map(e=>e.amount);
+  assert.ok(hits.length>0);
+  const expected=hits.reduce((t,d)=>t+Math.max(1,Math.round(d*.05)),0);
+  assert.equal(hero.hp,Math.min(hero.max,10+expected),'cura '+expected+' de '+hits.join('+'));
   // Pulir
   const item={id:900,kind:'gear',slot:'ring',base:'Anillo de obsidiana',grade:1,ilvl:6,sockets:0,runes:[],
     affixes:[{type:'prefix',stat:'fire',tier:2,tiers:8,value:2,label:'Ardiente'},{type:'suffix',stat:'critical',tier:6,tiers:6,value:20,label:'del Apocalipsis'}]};
@@ -2562,4 +2565,13 @@ test('mapas hechos a mano: 20 por acto (10 normales, 6 de élite y 4 de jefe), c
     assert.match(s.customMap?.id||'',/^base2m/);
     assert.equal(s.biome,'crypt');
   }finally{setBaseMapChance(0);}
+});
+
+test('Vampirismo: un % de cada golpe, mínimo 1 PV',()=>{
+  const s=battle('guardia');
+  const a=s.units.find(u=>!u.enemy),f=s.units.find(u=>u.enemy);
+  a.stats.leech=2;a.hp=10;f.hp=f.max=999;f.stats.ward=0;f.resist={};f.effects={};
+  hit(s,a,f,10);assert.equal(a.hp,11,'10 de daño al 2 % → mínimo 1');
+  a.stats.leech=10;hit(s,a,f,35);assert.equal(a.hp,15,'35 al 10 % → 3,5 → 4');
+  a.hp=a.max;hit(s,a,f,10);assert.equal(a.hp,a.max,'con la vida llena no pasa del máximo');
 });

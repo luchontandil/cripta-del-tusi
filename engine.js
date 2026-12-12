@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=305';
+import {builtinMaps} from './maps.js?v=306';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -371,7 +371,7 @@ export const affixes={
     reach:[[3,1,1,'del Vigía'],[9,2,2,'del Horizonte']],
     movement:[[1,1,1,'de la Liebre'],[7,2,2,'del Viento']],
     action:[[3,1,1,'del Erudito']],
-    // Vampirismo «omni»: recupera un % de todo el daño que haces (cualquier tipo). Solo en armas.
+    // Vampirismo «omni»: cada golpe que haga daño cura su %, con mínimo de 1 PV (cualquier tipo). Solo en armas.
     leech:[[2,1,1,'del Murciélago'],[6,2,2,'de la Sanguijuela'],[11,3,3,'del Vampiro'],[16,4,4,'del Strigoi'],[21,5,5,'del Nosferatu']]
   }
 };
@@ -1746,15 +1746,11 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
   if(s.lab?.immortal&&!target.enemy&&target.hp<=0)target.hp=1;
   if(target.hp>0)target.lastHit=damage;
   emit(s,{kind,unit:target.id,pos:target.pos,from:actor.pos,amount:damage,critical,element});
-  // Vampirismo de los héroes: se acumula la fracción y se cura en puntos enteros.
+  // Vampirismo de los héroes: un % de cada golpe, redondeado y con mínimo de 1 PV por golpe que haga daño.
   const leech=!actor.enemy&&kind==='damage'&&actor!==target?actor.stats?.leech||0:0;
   if(leech>0&&damage>0&&alive(actor)){
-    actor.leechPool=(actor.leechPool||0)+damage*leech/100;
-    const heal=Math.min(actor.max-actor.hp,rotHeal(actor,Math.floor(actor.leechPool)));
-    if(Math.floor(actor.leechPool)>=1){
-      actor.leechPool-=Math.floor(actor.leechPool);
-      if(heal>0){actor.hp+=heal;emit(s,{kind:'heal',unit:actor.id,from:actor.pos,pos:actor.pos,amount:heal});note(s,actor.name+' recupera '+heal+' PV por vampirismo.');}
-    }
+    const heal=Math.min(actor.max-actor.hp,rotHeal(actor,Math.max(1,Math.round(damage*leech/100))));
+    if(heal>0){actor.hp+=heal;emit(s,{kind:'heal',unit:actor.id,from:actor.pos,pos:actor.pos,amount:heal});note(s,actor.name+' recupera '+heal+' PV por vampirismo.');}
   }
   note(s,actor.name+' → '+target.name+' · −'+damage+' PV'+(extra?' (+'+extra+' vulnerabilidad)':'')+(critical?' · crítico':''));
   // Refracción (gólem de cristal): devuelve parte del daño mágico (hechizos, no golpes de arma) a quien lo lanzó.

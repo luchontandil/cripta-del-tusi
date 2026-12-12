@@ -74,5 +74,8 @@
 "anvil": 2,
 "card": 2,
 "amb_graveyard": 1,
-"amb_arcane": 1
+"amb_arcane": 1,
+"cast_fire": 2,
+"cast_ice": 2,
+"cast_lightning": 2
 }

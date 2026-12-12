@@ -118,3 +118,4 @@ Los marcados *(IA)* se generaron con la IA de Soundza.
 - `arcane`, `armor`, `arrow`, `blast`, `bones`, `cleanse`, `click`, `coins`, `dash`, `die_hero`, `die_monster`, `door`, `el_fire`, `el_ice`, `el_lightning`, `el_shadow`, `equip`, `glyph`, `heal`, `hurt_hero`, `levelup`, `loot`, `lose`, `page`, `push`, `shield`, `slow`, `step_wet`, `swing`, `thud`, `v_bat`, `v_boss`, `v_ghost`, `v_skeleton`, `v_slime`, `v_worm`, `venom`, `win` ← rehechos *(IA)* el 12-12-2026
 - `music_graveyard.ogg`, `music_crypt.ogg`, `music_arcane.ogg` (dark synth y techno) ← música de cada acto, bucles generados con la IA de Soundza *(IA)*
 - `music_menu.ogg` (dark synth techno) ← música del menú, bucle generado con la IA de Soundza *(IA)*
+- `cast_fire_1-2`, `cast_ice_1-2`, `cast_lightning_1-2`, `arcane_1-2`, `el_fire_1-2`, `el_lightning_1-2` ← hechizos del Mago, rehechos *(IA)*

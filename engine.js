@@ -2874,7 +2874,7 @@ function bossPower(s,boss,heroes,rng){
         s.units=s.units.filter(u=>!made.includes(u));
         s.units.splice(s.units.indexOf(boss)+1,0,...made);
         s.turn=s.units.indexOf(boss);
-        emit(s,{kind:'spell',effect:'slow',actor:boss.id,from:boss.pos,pos:boss.pos,area:made.map(u=>u.pos)});
+        emit(s,{kind:'spell',effect:'slow',name:'Grito de huesos',actor:boss.id,from:boss.pos,pos:boss.pos,area:made.map(u=>u.pos)});
         note(s,'Grito de huesos: los esqueletos se lanzan al ataque.');
       }
     }

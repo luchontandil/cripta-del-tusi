@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=285';
-import {teamTint} from './engine.js?v=285';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=285';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=286';
+import {teamTint} from './engine.js?v=286';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=286';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -3694,7 +3694,7 @@ void main(){
   const magePoses={'Témpano':'bolt','Chispa':'bolt','Llamilla':'bolt','Misil mágico':'bolt','Escarcha':'wave',
     'Glaciación':'area','Trueno':'area','Rayo en cadena':'area','Bola de fuego':'area','Meteorito':'area','Tierra quemada':'area',
     'Invierno gélido':'storm','Tormenta':'storm','Carga mágica':'gather'};
-  const poseLength={draw:620,sky:680,toss:460,focus:760,thrust:480,throw:560,slam:620,sweep:560,raise:820,guard:760,hop:420,
+  const poseLength={shout:1500,draw:620,sky:680,toss:460,focus:760,thrust:480,throw:560,slam:620,sweep:560,raise:820,guard:760,hop:420,
     combo:480,stab:520,heavy:560,spin:700,bomb:460,kneel:800,dash:420,bolt:620,wave:760,area:620,storm:820,gather:760};
   /** Qué animación hace el que actúa, según el efecto y quién es. */
   function actionFor(unit,effect){
@@ -3738,7 +3738,9 @@ void main(){
       // El Ninja solo tiene poses propias con el modelo de Meshy (model.release las trae); el procedural usa melee/dash.
       // Lo mismo con el Mago (magePoses): el procedural sigue con su pose 'cast'.
       const ninja=model.unit.classId==='sombra'&&ninjaPoses[event.name]||model.unit.classId==='mago'&&magePoses[event.name];
-      const pose=model.unit.classId==='guardia'&&spearPoses[event.name]||model.unit.classId==='tirador'&&bowPoses[event.name]||
+      // Rey Osario: el Grito de huesos usa su clip de grito (shout).
+      const pose=model.unit.look==='skeletonking'&&event.name==='Grito de huesos'&&'shout'||
+        model.unit.classId==='guardia'&&spearPoses[event.name]||model.unit.classId==='tirador'&&bowPoses[event.name]||
         (ninja&&model.release?.[ninja]!=null?ninja:null);
       model.action={type:pose||actionFor(model.unit,event.effect),start:time,
         dur:pose==='charge'?260+travel*80:pose==='leap'?LEAP+200:pose?poseLength[pose]:null};

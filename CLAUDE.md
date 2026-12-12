@@ -122,8 +122,14 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
 - Venenos de héroe: 2 de base × (1 + % de daño caótico).
 - Actos de 8/10/12 pisos (30 en total). Normal → mejora de habilidad; jefe intermedio («élite») y jefe → 3
   habilidades nuevas. Los jefes **ya no usan glifos** (el código de glifos sigue, sin uso).
-- **Actos nuevos** (plan en `docs/actos.md`): Cementerio → Cripta → Santuario arcano. La Jungla y el Infierno se
-  eliminaron; mientras tanto los tres actos usan la cripta y su fauna (`actBiomes`, `fauna`, `actBosses`, provisional).
+- **Actos** (`docs/actos.md`, hechos los tres): Cementerio (`graveyard`) → Cripta (`crypt`) → Santuario arcano (`arcane`),
+  cada uno con su fauna, sus jefes (`actBiomes`, `fauna`, `actBosses`) y sus modelos de Meshy. La Jungla y el Infierno se
+  eliminaron. **Santuario arcano**: plataformas de piedra gris clara flotando en un vacío negro con estrellas (contorno
+  `platforms`; ese vacío no tapa la vista). Nada de runas de teletransporte ni glifos en el suelo: el usuario no los quiere.
+- **Tamaño de los modelos según rareza** (`glbmodels.js`): normales ~1,2–1,3, élites ~1,6, jefe intermedio ~1,75–1,9 y
+  jefe final ~2–2,15.
+- **Reposos (idle) de los humanoides: de pie y quietos**, distintos para cada uno, sin girar ni agacharse (antes de elegir
+  uno del catálogo de Meshy, mira su GIF).
 
 ### Checklist para una habilidad nueva
 1. Tupla en `classes.<id>.skills` (engine.js) y mecánica en `applySkill`/rama de `act`.
@@ -149,9 +155,9 @@ Referencias: ~1,6–2,6 de daño por PA a un objetivo; área/control ~1,2–1,6.
 | `mistico` | Paladín (antes Clérigo) | Kit antiguo (8). Pendiente; su ilustración es de paladín. |
 | `sombra` | Ninja | 15 habilidades nuevas (combo, sangrado, invisibilidad), iconos y efectos. Equilibrado sobre el papel; falta probarlo. |
 
-Backlog conocido: habilidades nuevas del Paladín; animaciones de lanzamiento del Mago; nuevo poder para el **Oráculo de Ceniza** (sin glifos
-se quedó solo con su ataque); repasar recargas de todas las habilidades; tilesets de jungla, raíces y huesos;
-Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
+Backlog conocido: habilidades nuevas del Paladín; animaciones de lanzamiento del Mago; probar en partida los jefes y enemigos del
+Santuario arcano y revisar las animaciones de sus modelos; iconos de las habilidades enemigas; reposo de pie para el Ninja;
+repasar recargas de todas las habilidades; Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 
 ## 5. Estética (canon actual)
 
@@ -182,7 +188,8 @@ Amazona (aplazada); legendarios; borrar cuentas de prueba Ana/Bob.
 - Cuadrícula **4×4** de casillas de 32×32 (128×128; vale cualquier múltiplo manteniendo la cuadrícula).
 - Filas 1–3: **12 suelos**, la misma losa de **más sana (1) a más destruida (12)**; salen con peso decreciente
   (`FLOOR_WEIGHTS`) y giradas al azar. Fila 4: 4 paredes de ladrillo.
-- Vista cenital, sin luces ni sombras pintadas, bordes que encajen. Biomas con archivo: `crypt` (luego `graveyard` y `arcane`).
+- Vista cenital, sin luces ni sombras pintadas, bordes que encajen. Biomas: `crypt` usa este tileset; `graveyard` y
+  `arcane` pintan el suelo con texturas continuas (`tiles/graveyard_*.jpg`, `tiles/arcane_floor.jpg`: 4×4 losas lisas).
 - `props.png`: 64×64, gris neutro, repetible; se tiñe con el color de cada pieza de los obstáculos.
 - Los generadores de prueba eran scripts de Python/PIL; el usuario mejorará los PNG con IA y los reemplazará.
 

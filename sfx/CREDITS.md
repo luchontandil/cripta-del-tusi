@@ -243,3 +243,4 @@ Los marcados *(IA)* se generaron con la IA de Soundza.
 - `trap_1.ogg`, `trap_2.ogg` ← estacas de hierro *(IA)*
 - `turn_1.ogg` ← campana grave en una cripta *(IA)*
 - `thrust_1`, `leap_1`, `pull_1`, `buff_1`, `guard_1`, `smoke_1`, `curse_1`, `snare_1`, `storm_1`, `eclipse_1`, `fury_1` ← habilidades *(IA)*
+- `v_zombie_1-2`, `v_ghoul_1-2`, `v_crow_1-2`, `v_wraith_1`, `v_necro_1`, `v_gravedigger_1`, `v_mourner_1`, `v_oracle_1`, `v_umbral_1` ← voces *(IA)*

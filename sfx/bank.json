@@ -61,5 +61,14 @@
 "snare": 1,
 "storm": 1,
 "eclipse": 1,
-"fury": 1
+"fury": 1,
+"v_zombie": 2,
+"v_ghoul": 2,
+"v_crow": 2,
+"v_wraith": 1,
+"v_necro": 1,
+"v_gravedigger": 1,
+"v_mourner": 1,
+"v_oracle": 1,
+"v_umbral": 1
 }

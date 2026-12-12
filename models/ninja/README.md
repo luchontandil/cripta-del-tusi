@@ -19,3 +19,4 @@
   en el mismo milisegundo que sus efectos (N_HIT, salida del shuriken/kunai/bomba). Las dagas son las del procedural
   (`ninjaDagger` de models3d.js), una en cada mano, en agarre invertido. La tela morada toma el color del jugador en
   multijugador (`tintTexture` con la banda `TINT_PURPLE`).
+- Reposo de pie (12/12/2026, 3 créditos): catálogo 0 Idle, animate `01a267d7-51cd-77bb-9932-d587d942bcb3`; sustituye al clip `idle` (antes 250 Idle 10, agachado) con `idle.mjs`.

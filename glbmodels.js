@@ -484,7 +484,9 @@ function meshySkeletonArcher(data){
 }
 const builders={bat:meshyBat,skelarcher:meshySkeletonArcher,
   necro:data=>riggedCharacter(data,{size:1.3,head:1.35,speeds:{walk:1.2,attack:1.5,hit:1.6,death:2.2},drift:{hit:.3,attack:.2}}),
-  skeletonking:data=>riggedCharacter(data,{size:2,head:2.05,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}}),
+  // Grito de huesos: un tramo del clip `shout` (dura 7 s; se usa de 0,3 a 2,8 s, acelerado).
+  skeletonking:data=>riggedCharacter(data,{size:2,head:2.05,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
+    moves:{shout:{clip:'shout',from:.3,release:1.5,to:2.8,at:700}}}),
   skull:data=>meshyFloater(data,{size:.75,hover:.45,sway:.12}),
   slime:data=>meshyFloater(data,{size:.85,sway:.04}),
   slimelet:data=>meshyFloater(data,{size:.55,sway:.04}),

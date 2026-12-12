@@ -1,5 +1,5 @@
 // Sonido del juego: efectos, ambiente por acto y música de fondo.
-import {icon} from './icons.js?v=295';
+import {icon} from './icons.js?v=296';
 export function setupSfx(button){
   let context,master;
   let muted=false;
@@ -71,7 +71,7 @@ export function setupSfx(button){
   }
   // Música de cada acto: bucles sin corte por Web Audio (el <audio> deja un hueco al repetir).
   // Sin acto (portada, sala) suena la pista general. LOOPS: duración exacta del bucle en segundos.
-  const LOOPS={music_menu:39.629,music_graveyard:20.211,music_crypt:26.182,music_arcane:24.407};
+  const LOOPS={music_menu:26.181,music_graveyard:24.407,music_crypt:26.182,music_arcane:24.407};
   let actKey='music_menu',actTrack=null;   // empieza con la del menú
   function stopAct(){
     if(!actTrack)return;
@@ -121,7 +121,7 @@ export function setupSfx(button){
   // ── Banco de sonidos (OpenGameArt CC0 + Little Robot Sound Factory CC-BY 3.0; ver sfx/CREDITS.md) ──
   // Cada clave tiene varias variantes; se elige una al azar con un ligero cambio de tono.
   const base=new URL('./sfx/',import.meta.url);
-  const SFX_VERSION='18';   // súbelo al cambiar archivos del banco
+  const SFX_VERSION='20';   // súbelo al cambiar archivos del banco
   const diag={decoded:0,failed:0,lastError:''};
   let bank=null,bankLoading=null;
   const buffers=new Map();
@@ -287,7 +287,7 @@ export function setupSfx(button){
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){menu.hidden=true;reflect();anchor.focus();}});
   document.addEventListener('click',event=>{
     const control=event.target.closest?.('button, summary');
-    if(control&&!buttons.includes(control)&&!control.closest('#board')&&!control.disabled)play('click');
+    if(control&&!buttons.includes(control)&&!control.closest('#board')&&!control.disabled)play('click',{exact:true,file:'click_1',volume:.8});   // siempre el mismo clic, sin variar el tono
   },true);
   play.attach=b=>{attach(b);reflect();};
   play.music=key=>actMusic(key||'');

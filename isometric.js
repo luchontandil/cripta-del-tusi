@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=313';
-import {teamTint} from './engine.js?v=313';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=313';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=314';
+import {teamTint} from './engine.js?v=314';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=314';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -57,6 +57,21 @@ const biomeFog={crypt:'#07060d',roots:'#0d1412',bones:'#12110e',arcane:'#020206'
 const overlayColors={walk:'#62d68e',cast:'#9484b8',aim:'#e9c48a',route:'#bfe6f2',area:'#ff8a4a',blocked:'#b06070',damage:'#ea6a50',poison:'#9abe56',slow:'#9a86ff',seal:'#c46cff',meteor:'#ff9a4a',foe:'#c97a6e',guard:'#d8c27a',snare:'#8fe3ff',snareToxic:'#a6d64a'};
 const ink='#121423';
 const flatTile=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+/** Textura de sombra de contacto: mancha redonda negra que se difumina hacia el borde (64 px, compartida). */
+let blobTex=null;
+const blobMats=new Map();
+/**
+ * Sombra barata bajo un adorno: un cuadrado plano con la mancha difusa, sin luces ni mapas de sombra (lo que cuesta es
+ * solo un plano transparente). `opacity` ya viene rebajada por la niebla; los materiales se comparten por opacidad.
+ */
+function blobShadow(parent,x,z,sx,sz,opacity){
+  if(opacity<.02)return null;
+  if(!blobTex){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);
+    r.addColorStop(0,'rgba(0,0,0,1)');r.addColorStop(.45,'rgba(0,0,0,.7)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,64,64);blobTex=new T.CanvasTexture(c);}
+  const key=Math.round(opacity*20);
+  if(!blobMats.has(key))blobMats.set(key,new T.MeshBasicMaterial({map:blobTex,color:'#000',transparent:true,opacity:key/20,depthWrite:false}));
+  const m=new T.Mesh(flatTile,blobMats.get(key));m.position.set(x,.006,z);m.scale.set(sx,1,sz);m.renderOrder=2;parent.add(m);return m;
+}
 const waterGeometry=new T.PlaneGeometry(1,1,6,6).rotateX(-Math.PI/2);
 let waterMaterial=null;
 /** Agua animada: olas suaves, reflejos y espuma en los bordes de la casilla. */
@@ -360,7 +375,9 @@ function buildOpenGround(stage,state,info,mode){
       sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;')
         .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;uniform vec3 fadeColor;uniform float fadeFrom,fadeTo;')
-        .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fadeColor,smoothstep(fadeFrom,fadeTo,length(vWorld.xz)));');
+        // Misma niebla baja que los adornos de fuera (fadeMaterial de glbmodels.js): si el suelo no la llevara, las lápidas
+        // se verían más claras que la hierba que las rodea.
+        .replace('#include <dithering_fragment>','#include <dithering_fragment>\nfloat dist=length(vWorld.xz);float low=smoothstep(fadeFrom*1.3,fadeFrom*1.7,dist)*.6;\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fadeColor,max(smoothstep(fadeFrom,fadeTo,dist),low));');
     };
     return mat;
   };
@@ -381,12 +398,12 @@ function buildOpenGround(stage,state,info,mode){
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(idx);geo.computeVertexNormals();
-  const board=new T.Mesh(geo,fadeToFog(new T.MeshStandardMaterial({map:tex,transparent:true,roughness:.96,metalness:0}),radius*.75,radius+7));
+  const board=new T.Mesh(geo,fadeToFog(new T.MeshStandardMaterial({map:tex,transparent:true,roughness:.96,metalness:0}),radius*.8,radius+9));
   board.receiveShadow=true;board.renderOrder=1;stage.add(board);
   // Terreno de fuera: la misma hierba repetida (misma escala, 3 casillas por imagen), un pelo por debajo.
   const outer=new T.MeshStandardMaterial({map:groundRepeat(info.textures.grass),roughness:1,metalness:0});
   outer.map=outer.map.clone();outer.map.repeat.set(40,40);outer.map.needsUpdate=true;
-  fadeToFog(outer,radius*.75,radius+7);
+  fadeToFog(outer,radius*.8,radius+9);  // misma niebla que los adornos de fuera (si no, parecen flotar)
   // Con un agujero en cada fosa (casillas de agua del cementerio), para que se vea el hoyo de la tumba, que baja del suelo.
   const outline=new T.Shape([new T.Vector2(-60,-60),new T.Vector2(60,-60),new T.Vector2(60,60),new T.Vector2(-60,60)]);
   for(const p of water){const cx=p%w-(w-1)/2,cz=Math.floor(p/w)-(h-1)/2;
@@ -415,6 +432,11 @@ function buildOpenGround(stage,state,info,mode){
   const place=(pick,x,z,rot,scale=1,tilt=0)=>{
     const g=new T.Group();g.position.set(x,0,z);g.rotation.set(tilt,rot,0);g.scale.setScalar(scale);stage.add(g);
     const model=glbProp(pick,fog);
+    // Sombra de contacto (barata), algo más ancha que la base y desplazada hacia donde cae la luz; se apaga con la niebla.
+    const shade=(1-Math.min(1,Math.max(0,(Math.hypot(x,z)-fog.from)/(fog.to-fog.from))))*.6;
+    let [fx,fz]={arbol:[1.6,1.6],panteon:[3,3.4],valla:[1.4,.5],arbusto:[1.1,1],banco:[1.2,.6],tronco:[1.3,.6]}[pick]||[.8,.6];
+    if(Math.abs(Math.sin(rot))>.7)[fx,fz]=[fz,fx];
+    blobShadow(stage,x-.12*scale,z-.1*scale,fx*scale,fz*scale,shade);
     if(model){g.add(model);return;}
     const d=Math.hypot(x,z);
     const add=(shape,color,px,py,pz,sx,sy,sz)=>piece(g,shape,tone(color,d),px,py,pz,sx,sy,sz);
@@ -505,11 +527,16 @@ function buildOpenGround(stage,state,info,mode){
   const vg=veil.getContext('2d'),grd=vg.createRadialGradient(64,64,0,64,64,64);
   grd.addColorStop(0,'rgba(235,240,232,.55)');grd.addColorStop(1,'rgba(235,240,232,0)');vg.fillStyle=grd;vg.fillRect(0,0,128,128);
   const veilTex=new T.CanvasTexture(veil),veils=[];
+  // Cada banco son 3 capas apiladas (a ras de suelo, a media altura y más arriba, cada vez más tenues y algo más pequeñas):
+  // así la niebla tiene altura y se traga el pie de los troncos poco a poco, sin un corte recto que los haga flotar.
+  const layers=[[.02,1,1],[.3,.6,.9],[.65,.35,.8]];
   for(let i=0;i<14;i++){
-    const a=i/14*Math.PI*2,r=radius*1.15+random(state.mapSeed,i+2000)*3;
-    const m=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:veilTex,transparent:true,depthWrite:false,opacity:.3}));
-    const s=2.2+random(state.mapSeed,i+2100)*2;m.scale.set(s*1.6,1,s);m.position.set(Math.cos(a)*r,.08+random(state.mapSeed,i+2200)*.2,Math.sin(a)*r);
-    m.renderOrder=3;m.userData={x:m.position.x,z:m.position.z,phase:i*1.7};stage.add(m);veils.push(m);
+    const a=i/14*Math.PI*2,r=radius*1.15+random(state.mapSeed,i+2000)*3,s=2.2+random(state.mapSeed,i+2100)*2;
+    layers.forEach(([y,k,size],j)=>{
+      const m=new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:veilTex,transparent:true,depthWrite:false,opacity:.3*k}));
+      m.scale.set(s*1.6*size,1,s*size);m.position.set(Math.cos(a)*r,y,Math.sin(a)*r);
+      m.renderOrder=3;m.userData={x:m.position.x,z:m.position.z,phase:i*1.7+j*.9,k};stage.add(m);veils.push(m);
+    });
   }
   return veils;
 }
@@ -3902,9 +3929,9 @@ void main(){
       light.intensity=reduced?14:12.5+Math.sin(now*.011+index*2.1)*1.6+Math.sin(now*.027+index)*1.1;
     }
     for(const veil of fogVeils){                      // niebla baja que se mece despacio
-      const {x,z,phase}=veil.userData;
+      const {x,z,phase,k=1}=veil.userData;
       veil.position.x=x+Math.sin(now*.00012+phase)*.6;veil.position.z=z+Math.cos(now*.0001+phase)*.4;
-      veil.material.opacity=reduced?.28:.26+Math.sin(now*.0004+phase)*.08;
+      veil.material.opacity=k*(reduced?.28:.26+Math.sin(now*.0004+phase)*.08);
     }
     for(const puff of [...gasPuffs,...rotGroup.children]){
       // Cada voluta sube despacio, se ensancha y se desvanece; luego vuelve a nacer en la rejilla.

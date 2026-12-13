@@ -683,9 +683,11 @@ export function fadeMaterial(mat,fog){
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;')
       .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWorld=(modelMatrix*vec4(transformed,1.)).xyz;');
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWorld;uniform vec3 fadeColor;uniform float fadeFrom,fadeTo;')
-      .replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fadeColor,smoothstep(fadeFrom,fadeTo,length(vWorld.xz)));');
+      // Además de la niebla por distancia, niebla baja: lo que queda cerca del suelo y fuera del tablero se funde algo más
+      // (como los bancos de niebla), para que lápidas y vallas no destaquen encima de ella como si estuvieran delante.
+      .replace('#include <dithering_fragment>','#include <dithering_fragment>\nfloat dist=length(vWorld.xz);float low=(1.-smoothstep(0.,.9,vWorld.y))*smoothstep(fadeFrom*1.3,fadeFrom*1.7,dist)*.6;\ngl_FragColor.rgb=mix(gl_FragColor.rgb,fadeColor,max(smoothstep(fadeFrom,fadeTo,dist),low));');
   };
-  m.customProgramCacheKey=()=>'fade';
+  m.customProgramCacheKey=()=>'fade2';
   fadeCache.set(key,m);return m;
 }
 /**

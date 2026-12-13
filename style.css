@@ -2065,3 +2065,16 @@ body.in-forge .shop-footer{margin-bottom:auto}
   body.in-forge .forge-bar-hint{display:none}
 }
 .event-hint{color:var(--faint);font-size:.78rem}
+/* Mapa de actos: iconos más grandes y gruesos, y cada tipo de sala con su tinte de fondo. */
+.route-node .icon{width:34px;height:34px}
+.route-node .icon svg,.legend-item .icon svg{stroke-width:1.9}
+.route-node.kind-boss .icon{width:42px;height:42px}
+.route-map .route-node.kind-combat{background:radial-gradient(circle at 50% 35%,#2c2620,#120e0c)}
+.route-map .route-node.kind-elite{background:radial-gradient(circle at 50% 35%,#3a1a1e,#140809)}
+.route-map .route-node.kind-event{background:radial-gradient(circle at 50% 35%,#16283a,#080e16)}
+.route-map .route-node.kind-boss{background:radial-gradient(circle at 50% 35%,#3a2c12,#140e06)}
+.route-map .route-node.kind-shop{background:radial-gradient(circle at 50% 35%,#341a2e,#12080f)}
+.route-map .route-node.kind-forge{background:radial-gradient(circle at 50% 35%,#3a2214,#140b06)}
+.route-map .route-node.voted{background:#3a2a10}
+.route-map .route-node .icon{filter:drop-shadow(0 1px 0 #000)}
+.legend-item .icon{width:18px;height:18px}

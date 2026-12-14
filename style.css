@@ -2078,3 +2078,10 @@ body.in-forge .shop-footer{margin-bottom:auto}
 .route-map .route-node.voted{background:#3a2a10}
 .route-map .route-node .icon{filter:drop-shadow(0 1px 0 #000)}
 .legend-item .icon{width:18px;height:18px}
+
+/* Iconos de Meshy del mapa: imagen con transparencia, un poco más grande que los SVG. */
+.map-icon{object-fit:contain;image-rendering:auto;filter:drop-shadow(0 2px 2px #000c)}
+.route-node .map-icon{width:44px;height:44px}
+.route-node.kind-boss .map-icon{width:56px;height:56px}
+.tip-node .map-icon{width:28px;height:28px}
+.legend-item .map-icon{width:20px;height:20px}

@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=315';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=315';
-import {setupSfx} from './music.js?v=315';
-import {icon} from './icons.js?v=315';
-import {openMapEditor} from './mapeditor.js?v=315';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=316';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=316';
+import {setupSfx} from './music.js?v=316';
+import {icon} from './icons.js?v=316';
+import {openMapEditor} from './mapeditor.js?v=316';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=315').then(({createIso})=>{
+import('./isometric.js?v=316').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=315',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=316',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -2162,6 +2162,13 @@ function updateGameOver(){
 }
 // Iconos propios del mapa (icons.js): espadas cruzadas, calavera con cuernos, libro, calavera coronada, bolsa y yunque.
 const nodeIcons={combat:'mapCombat',elite:'mapElite',event:'mapEvent',boss:'mapBoss',shop:'mapShop',forge:'mapForge'};
+/** Icono de un tipo de sala del mapa: dibujo de Meshy (tiles/mapicons/<tipo>.png); si no hay, el SVG de icons.js. */
+const mapIconKinds=['combat','elite','event','boss','shop','forge'];
+function mapIcon(kind){
+  if(!mapIconKinds.includes(kind))return icon(nodeIcons[kind]);
+  const img=document.createElement('img');img.className='icon map-icon';img.alt='';img.draggable=false;
+  img.src='tiles/mapicons/'+kind+'.png?v=316';return img;
+}
 /** Retratos pequeños de quienes votaron una opción. */
 function voters(option){
   const votes=state.vote?.votes||{};
@@ -2231,7 +2238,7 @@ function renderMap(box){
     const option=options.indexOf(node.id);
     const visited=path.includes(node.id);
     const closed=!visited&&!reachable.has(node.id);
-    const b=h('button','route-node kind-'+node.kind+(visited?' visited':'')+(closed?' closed':'')+(node.id===current?' current':'')+(option>=0?' available':'')+(option>=0&&myVote===option?' voted':''),icon(nodeIcons[node.kind]));
+    const b=h('button','route-node kind-'+node.kind+(visited?' visited':'')+(closed?' closed':'')+(node.id===current?' current':'')+(option>=0?' available':'')+(option>=0&&myVote===option?' voted':''),mapIcon(node.kind));
     b.type='button';
     const p=at(node);
     b.style.left=(p.x/width*100)+'%';
@@ -2242,7 +2249,7 @@ function renderMap(box){
     b.onpointerenter=b.onfocus=()=>{
       const r=b.getBoundingClientRect();
       const info=node.boss?bosses[node.boss]:null;
-      showTip([tipHead(h('span','tip-node kind-'+node.kind,icon(nodeIcons[node.kind])),info?info.name:nodeKinds[node.kind].name,'Piso '+node.floor+(info?' · Jefe':''),null),
+      showTip([tipHead(h('span','tip-node kind-'+node.kind,mapIcon(node.kind)),info?info.name:nodeKinds[node.kind].name,'Piso '+node.floor+(info?' · Jefe':''),null),
         h('p','tip-note',info?info.powers:nodeKinds[node.kind].description),option>=0?h('p','tip-note strong','Haz clic para votar este camino.'):null].filter(Boolean),
         {left:r.left,top:r.top,bottom:r.bottom},'tip-skill');
     };
@@ -2261,7 +2268,7 @@ function renderMap(box){
     b.dataset.id=node.id;
     map.append(b);
   }
-  const legend=h('div','map-legend',...Object.entries(nodeKinds).map(([kind,info])=>h('span','legend-item kind-'+kind,icon(nodeIcons[kind]),info.name)));
+  const legend=h('div','map-legend',...Object.entries(nodeKinds).map(([kind,info])=>h('span','legend-item kind-'+kind,mapIcon(kind),info.name)));
   const actNumber=state.route.act||1;
   box.replaceChildren(h('div','journey-head',h('h3',null,icon('crown'),'Acto '+actNumber+' de '+ACTS+' · '+actNames[actNumber-1]),h('p',null,state.phase==='map'?'Cada jugador vota la siguiente sala. Cada camino cierra otros: pasa el ratón por una sala para ver lo que deja abierto. Tomaos el tiempo que necesitéis.':'Solo para consultar: el camino elegido y lo que queda por delante.')),map,legend,...(state.phase==='map'?[voteStatus()]:[]));
 }

@@ -584,10 +584,14 @@ function floaterStyle(style,body,t,{swing,walking,hurt,phase,k,base}){
   }
   return false;
 }
-function meshyFloater({scene,height},{size=1.2,hover=0,hop=false,sway=.08,style=null}={}){
+/** Bicho de Meshy sin esqueleto (flota, salta o se arrastra) animado por código. `recolor` ({tint,band}) pasa los
+ *  píxeles de ese matiz de la textura (y del brillo) a otro color: así el Limo colosal no es el limo de siempre en grande. */
+function meshyFloater({scene,height},{size=1.2,hover=0,hop=false,sway=.08,style=null,recolor=null}={}){
   const root=new T.Group(),figure=new T.Group(),body=new T.Group();root.add(figure);figure.add(body);
   const model=scene.clone();body.add(model);
-  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+    if(recolor&&o.material){o.material=o.material.clone();
+      for(const m of ['map','emissiveMap'])if(o.material[m])o.material[m]=tintTexture(o.material[m],recolor.tint,recolor.band);}}});
   const box=new T.Box3().setFromObject(scene),k=size/height;
   model.position.y=-box.min.y;figure.scale.setScalar(k);
   const base=hover/k;
@@ -651,7 +655,7 @@ const builders={bat:meshyBat,skelarcher:meshySkeletonArcher,
   skull:data=>meshyFloater(data,{size:.75,hover:.45,style:'skull'}),
   slime:data=>meshyFloater(data,{size:.85,style:'jelly'}),
   slimelet:data=>meshyFloater(data,{size:.55,style:'jelly'}),
-  slimeking:data=>meshyFloater(data,{size:1.5,style:'jelly'}),
+  slimeking:data=>meshyFloater(data,{size:1.9,style:'jelly',recolor:SLIMEKING_COLOR}),
   worm:data=>meshyFloater(data,{size:1.3,style:'worm'}),
   umbralking:data=>meshyFloater(data,{size:2.1,hover:.3,style:'wraith'}),skeleton:meshySkeleton,tirador:meshyArcher,guardia:meshyValkyrie,sombra:meshyNinja,mago:meshyMage,
   zombie:meshyZombie,ghoul:meshyGhoul,gul:meshyGul,gravedigger:meshyGravedigger,
@@ -666,6 +670,8 @@ const builders={bat:meshyBat,skelarcher:meshySkeletonArcher,
   crystalgolem:data=>riggedCharacter(data,{size:1.65,head:1.7,speeds:{walk:1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}}),
   oracle:data=>meshyFloater(data,{size:1.9,hover:.3,sway:.05}),
   archmage:data=>riggedCharacter(data,{flinch:.3,size:2.15,head:2.2,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2}})};
+/** Color del Limo colosal: su gelatina verde azulada pasa a magenta. */
+const SLIMEKING_COLOR={tint:{id:'slimeking',hex:'#e04cff',dark:'#2a0638'},band:[120,140,205,225]};
 /** Tipos que comparten modelo con otro (mismo GLB, distinto tamaño). */
 const sameModel={gul:'ghoul',slimelet:'slime',slimeking:'slime'};
 preload('zombie','./models/zombi/zombi.glb');

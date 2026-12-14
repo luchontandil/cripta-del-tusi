@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=314';
+import {builtinMaps} from './maps.js?v=315';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -1565,7 +1565,9 @@ function openFloor(s,rng,elite=false,boss=null) {
   s.layoutStyle=layout.style;
   s.walls=layout.walls;
   s.water=layout.water;
-  s.traps=layout.traps;
+  // Sin trampas en el Cementerio (acto 1) ni en el Santuario (acto 3): no pegaban ahí (13/12/2026, se sustituirán por
+  // otra cosa). Solo la Cripta las conserva; los mapas que traen ^ o g en esos actos salen sin ellas.
+  s.traps=s.act===1||s.act===3?[]:layout.traps;
   const trapCells=new Set(s.traps.map(t=>t.pos));
   const free=Array.from({length:w*s.height},(_,pos)=>pos).filter(pos=>onBoard(s,pos)&&!s.walls.includes(pos)&&!s.water.includes(pos)&&!trapCells.has(pos));
   const rightScore=pos=>(pos%w)*4-Math.abs(Math.floor(pos/w)-mid);

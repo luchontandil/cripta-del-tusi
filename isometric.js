@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=314';
-import {teamTint} from './engine.js?v=314';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=314';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=315';
+import {teamTint} from './engine.js?v=315';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=315';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -57,6 +57,11 @@ const biomeFog={crypt:'#07060d',roots:'#0d1412',bones:'#12110e',arcane:'#020206'
 const overlayColors={walk:'#62d68e',cast:'#9484b8',aim:'#e9c48a',route:'#bfe6f2',area:'#ff8a4a',blocked:'#b06070',damage:'#ea6a50',poison:'#9abe56',slow:'#9a86ff',seal:'#c46cff',meteor:'#ff9a4a',foe:'#c97a6e',guard:'#d8c27a',snare:'#8fe3ff',snareToxic:'#a6d64a'};
 const ink='#121423';
 const flatTile=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
+/** Medio lado del agujero del suelo en cada tumba abierta: algo menor que la caja del modelo (≈0,35 de medio lado a
+ *  0,8 de largo, con paredes algo inclinadas), para que no asome el fondo. */
+const GRAVE_HOLE=.31;
+/** Giro de todas las tumbas abiertas (todas miran igual, como las lápidas de fuera). */
+const GRAVE_TURN=-Math.PI/2;
 /** Textura de sombra de contacto: mancha redonda negra que se difumina hacia el borde (64 px, compartida). */
 let blobTex=null;
 const blobMats=new Map();
@@ -391,7 +396,7 @@ function buildOpenGround(stage,state,info,mode){
       idx.push(n,n+2,n+1,n,n+3,n+2);};
     // Fosas (casillas de «agua»): solo un marco alrededor del agujero de la tumba (mismo tamaño que en el plano de fuera),
     // para que el suelo pintado llegue hasta el borde del hoyo sin dejar un cuadrado de otro color.
-    if(x>=0&&x<w&&z>=0&&z<h&&water.has(z*w+x)){const q=.38;
+    if(x>=0&&x<w&&z>=0&&z<h&&water.has(z*w+x)){const q=GRAVE_HOLE;
       quad(-.5,-.5,.5,-q);quad(-.5,q,.5,.5);quad(-.5,-q,-q,q);quad(q,-q,.5,q);continue;}
     quad(-.5,-.5,.5,.5);
   }
@@ -407,7 +412,7 @@ function buildOpenGround(stage,state,info,mode){
   // Con un agujero en cada fosa (casillas de agua del cementerio), para que se vea el hoyo de la tumba, que baja del suelo.
   const outline=new T.Shape([new T.Vector2(-60,-60),new T.Vector2(60,-60),new T.Vector2(60,60),new T.Vector2(-60,60)]);
   for(const p of water){const cx=p%w-(w-1)/2,cz=Math.floor(p/w)-(h-1)/2;
-    const q=.38;  // menor que la caja de la tumba (≈0,43 de medio lado, con paredes algo inclinadas), para que no asome el fondo
+    const q=GRAVE_HOLE;
     outline.holes.push(new T.Path([new T.Vector2(cx-q,-cz-q),new T.Vector2(cx-q,-cz+q),new T.Vector2(cx+q,-cz+q),new T.Vector2(cx+q,-cz-q)]));}
   const outerGeo=new T.ShapeGeometry(outline).rotateX(-Math.PI/2);
   // ShapeGeometry da UV = coordenadas: la textura se repite cada 3 casillas, como antes (40 veces en 120).
@@ -1420,11 +1425,11 @@ export function createIso(mount,onCell){
         const dug=glbProp('tumba');
         // La fosa baja por debajo del suelo (el suelo tiene un agujero en esta casilla, ver buildOpenGround). Al fondo, tierra
         // oscura por si asoma algo por los bordes del modelo.
-        if(dug){dug.position.set(coord.x,0,coord.z);dug.rotation.y=Math.floor(random(state.mapSeed,pos+31)*4)*Math.PI/2;stage.add(dug);
+        if(dug){dug.position.set(coord.x,0,coord.z);dug.rotation.y=GRAVE_TURN;stage.add(dug);  // todas igual, en filas como en un camposanto de verdad
           const low=new T.Box3().setFromObject(dug).min.y;
           // Forro del agujero del suelo: caja de tierra oscura vista por dentro (paredes y fondo), para que por las esquinas
           // donde no llega el modelo no asome el fondo gris de la escena.
-          const depth=-low+.01,liner=new T.Mesh(new T.BoxGeometry(.77,depth,.77),new T.MeshStandardMaterial({color:'#2a2219',roughness:1,side:T.BackSide}));
+          const depth=-low+.01,liner=new T.Mesh(new T.BoxGeometry(GRAVE_HOLE*2+.01,depth,GRAVE_HOLE*2+.01),new T.MeshStandardMaterial({color:'#2a2219',roughness:1,side:T.BackSide}));
           liner.position.set(coord.x,-depth/2-.002,coord.z);stage.add(liner);}
         else{const grave=new T.Group(),along=random(state.mapSeed,pos+31)<.5;
         grave.position.set(coord.x,0,coord.z);grave.rotation.y=along?0:Math.PI/2;stage.add(grave);

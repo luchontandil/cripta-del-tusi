@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=317';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=317';
-import {setupSfx} from './music.js?v=317';
-import {icon} from './icons.js?v=317';
-import {openMapEditor} from './mapeditor.js?v=317';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=318';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=318';
+import {setupSfx} from './music.js?v=318';
+import {icon} from './icons.js?v=318';
+import {openMapEditor} from './mapeditor.js?v=318';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=317').then(({createIso})=>{
+import('./isometric.js?v=318').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=317',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=318',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1967,6 +1967,7 @@ function renderForge(box){
 const trainingDialog=el('training');
 trainingDialog.addEventListener('cancel',event=>event.preventDefault());
 function updateTraining(player,ready){
+  if(trainingDialog.dataset.mode==='event')return;   // la está usando un evento (updateEventSkillPick)
   if(!ready||!state.training||player.trained){
     if(trainingDialog.open)trainingDialog.close();
     return;
@@ -1987,6 +1988,33 @@ function updateTraining(player,ready){
     choice.append(...trainingCard(info,base,rank));
     if(skillLore[info.name])hoverTip(choice,()=>[h('p','tip-lore',skillLore[info.name])],1500,{side:true});
     return choice;
+  }));
+  hideUnit();
+  trainingDialog.showModal();
+}
+/**
+ * Eventos que dan a elegir una habilidad (el Sepulturero): abren la misma ventana que la recompensa de sala,
+ * en vez de meter las cartas en la página del libro (allí no caben y rompían el diseño en pantallas estrechas).
+ */
+function updateEventSkillPick(player){
+  const mine=state.phase==='event'?state.event?.picks?.[session.id]:null;
+  if(!player||!mine||mine.done||mine.kind!=='skill'){
+    if(trainingDialog.dataset.mode==='event'){delete trainingDialog.dataset.mode;trainingDialog.close();}
+    return;
+  }
+  if(trainingDialog.open)return;
+  trainingDialog.dataset.mode='event';
+  el('training-title').textContent=mine.prompt;
+  const unit=state.units.find(u=>u.id===player.id)||{classId:player.classId,stats:{},level:player.level};
+  el('training-choices').replaceChildren(...mine.choices.map((choice,i)=>{
+    const base=classes[player.classId].skills[choice.index];
+    const info=trainingInfo(player,unit,choice.index,0);
+    const b=actionButton('','eventPick',{choice:i});
+    b.className='training-card';
+    b.style.setProperty('--el',elementColor[info.element]||'#d5b8ff');
+    b.append(...trainingCard(info,base,0));
+    if(skillLore[info.name])hoverTip(b,()=>[h('p','tip-lore',skillLore[info.name])],1500,{side:true});
+    return b;
   }));
   hideUnit();
   trainingDialog.showModal();
@@ -2167,7 +2195,7 @@ const mapIconKinds=['combat','elite','event','boss','shop','forge'];
 function mapIcon(kind){
   if(!mapIconKinds.includes(kind))return icon(nodeIcons[kind]);
   const img=document.createElement('img');img.className='icon map-icon';img.alt='';img.draggable=false;
-  img.src='tiles/mapicons/'+kind+'.png?v=317';return img;
+  img.src='tiles/mapicons/'+kind+'.png?v=318';return img;
 }
 /** Retratos pequeños de quienes votaron una opción. */
 function voters(option){
@@ -2348,25 +2376,17 @@ function eventPicks(ev){
   const mine=ev.picks[session.id];
   const waiting=state.players.filter(p=>ev.picks[p.id]&&!ev.picks[p.id].done).map(p=>p.name);
   if(!mine||mine.done)return [h('p','event-text','Esperando a que elijan: '+waiting.join(', ')+'.')];
-  const player=state.players.find(p=>p.id===session.id);
+  // Las habilidades se eligen en la ventana de recompensas (updateEventSkillPick).
+  if(mine.kind==='skill')return [h('p','event-text',mine.prompt+' en la ventana.')];
   const choices=mine.choices.map((choice,i)=>{
-    let b;
-    if(mine.kind==='skill'){
-      const unit=state.units.find(u=>u.id===player.id)||{classId:player.classId,stats:{},level:player.level};
-      const info=trainingInfo(player,unit,choice.index,0);
-      b=h('button','training-card event-skill');
-      b.style.setProperty('--el',elementColor[info.element]||'#d5b8ff');
-      b.append(...trainingCard(info,classes[player.classId].skills[choice.index],0));
-    }else{
-      b=h('button','event-pick'+(choice.kind==='rune'?' rune':' grade'+choice.grade),h('span','event-pick-icon',itemIcon(choice)),
-        h('span','event-pick-name',choice.name),h('small',null,itemSubtitle(choice)),affixList(choice));
-    }
+    const b=h('button','event-pick'+(choice.kind==='rune'?' rune':' grade'+choice.grade),h('span','event-pick-icon',itemIcon(choice)),
+      h('span','event-pick-name',choice.name),h('small',null,itemSubtitle(choice)),affixList(choice));
     b.type='button';
     b.onclick=()=>send({type:'eventPick',choice:i});
     return b;
   });
   const skip=mine.required?null:actionButton('No elegir nada','eventPick',{choice:null});
-  return [h('p','event-text',mine.prompt+'.'),h('div','event-picks'+(mine.kind==='skill'?' skills':''),...choices),skip];
+  return [h('p','event-text',mine.prompt+'.'),h('div','event-picks',...choices),skip];
 }
 /** Sala de espera: grupo con sus colores e invitación a amigos. */
 /**
@@ -3018,6 +3038,7 @@ function render(){
   const player=state.players.find(p=>p.id===session.id);
   renderInventory(player);
   updateTraining(player,rewardReady);
+  updateEventSkillPick(player);
 }
 function endTurn(){
   if(state?.phase==='combat'&&state.units[state.turn]?.id===session?.id)send({type:'end'});

@@ -2651,3 +2651,18 @@ test('Vampirismo: un % de cada golpe, mínimo 1 PV',()=>{
   a.stats.leech=10;hit(s,a,f,35);assert.equal(a.hp,15,'35 al 10 % → 3,5 → 4');
   a.hp=a.max;hit(s,a,f,10);assert.equal(a.hp,a.max,'con la vida llena no pasa del máximo');
 });
+
+test('las nubes de Carne podrida y los humos no pasan a la sala siguiente',()=>{
+  let r=7;const seq=()=>{r=(r*16807)%2147483647;return r/2147483647;};
+  const s=create();join(s,'p0','A','guardia');act(s,'p0',{type:'start'},seq);
+  s.rotClouds=[{cells:[5],left:3,value:2}];s.smokes=[{owner:'x',cells:[6]}];
+  s.phase='reward';s.picks=['p0'];act(s,'p0',{type:'next'},seq);
+  for(let k=0;k<8&&s.phase!=='combat';k++){
+    if(s.phase==='map'){const o=Math.max(0,s.vote.options.findIndex(id=>s.route.rows.flat().find(n=>n.id===id).kind==='combat'));act(s,'p0',{type:'vote',option:o},seq);}
+    else if(s.phase==='event'&&s.event.picks)act(s,'p0',{type:'eventPick',choice:null},seq);
+    else if(s.phase==='event')act(s,'p0',{type:'vote',option:s.vote.options.length-1},seq);
+    else if(s.phase==='shop')act(s,'p0',{type:'ready'},seq);
+  }
+  assert.equal(s.phase,'combat');
+  assert.deepEqual(s.rotClouds,[]);assert.deepEqual(s.smokes,[]);
+});

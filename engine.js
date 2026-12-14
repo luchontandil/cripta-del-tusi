@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=319';
+import {builtinMaps} from './maps.js?v=320';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -1557,7 +1557,8 @@ function openFloor(s,rng,elite=false,boss=null) {
   }
   s.act=actOf(s.floor);
   s.biome=actBiomes[s.act-1];
-  s.glyphs=[];s.guardZones=[];s.snares=[];
+  // Nubes de Carne podrida y humos: son de la sala; antes pasaban a la siguiente y salía una nube sin nada debajo.
+  s.glyphs=[];s.guardZones=[];s.snares=[];s.rotClouds=[];s.smokes=[];
   const w=s.width;
   const mid=Math.floor(s.height/2);
   layout||=makeLayout(s,mapRng);

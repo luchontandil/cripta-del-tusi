@@ -1,3 +1,4 @@
+import './test-env.js';   // primero: fija CRIPTA_TEST antes de cargar store.js
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';

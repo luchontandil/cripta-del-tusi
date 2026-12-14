@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=318';
-import {teamTint} from './engine.js?v=318';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=318';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=319';
+import {teamTint} from './engine.js?v=319';
+import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=319';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -4019,7 +4019,7 @@ void main(){
       // Las animaciones de reposo se mantienen siempre (son suaves), incluso con movimiento reducido.
       const breath=Math.sin(now*.0028+model.phase);
       if(model.animate){
-        model.animate(now/1000,{gait,swing,walking:!!walk,reduced:false,phase:model.phase,hurt:!!model.hurt,dying:!!model.dying,action:at<1?act:null});
+        model.animate(now/1000,{gait,swing,walking:!!walk,reduced:false,phase:model.phase,hurt:!!model.hurt,crit:!!model.hurt?.crit,dying:!!model.dying,action:at<1?act:null});
       }else{
         const t=now/1000+model.phase;
         const idle=walk?0:1;

@@ -143,6 +143,34 @@ function makeFist(color){
   g.add(fingersM,knuckles,thumb);g.traverse(o=>{if(o.isMesh)o.castShadow=true;});
   return g;
 }
+/** Geometrías con la mano cerrada ya hechas: {geometría original → {clave → geometría}}. */
+const curlCache=new WeakMap();
+/** Cierra una mano de un rig de Meshy, que no trae huesos de dedos: dobla la malla de los dedos (lo que pesa en ese
+ *  hueso más allá de `y0`, en unidades del hueso, con Y hacia las yemas) en un arco de `angle` radianes alrededor de
+ *  su eje X, hacia el lado `sign` del eje Z (la palma), como si cada falange girase. El pulgar (x < `thumbX`) se
+ *  dobla `thumbK` veces menos. Cambia la geometría de esa copia (las posiciones pasan a float). */
+function curlHand(mesh,boneName,{y0=10,angle=3,sign=-1,zn=0,thumbX=-8,thumbK=.35}={}){
+  const bi=mesh.skeleton.bones.findIndex(b=>b.name===boneName);if(bi<0)return;
+  const key=boneName+':'+[y0,angle,sign,zn,thumbX,thumbK].join(',');
+  let byKey=curlCache.get(mesh.geometry);if(!byKey)curlCache.set(mesh.geometry,byKey=new Map());
+  if(byKey.has(key)){mesh.geometry=byKey.get(key);return;}
+  // Del espacio de la malla al del hueso en la pose de atar (bindMatrixInverse no siempre es la inversa: se calcula).
+  const toBone=mesh.bindMatrix.clone().premultiply(mesh.skeleton.boneInverses[bi]),toMesh=toBone.clone().invert();
+  const geo=mesh.geometry.clone(),src=geo.attributes.position,out=new Float32Array(src.count*3);
+  for(let i=0;i<src.count;i++){out[i*3]=src.getX(i);out[i*3+1]=src.getY(i);out[i*3+2]=src.getZ(i);}   // cuantizadas → float
+  geo.setAttribute('position',new T.BufferAttribute(out,3));
+  const pos=geo.attributes.position,si=geo.attributes.skinIndex,sw=geo.attributes.skinWeight,hand=[];let tip=0;
+  for(let i=0;i<pos.count;i++){
+    let w=0;for(let k=0;k<4;k++)if(si.getComponent(i,k)===bi)w+=sw.getComponent(i,k);
+    if(w<.5)continue;const v=new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(toBone);hand.push([i,v]);tip=Math.max(tip,v.y);
+  }
+  for(const [i,v] of hand){
+    if(v.y<=y0)continue;
+    const R=(tip-y0)/(angle*(v.x<thumbX?thumbK:1)),phi=(v.y-y0)/R,r=R-sign*(v.z-zn);   // arco: el largo del dedo se conserva
+    v.y=y0+r*Math.sin(phi);v.z=zn+sign*R-sign*r*Math.cos(phi);v.applyMatrix4(toMesh);pos.setXYZ(i,v.x,v.y,v.z);
+  }
+  geo.computeVertexNormals();byKey.set(key,geo);mesh.geometry=geo;
+}
 /** Personaje riggeado de Meshy con clips idle/walk/attack/hit/death. Un AnimationMixer elige el clip según el estado
  *  que manda isometric.js ({walking, swing, hurt, dying}); las acciones de una vez vuelven solas al bucle al acabar.
  *  `gear` pega objetos a huesos: {hueso:[objeto, posición, rotación]} en el espacio del modelo (metros).
@@ -152,22 +180,31 @@ function makeFist(color){
  *  `calm` = {clip: k}: calma los giros del tronco de ese clip y lo pone de frente (calmClip); por defecto, el reposo a 0,35. */
 /** Ritmo de los ataques de los modelos con esqueleto (1 = el de Meshy) y fracción del clip en la que golpean. */
 const ATTACK_PACE=.7,ATTACK_HIT=.45;
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.35},fists={},pace=ATTACK_PACE,flinch=1}={}){
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.35},fists={},pace=ATTACK_PACE,flinch=1,breathe=0,gearRest={},lean={},curl={},restPose={}}={}){
   // Enemigos y jefes atacan y conjuran a `pace` de su velocidad (los héroes pasan pace:1: sus efectos van sincronizados).
   moves=Object.fromEntries(Object.entries(moves).map(([k,m])=>[k,{...m,at:Math.round(m.at/pace)}]));
   const root=new T.Group(),figure=new T.Group();root.add(figure);
   const model=cloneSkinned(scene);figure.add(model);applyTint(model,tint,tintBand);
   figure.scale.setScalar(size/height);
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+  // `curl` = {hueso: opciones de curlHand}: manos cerradas (agarre de un objeto de `gear`).
+  if(Object.keys(curl).length)model.traverse(o=>{if(o.isSkinnedMesh)for(const [b,opt] of Object.entries(curl))curlHand(o,b,opt);});
   figure.updateMatrixWorld(true);
   // Puños: los rigs de Meshy no tienen dedos y la mano queda abierta; en los huesos de `fists` ({hueso: color}) la mano
   // se encoge (FIST_SHRINK, los dedos se esconden en la muñeca) y se pone un puño cerrado de pocos polígonos que rodea el
   // agarre (eje Z del hueso, como el asta en holdPole). Lo que cuelga de ese hueso compensa el encogido.
   const fistBones=[];
-  for(const [bone,color] of Object.entries(fists)){
+  // `gearRest` = {hueso:[x,y,z]}: giro del objeto de ese hueso mientras reposa (la pala del Sepulturero colgaba torcida
+  // en su reposo); al andar o atacar vuelve al de `gear`, que es el que encaja con esos clips.
+  const restGear=[];
+  // Con {color, size} en vez de un color, el puño va dentro del objeto de `gear` de ese hueso (en su eje Y, el mango):
+  // así sigue al mango aunque `gearRest` lo gire (la pala del Sepulturero).
+  const gearFists=[];
+  for(const [bone,spec] of Object.entries(fists)){
     const b=model.getObjectByName(bone);if(!b)continue;
+    if(typeof spec==='object'){gearFists.push([bone,spec]);b.scale.setScalar(FIST_SHRINK);fistBones.push(b);continue;}
     const s=b.getWorldScale(new T.Vector3()).x,holder=new T.Group();holder.scale.setScalar(1/(s*FIST_SHRINK));b.add(holder);
-    const f=makeFist(color);f.position.set(0,.03,0);f.rotation.x=Math.PI/2;holder.add(f);
+    const f=makeFist(spec);f.position.set(0,.03,0);f.rotation.x=Math.PI/2;holder.add(f);
     b.scale.setScalar(FIST_SHRINK);fistBones.push(b);
   }
   for(const [bone,[obj,pos=[0,0,0],rot=[0,0,0]]] of Object.entries(gear)){
@@ -175,6 +212,15 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     const s=b.getWorldScale(new T.Vector3()).x;                 // los huesos traen su propia escala: compénsala
     const holder=new T.Group();holder.scale.setScalar(1/s);holder.add(obj);b.add(holder);
     obj.position.set(...pos);obj.rotation.set(...rot);obj.castShadow=true;
+    // gearRest: [x,y,z] (giro) o {rot, pos}; se mezcla con el de `gear` por cuaterniones (giros grandes sin saltos).
+    const rest=gearRest[bone];
+    if(rest){const r=Array.isArray(rest)?{rot:rest}:rest;
+      restGear.push([obj,new T.Quaternion().setFromEuler(new T.Euler(...rot)),new T.Quaternion().setFromEuler(new T.Euler(...r.rot)),
+        new T.Vector3(...pos),new T.Vector3(...(r.pos||pos))]);}
+  }
+  for(const [bone,{color,size=1,at=0}] of gearFists){
+    const obj=gear[bone]?.[0];if(!obj)continue;
+    const f=makeFist(color);f.scale.setScalar(size);f.position.y=at;obj.add(f);
   }
   const mixer=new T.AnimationMixer(model),acts={};
   for(let c of clips){
@@ -186,6 +232,34 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     acts[c.name]=a;
   }
   let cur=null,busy=null,last=null,hitSeen=false,dead=false,lastAction=null,move=null,yaw=0,lastWalking=false;
+  // Variaciones del golpe recibido: el clip `hit` es uno solo y, repetido igual, cansaba. Cada golpe elige ritmo, punto
+  // de arranque y un tirón del cuerpo hacia un lado (giro e inclinación que se apagan solos); a veces es solo un respingo
+  // mezclado con lo que estaba haciendo. `jolt` = {yaw, tilt, lean, t}: el tirón en curso.
+  const hitBase=acts.hit?.timeScale??1;let jolt=null;
+  // Respiración por código encima del reposo (`breathe` = fuerza, 0 = nada): para reposos de Meshy casi inmóviles. El
+  // pecho sube y baja, los hombros acompañan y la cabeza mira despacio a un lado y a otro. Se apaga al andar o atacar.
+  // `lean` = {hueso:[x,y,z]}: giro fijo que se suma a ese hueso en todos los clips menos la muerte (el Sepulturero se
+  // quedaba echado hacia atrás: la cabeza por detrás de los pies).
+  const leans=Object.entries(lean).map(([n,e])=>[model.getObjectByName(n),new T.Quaternion().setFromEuler(new T.Euler(...e))]).filter(([b])=>b);
+  // `restPose` = {hueso:[x,y,z]}: giro que se suma a ese hueso solo en reposo (la muñeca del Sepulturero se dobla para
+  // que el puño agarre la pala en vertical).
+  const restBones=Object.entries(restPose).map(([n,e])=>[model.getObjectByName(n),new T.Quaternion().setFromEuler(new T.Euler(...e))]).filter(([b])=>b);
+  const breath=breathe||restGear.length||restBones.length?['Spine01','Spine02','neck','Head','LeftShoulder','RightShoulder'].map(n=>model.getObjectByName(n)):null;
+  let breathW=0;const bq=new T.Quaternion(),be=new T.Euler();
+  const addTurn=(b,x,y,z)=>{if(b){bq.setFromEuler(be.set(x,y,z));b.quaternion.multiply(bq);}};
+  const reactToHit=crit=>{
+    const h=acts.hit,r=Math.random(),side=Math.random()<.5?-1:1;
+    if(!crit&&r<.3){                                                 // respingo: no corta lo que hace
+      hitSeen=true;h.reset();h.clampWhenFinished=false;h.timeScale=hitBase*1.5;h.setEffectiveWeight(.45);h.play();
+      jolt={yaw:side*.1,tilt:side*.03,lean:-.03,t:0,len:.3};return;
+    }
+    hitSeen=true;busy=h;h.setEffectiveWeight(1);h.clampWhenFinished=true;
+    h.timeScale=hitBase*(crit?.9:.95+Math.random()*.3);              // los críticos, más largos y pesados
+    play('hit',.06);h.time=Math.random()*.15*h.getClip().duration;
+    jolt=r<.65?{yaw:side*(.16+Math.random()*.1),tilt:side*.04,lean:0,t:0,len:.45}             // se le va el hombro
+      :{yaw:side*.06,tilt:side*(.06+Math.random()*.04),lean:-.07,t:0,len:.5};                   // se dobla hacia atrás
+    if(crit){jolt.yaw*=1.25;jolt.tilt*=1.25;jolt.lean-=.04;jolt.len=.6;}
+  };
   const play=(name,fade=.15)=>{
     const a=acts[name];if(!a||a===cur)return;
     a.reset().play();if(cur)a.crossFadeFrom(cur,fade,false);cur=a;
@@ -198,7 +272,7 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     a.reset();a.timeScale=(m.release-m.from)/(m.at/1000);a.time=m.from;a.play();
     if(cur&&cur!==a)a.crossFadeFrom(cur,.12,false);cur=a;busy=a;move=m;
   };
-  const animate=(t,{swing=0,walking=false,hurt=false,dying=false,phase=0,action=null})=>{
+  const animate=(t,{swing=0,walking=false,hurt=false,crit=false,dying=false,phase=0,action=null})=>{
     // Cada figura empieza el reposo en otro punto y a otro ritmo (±12 %), para que dos iguales no se muevan a la vez.
     if(last===null&&acts.idle){
       const r=Number.isFinite(phase)?Math.abs(Math.sin(phase*12.9898+7.1)*43758.5453)%1:Math.random();
@@ -212,13 +286,31 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     // Golpe recibido. Con `flinch` < 1 (jefes) el clip de dolor se mezcla flojo encima del que va, sin cortarlo: apenas
     // se inmutan en vez de echarse atrás como cualquier bicho.
     else if(hurt&&!hitSeen&&flinch<1&&acts.hit){hitSeen=true;const h=acts.hit;h.reset();h.clampWhenFinished=false;h.setEffectiveWeight(flinch);h.play();}
-    else if(hurt&&!hitSeen&&!move&&acts.hit&&busy!==acts.attack){hitSeen=true;busy=acts.hit;play('hit',.06);}
+    else if(hurt&&!hitSeen&&!move&&acts.hit&&busy!==acts.attack)reactToHit(crit);
     if(!hurt)hitSeen=false;
     if(!busy)play(walking?'walk':'idle');
     mixer.update(dt);
     for(const b of fistBones)b.scale.setScalar(FIST_SHRINK);          // después del mixer: dedos abiertos escondidos
+    if(!dead)for(const [b,q] of leans)b.quaternion.multiply(q);
+    if(breath){
+      breathW+=((cur===acts.idle&&!busy&&!dead?1:0)-breathW)*Math.min(1,dt*4);
+      for(const [o,qa,qb,pa,pb] of restGear){o.quaternion.slerpQuaternions(qa,qb,breathW);o.position.lerpVectors(pa,pb,breathW);}
+      for(const [b,q] of restBones){bq.identity().slerp(q,breathW);b.quaternion.multiply(bq);}
+      if(breathe&&breathW>.01){
+        const ph=Number.isFinite(phase)?phase*3:0,k=breathe*breathW,b=Math.sin(t*1.7+ph),look=Math.sin(t*.37+ph)+.4*Math.sin(t*.91+ph*2);
+        const [s1,s2,neck,head,ls,rs]=breath;
+        addTurn(s1,.025*b*k,0,0);addTurn(s2,.035*b*k,.04*look*k,0);
+        addTurn(neck,-.02*b*k,.06*look*k,0);addTurn(head,.03*Math.sin(t*.53+ph)*k,.12*look*k,.03*Math.sin(t*.29+ph)*k);
+        addTurn(ls,0,0,.03*b*k);addTurn(rs,0,0,-.03*b*k);
+      }
+    }
     if(move&&busy&&busy.time>=move.to){busy=null;move=null;play(walking?'walk':'idle',.2);}
-    yaw+=((move?.yaw||0)-yaw)*Math.min(1,dt*10);figure.rotation.y=yaw;
+    yaw+=((move?.yaw||0)-yaw)*Math.min(1,dt*10);
+    // Tirón del golpe: sube rápido y se apaga suave (curva sen·caída) durante `len` segundos.
+    let jy=0,jz=0,jx=0;
+    if(jolt&&!dead){jolt.t+=dt;const u=jolt.t/jolt.len;
+      if(u>=1)jolt=null;else{const k=1.3*Math.sin(Math.min(1,u*4)*Math.PI/2)*(1-u)*(1-u);jy=jolt.yaw*k;jz=jolt.tilt*k;jx=jolt.lean*k;}}
+    figure.rotation.set(jx,yaw+jy,jz);
   };
   // Momento (ms) en que suelta la flecha en cada acción: isometric.js lo usa para lanzar el proyectil a tiempo.
   // Sin `moves`, el golpe del clip `attack` cae hacia la mitad (ATTACK_HIT): ahí salen el daño y los destellos.
@@ -528,11 +620,15 @@ function meshyGravedigger(data){
   const shovel=shovelGear();
   // Palazo: la pala toca abajo a los 1,62 s del clip; el tramo se acelera para que llegue a los 520 ms, y el daño
   // se muestra entonces (isometric.js espera `release.melee`), no al empezar a levantar la pala.
-  return riggedCharacter(data,{flinch:.3,size:1.75,head:1.8,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
+  // Su reposo de Meshy (Idle 12) apenas se mueve: respiración por código encima (`breathe`).
+  return riggedCharacter(data,{flinch:.3,breathe:1,size:1.75,head:1.8,speeds:{walk:1.1,attack:1.4,hit:1.5,death:2},drift:{hit:.3,attack:.2},
     // Exhumar y Enterrar (poderes: acciones push/cast): brazos abiertos (catálogo 130, clip `summon`).
     moves:{melee:{clip:'attack',from:.35,release:1.62,to:1.83,at:520},
       push:{clip:'summon',from:.6,release:1.46,to:2.3,at:420},cast:{clip:'summon',from:.6,release:1.46,to:2.3,at:420}},
-    gear:shovel?{RightHand:[shovel,[0,.06,0],[Math.PI,0,0]]}:{}});
+    gear:shovel?{RightHand:[shovel,[0,.06,0],[Math.PI,0,0]]}:{},// En reposo la muñeca se dobla (restPose) y el mango pasa vertical por dentro del puño cerrado (curl): eje X de la mano.
+    gearRest:{RightHand:{rot:[0,0,Math.PI/2],pos:[-.017,.103,-.088]}},restPose:{RightHand:[-.432,.802,1.778]},
+    curl:{RightHand:{y0:10,angle:2,sign:-1,thumbK:.6}},
+    lean:{Spine02:[.2,0,0],neck:[.1,0,0],Head:[-.12,0,0]}});
 }
 /** Arco del arquero esqueleto (models/arquero_esqueleto/arco.glb), con el pivote en la empuñadura (mitad del arco). */
 function skeletonBow(){

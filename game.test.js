@@ -2768,3 +2768,15 @@ test('iconos pintados: cada pasiva y cada talento tiene su PNG',async()=>{
     assert.ok(existsSync(new URL(`./tiles/icons/${group==='talento'?'talentos':group}/${name}.png`,import.meta.url)),card.name);
   }
 });
+
+test('scroll suave: distingue rueda y trackpad, y frena sin pasarse',async()=>{
+  const {isMouseWheel,wheelPixels,glide}=await import('./scroll.js');
+  assert.ok(isMouseWheel({deltaMode:1,deltaY:3}),'rueda en Firefox');
+  assert.ok(isMouseWheel({deltaMode:0,deltaY:100,wheelDeltaY:-120}),'rueda en Chrome');
+  assert.ok(!isMouseWheel({deltaMode:0,deltaY:6,wheelDeltaY:-18}),'trackpad');
+  assert.equal(wheelPixels({deltaMode:1,deltaY:3},500),102);
+  let at=0;const steps=[];
+  for(let i=0;i<60;i++){const next=glide(at,100,16);steps.push(next-at);at=next;}
+  assert.ok(at>99&&at<=100);
+  assert.ok(steps.every((d,i)=>!i||d<=steps[i-1]),'cada paso, más corto');
+});

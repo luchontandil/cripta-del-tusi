@@ -59,6 +59,7 @@ En cambios visuales (modelos, iconos, interfaz, estética) enseña capturas ante
 | `isometric.js` | Render Three.js: tablero, tileset, luces, decorado HD, overlays (movimiento, alcance, glifos, trampas), efectos por habilidad (`skillFx`), poses (`spearPose`, `bowPose`), etiquetas e iconos de estado. |
 | `models3d.js` | Modelos low-poly hechos con piezas (`miniature`, `ps1Obstacle`), caras de 16×16 dibujadas por código, textura triplanar de obstáculos. |
 | `art.js` | Iconos de habilidades dibujados en canvas (`skillArt`, por nombre) y retratos. |
+| `scroll.js` | Scroll suave con inercia para la rueda del ratón (no toca trackpads ni el zoom del tablero). |
 | `mapeditor.js` | Editor de mapas + Laboratorio (solo admins). |
 | `maps.js` | Mapas hechos a mano: **20 por acto** (10 normales, 6 de élite y 4 de jefe), dibujados con texto, cada uno con su imagen de referencia de Meshy en `docs/referencias/<acto>/` (`lamina.jpg` las junta). Salen siempre que no haya mapa del editor (`pickBaseMap`); el generador de salas (`roomForms`) queda de reserva. |
 | `server.js` / `accounts.js` / `store.js` | Servidor HTTP/salas, cuentas y cartas, guardado en Upstash. |
@@ -89,7 +90,9 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
   Comparten los huecos de pasiva (1, y un 2.º de pago). Detalle y decisiones en `docs/talentos.md`.
 - Sus efectos se leen con `passiveEffects(unidad o jugador)`; para uno nuevo, añade la clave en `effects` y úsala donde toque.
 - Iconos pintados: `tiles/icons/talentos/` y `tiles/icons/<clase>/` (lista en `skillImageSets` de art.js).
-- **Tienda de Esquirlas** (`renderShardShop`): secciones · cartas · ficha. Se elige con un clic y se compra en la ficha.
+- **Tienda de Esquirlas** (`renderShardShop`) y **Mi mazo** (`renderDeck`): misma forma (`.cards-dialog`) y mismas piezas
+  (`cardTab`, `cardRow`, `cardList`, `filterBar`, `shopDetail`): clases · cartas · ficha. Se elige con un clic y se compra, se
+  equipa o se cambia en la ficha; en el mazo también con doble clic o arrastrando. Las clases de `comingSoon` no salen.
 
 ### Reglas de combate (resumen)
 - 6 PA y 3 PM base. Crítico base 12 % (×1,5), tope 100 %.

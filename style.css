@@ -1363,31 +1363,8 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .deck-dialog{width:min(96vw,900px)}
 .deck-dialog .masteries-head{flex-wrap:wrap}
 .deck-dialog .masteries-head h2{display:flex;align-items:center;gap:8px;margin:0;margin-right:auto}
-.shard-chip{color:#9fe3ff;border-color:#4fb7e0}.shard-chip .icon{color:#7fd6ff}
-.deck-tabs .tab-art{display:inline-grid;width:22px;height:22px;place-items:center}
-.deck-tabs .tab-art canvas{width:20px;image-rendering:pixelated}
-.deck-title{display:flex;align-items:center;gap:6px;margin:12px 0 6px;color:var(--gold);font-size:.95rem}
-.deck-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.deck-slots.passive-row{grid-template-columns:minmax(0,1fr) 3fr}
-.deck-slot{min-height:116px;display:grid;place-items:center;align-content:center;gap:4px;border:2px dashed #3a2d3e;background:#120e14;padding:6px;text-align:center}
-.deck-slot.locked{border-style:solid;border-color:#2a2130;opacity:.85}
-.deck-slot.locked>.icon{color:#7fd6ff}
-.deck-slot>.card-tile{width:100%}
-.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.card-tile{position:relative;display:grid;justify-items:center;align-content:start;gap:4px;padding:10px 8px;background:linear-gradient(180deg,#221a29,#151018);border:2px solid #3a2d3e;cursor:var(--cursor-hot);text-align:center;min-height:116px}
-.card-tile strong{font-size:.86rem;color:var(--paper);line-height:1.15}
-.card-tile .card-kind{font-size:.68rem;color:var(--muted)}
-.card-tile .spell-icon,.card-tile .passive-art{width:40px;height:40px;display:grid;place-items:center}
 .passive-art{border-radius:50%;background:radial-gradient(circle,#4a3360,#1a1222);border:1px solid #b48cff}
 .passive-art .icon{color:#e2c6ff;width:22px;height:22px}
-.card-tile.kind-passive{border-color:#5a4072}
-.card-tile.equipped,.card-tile.in-deck{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold-glow),0 0 14px #f2cd8a33}
-.card-tile.in-deck::after{content:'En el mazo';position:absolute;top:4px;right:4px;font-size:.58rem;font-weight:800;color:#1b1206;background:var(--gold);padding:0 4px}
-.card-tile.locked{filter:grayscale(.85) brightness(.7)}
-.card-tile.owned:not(.in-deck):not(.equipped):hover{border-color:#8a6dab}
-.card-price{display:inline-flex;align-items:center;gap:3px;font-weight:800;color:#9fe3ff;font-size:.8rem}
-.card-tile .small-button{margin-top:auto}
-.card-tile.kind-slot{border-color:#2f6f8a}
 .coming-soon{display:grid;justify-items:center;gap:8px;padding:40px 20px;text-align:center;border:2px dashed #3a2d3e;color:var(--muted)}
 .coming-soon>.icon{width:40px;height:40px;color:var(--gold)}
 .coming-soon strong{font-size:1.4rem;color:var(--gold)}
@@ -1398,47 +1375,11 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 body:not(.in-expedition) .live-version{left:auto;right:10px;bottom:8px;color:#fff;background:#000a;font-size:.74rem;padding:3px 9px}
 body:not(.in-expedition) .live-version.update{color:#1b1206;background:#ffd76a}
 /* ───────── Cartas con aspecto de carta ───────── */
-.card-tile{aspect-ratio:3/4.3;min-height:0;padding:22px 8px 8px;gap:3px;justify-items:center;align-content:start;
-  background:linear-gradient(180deg,#2b2230 0%,#1a141e 55%,#130f16 100%);border:3px solid #6b5638;border-radius:8px;
-  box-shadow:inset 0 0 0 2px #120d10,inset 0 0 0 3px #3a2d22,0 4px 0 #000a;overflow:hidden}
-.card-tile.kind-passive{border-color:#7b5aa6;box-shadow:inset 0 0 0 2px #120d10,inset 0 0 0 3px #3e2c55,0 4px 0 #000a}
-.card-tile.kind-slot{border-color:#2f6f8a}
-.card-cost{position:absolute;top:4px;left:4px;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;
-  background:radial-gradient(circle at 35% 30%,#7fc4ff,#1f5f9a);border:2px solid #0b1a2a;color:#fff;font-weight:900;font-size:.9rem;line-height:.8}
-.card-cost small{font-size:.42rem;letter-spacing:.04em}
-.card-cost.passive{background:radial-gradient(circle at 35% 30%,#d2b0ff,#5a3a8a)}
-.card-cost.passive .icon{width:14px;height:14px;color:#fff}
-.card-art{width:100%;aspect-ratio:16/10;display:grid;place-items:center;border:2px solid #000;border-radius:4px;
-  background:radial-gradient(circle at 50% 60%,#3d3048,#140f18 75%);box-shadow:inset 0 0 12px #000}
-.card-tile.kind-passive .card-art{background:radial-gradient(circle at 50% 60%,#4a3266,#140f18 75%)}
-.card-art .spell-icon,.card-art .passive-art{width:48px;height:48px;border-radius:8px}
-.card-name{width:100%;padding:2px 4px;background:linear-gradient(90deg,transparent,#000a 15%,#000a 85%,transparent);color:#f6e7c6;font-size:.8rem;line-height:1.15}
-.card-tile .card-kind{font-size:.6rem;color:#b9a98a;text-transform:uppercase;letter-spacing:.06em}
-.card-text{margin:2px 0 0;font-size:.62rem;line-height:1.25;color:#cfc2a8;text-align:center;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.card-tile .small-button{margin-top:auto;z-index:1}
-.card-tile.locked{filter:grayscale(.9) brightness(.6)}
-.card-tile.locked .card-price{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);filter:none;background:#000c;padding:1px 6px;border:1px solid #4fb7e0}
-.card-tile:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-.card-tile:hover{transform:translateY(-2px)}
-.card-tile{transition:transform .12s,border-color .12s,box-shadow .12s}
 /* ───────── Mazo: tablero a la izquierda, colección a la derecha ───────── */
 .deck-dialog{width:min(97vw,1180px)}
-.deck-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,1fr);gap:14px;align-items:start;margin-top:10px}
-.deck-board{position:relative;padding:12px 14px;background:#100c12;border:2px solid #000;box-shadow:inset 1px 1px 0 #3a302c;min-height:440px;overflow:hidden}
-.deck-board>*:not(.deck-backdrop){position:relative;z-index:1}
 .deck-backdrop{position:absolute;inset:0;display:grid;place-items:center;color:#2a2430;pointer-events:none;z-index:0}
 .deck-backdrop svg{width:min(92%,420px);height:auto;opacity:.9}
 .deck-backdrop-name{position:absolute;bottom:10px;right:14px;font:700 2rem var(--font-display);color:#231e28;letter-spacing:.08em;text-transform:uppercase}
-.deck-board .deck-slots{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-.deck-board .deck-slots.passive-row{grid-template-columns:minmax(0,1fr) 3fr}
-.deck-slot{min-height:0;aspect-ratio:3/4.3;padding:0;background:#0c090ecc;border-radius:8px}
-.deck-slot.empty{border:2px dashed #4a3d52}
-.deck-slot>.card-tile{height:100%}
-.deck-slot.locked{gap:6px;padding:8px}
-.deck-help{margin-top:10px}
-.deck-collection{max-height:min(66vh,620px);overflow:auto;padding:10px;background:#0f0b11;border:2px solid #000;box-shadow:inset 1px 1px 0 #3a302c}
-.deck-collection .deck-title{margin-top:0}
-.deck-collection .card-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
 @media(max-width:860px){.deck-layout{grid-template-columns:1fr}}
 /* ───────── Panel de cuenta: botones iguales; amigos desplegables ───────── */
 .gateway-account .account-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
@@ -1452,27 +1393,9 @@ body:not(.in-expedition) .live-version.update{color:#1b1206;background:#ffd76a}
 .friend-count{color:var(--muted);font-weight:700}
 .friends[open]>.add-friend{margin-top:6px}
 /* Texto de la carta: que no lo tapen el precio ni el botón */
-.card-text{-webkit-line-clamp:3}
-.card-tile.locked{padding-bottom:30px}
-.deck-slot .card-text{-webkit-line-clamp:2}
 /* Colección: las cartas ya equipadas quedan en gris (están en el mazo) */
-.deck-collection .card-tile.in-deck{filter:grayscale(1) brightness(.5);border-color:#3a333d;box-shadow:none;cursor:var(--cursor)}
-.deck-collection .card-tile.in-deck::after{content:'Equipada';background:#6b6470;color:#fff}
-.deck-collection .card-tile.in-deck:hover{transform:none}
 /* Arrastrar cartas */
-.card-tile.draggable-item{cursor:var(--cursor-hot)}
-.deck-slot.drop-valid,.deck-collection.drop-valid,.card-tile.drop-valid{outline:2px dashed var(--gold);outline-offset:2px}
-.deck-slot.drop-target,.deck-collection.drop-target,.card-tile.drop-target{outline:2px solid var(--gold);box-shadow:0 0 16px #f2cd8a55}
 /* Cartas equipadas: descripción completa a la vista */
-.deck-slot{aspect-ratio:auto;min-height:250px}
-.deck-slot>.card-tile{aspect-ratio:auto;height:100%;min-height:250px}
-.deck-slot .card-text{-webkit-line-clamp:unset;display:block;overflow:visible;font-size:.64rem}
-.deck-slot.empty{display:grid;align-content:center;justify-items:center;gap:6px;color:#b9a98a}
-.deck-slot.empty strong{font-size:.86rem;color:#cdbf9f}
-.deck-slot.empty .hint{font-size:.72rem;text-align:center;padding:0 6px}
-.deck-board .deck-slots.passive-row{grid-template-columns:repeat(4,minmax(0,1fr))}
-.deck-subtitle{display:flex;align-items:center;gap:6px;margin:10px 0 6px;font-size:.8rem;color:#b9a98a;text-transform:uppercase;letter-spacing:.08em}
-.deck-subtitle .icon{width:14px;height:14px}
 .deck-backdrop{color:#241e2a}
 /* Esquirlas al otro lado del nick: icono y número en su color */
 .account-title{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
@@ -2089,11 +2012,11 @@ body.in-forge .shop-footer{margin-bottom:auto}
 .tip-node .map-icon{width:28px;height:28px}
 .legend-item .map-icon{width:20px;height:20px}
 /* ───────── Tienda de Esquirlas: secciones · cartas · ficha ───────── */
-#shard-shop{width:min(97vw,1240px);height:min(95vh,860px);max-height:none;overflow:hidden;padding:16px}
-#shard-shop[open]{display:flex;flex-direction:column;gap:12px}
-#shard-shop .masteries-head{flex:none;gap:14px}
-#shard-shop .masteries-head .shard-badge{font-size:1.35rem;padding:2px 12px;border:1px solid #4fb7e066;border-radius:8px;background:#0d1a24}
-#shard-shop .masteries-head .shard-badge .icon{width:22px;height:22px}
+.cards-dialog{width:min(97vw,1240px);height:min(95vh,860px);max-height:none;overflow:hidden;padding:16px}
+.cards-dialog[open]{display:flex;flex-direction:column;gap:12px}
+.cards-dialog .masteries-head{flex:none;gap:14px}
+.cards-dialog .masteries-head .shard-badge{font-size:1.35rem;padding:2px 12px;border:1px solid #4fb7e066;border-radius:8px;background:#0d1a24}
+.cards-dialog .masteries-head .shard-badge .icon{width:22px;height:22px}
 .shop-layout{flex:1;min-height:0;display:grid;grid-template-columns:206px minmax(0,1fr) 320px;gap:12px}
 .shop-nav{display:flex;flex-direction:column;gap:6px;overflow:auto}
 .shop-tab{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:54px;padding:6px 10px;text-align:left;background:#1a1418;border:2px solid #2c2228;border-radius:8px;color:#cbbd9f;font-weight:700;overflow:hidden}
@@ -2150,7 +2073,7 @@ button.shop-tab:hover{border-color:#6b5638;color:var(--paper)}
 .shop-foot .shop-buy{justify-content:center;width:100%;min-height:46px;font-size:1rem}
 .shop-owned{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--good)}
 .shop-need{font-size:.9rem;color:var(--muted)}
-#shard-shop button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.cards-dialog button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 /* Pantallas bajas: ficha más compacta, para leer casi todas las habilidades sin bajar */
 @media(max-height:880px){
   .shop-detail{padding:10px 12px}
@@ -2164,11 +2087,44 @@ button.shop-tab:hover{border-color:#6b5638;color:var(--paper)}
   .shop-foot .shop-buy{min-height:40px}
 }
 @media(max-height:720px){
-  #shard-shop{padding:10px 12px}
-  #shard-shop[open]{gap:8px}
+  .cards-dialog{padding:10px 12px}
+  .cards-dialog[open]{gap:8px}
   .shop-tab{min-height:46px}
 }
 @media(max-width:1020px){.shop-layout{grid-template-columns:170px minmax(0,1fr) 270px}}
 /* Pasivas con icono pintado: en la ficha del héroe y en el Laboratorio */
 .preview-skills .passive-line .spell-icon{width:26px;height:26px}
 .lab-passives{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+/* ───────── Mi mazo: los huecos arriba, las cartas debajo (lo demás, como la tienda) ───────── */
+.deck-top{flex:none;position:relative;display:grid;grid-template-columns:2fr 1fr;gap:20px;padding:12px;overflow:hidden;border-bottom:1px solid #2c2228;background:#15101a;border-radius:8px 8px 0 0}
+.deck-top .deck-backdrop{color:#241d2c}
+.deck-top .deck-backdrop svg{width:300px}
+.deck-top .deck-backdrop-name{display:none}
+.deck-set{position:relative;z-index:1;min-width:0}
+.deck-set+.deck-set::before{content:'';position:absolute;left:-11px;top:0;bottom:0;width:1px;background:#3a2d3e}
+.deck-set .shop-group b{margin-left:4px;color:var(--gold)}
+.deck-cells{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.deck-cell{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-width:0;min-height:124px;padding:8px 4px 6px;text-align:center;background:#1c1620ee;border:2px solid #6b5638;border-radius:8px;box-shadow:none;color:var(--paper);transition:border-color .12s,background .12s}
+.deck-cell:hover{border-color:#b99a5c;background:#241b2a}
+.deck-cell[aria-pressed=true]{border-color:var(--gold);background:#2a2014}
+.deck-cell-art{display:grid;place-items:center;width:60px;height:60px;flex:none}
+.deck-cell-art .spell-icon{width:60px;height:60px;border-radius:6px}
+.deck-cell-art>.icon{width:26px;height:26px;color:var(--muted)}
+.deck-cell strong{font-size:.82rem;line-height:1.15}
+.deck-cell small{font-size:.76rem;color:var(--muted)}
+.deck-cell .stat-pa{color:var(--pa)}
+.deck-cell .shop-price{color:#9fe3ff;font-size:.84rem}
+.deck-cell.empty,.deck-cell.locked{border-style:dashed;border-color:#4a3d52;background:#120e14cc}
+.deck-cell.empty:hover,.deck-cell.locked:hover{border-color:#8a6dab}
+.shop-item.missing .shop-item-art{filter:grayscale(.75) brightness(.75)}
+.shop-price.in-deck{color:var(--gold);font-size:.84rem}
+.deck-cell.draggable-item,.shop-item.draggable-item{cursor:var(--cursor-hot)}
+.deck-cell.drop-valid{outline:2px dashed var(--gold);outline-offset:1px}
+.deck-cell.drop-target{outline:2px solid var(--gold);box-shadow:0 0 16px #f2cd8a55}
+.shop-list.drop-target{box-shadow:inset 0 0 0 2px var(--gold)}
+.shop-error{display:flex;align-items:center;gap:6px;font-size:.88rem;font-weight:700;color:var(--danger)}
+.shop-swaps{display:grid;gap:5px}
+.shop-swap{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:42px;padding:3px 10px 3px 4px;text-align:left;font-size:.9rem;background:#1c1620;border:1px solid #6b5638;border-radius:6px;color:var(--paper)}
+.shop-swap:hover{border-color:var(--gold);background:#2a2014}
+.shop-swap .spell-icon{width:34px;height:34px;border-radius:4px}
+@media(max-height:720px){.deck-top{padding:8px 12px}.deck-cell{min-height:98px;padding:5px 4px}.deck-cell-art,.deck-cell-art .spell-icon{width:44px;height:44px}}

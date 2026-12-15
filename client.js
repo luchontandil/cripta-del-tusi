@@ -1,10 +1,13 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=326';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=326';
-import {setupSfx} from './music.js?v=326';
-import {icon} from './icons.js?v=326';
-import {openMapEditor} from './mapeditor.js?v=326';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=327';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=327';
+import {setupSfx} from './music.js?v=327';
+import {icon} from './icons.js?v=327';
+import {openMapEditor} from './mapeditor.js?v=327';
+import {setupSmoothScroll} from './scroll.js?v=327';
+
+setupSmoothScroll();
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +160,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=326').then(({createIso})=>{
+import('./isometric.js?v=327').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -374,7 +377,6 @@ function showInvites(){
 }
 function hideInviteToast(){el('invite-toast').hidden=true;}
 // ───────────── Cartas: mazo por clase y tienda de Esquirlas ─────────────
-const shardChip=n=>h('span','chip shard-chip',icon('cube'),h('b',null,String(n)),' Esquirlas');
 /** Esquirlas junto al nick: solo icono y número en su color; al pasar el ratón, qué son. */
 function shardBadge(n){
   const badge=h('span','shard-badge',icon('cube'),h('b',null,String(n)));
@@ -414,12 +416,6 @@ function cardKindText(card){
   const skill=classes[card.classId].skills[card.index];
   return skill[1]+' PA'+(skill[2]>1?' · alcance '+skill[2]:skill[2]?' · cuerpo a cuerpo':'');
 }
-/** Descripción corta de una carta (para la propia carta). */
-function cardBlurb(card){
-  if(card.kind==='passive')return card.text;
-  const skill=classes[card.classId].skills[card.index];
-  return skillLore[skill[0]]||skillEffectText(skill)||'';
-}
 /** Ficha completa de una carta: qué hace, números y efecto. */
 function cardTipNodes(card){
   if(card.kind==='passive')return [tipHead(cardIcon(card),card.name,cardKindText(card),null),
@@ -427,29 +423,25 @@ function cardTipNodes(card){
   const skill=classes[card.classId].skills[card.index];
   return skillTipNodes({classId:card.classId,stats:{},level:1},card.index,skill,1);
 }
-/** Carta con aspecto de carta: coste, ilustración, nombre, tipo y descripción corta. */
-function cardTile(card,extra=''){
-  const skill=card.kind==='active'?classes[card.classId].skills[card.index]:null;
-  const art=h('div','card-art',cardIcon(card));
-  const cost=skill?h('span','card-cost',String(skill[1]),h('small',null,'PA')):h('span','card-cost passive',icon('crown'));
-  const type=skill?(skillSchool({classId:card.classId},skill)==='magic'?'Hechizo':'Físico')+(skill[2]>1?' · alcance '+skill[2]:' · cuerpo a cuerpo'):card.classId?'Pasiva':'Talento';
-  const tile=h('article','card-tile kind-'+card.kind+' '+extra,cost,art,h('strong','card-name',card.name),h('small','card-kind',type),h('p','card-text',cardBlurb(card)));
-  tile.tabIndex=0;
-  tile.dataset.name=card.name;
-  hoverTip(tile,()=>cardTipNodes(card));
-  return tile;
-}
-function classTabs(current,onPick){
-  const tabs=h('div','forge-tabs deck-tabs',...Object.keys(classes).map(id=>{
-    const b=btn('',()=>onPick(id));b.className='forge-tab'+(id===current?' on':'');
-    b.append(h('span','tab-art',portrait(id)),classes[id].name);return b;
-  }));
-  return tabs;
-}
-/** Diálogo del mazo: 3 activas (+1 si se compró el hueco) y 1 pasiva por clase. */
+/** Diálogo del mazo: 3 habilidades y 1 pasiva por clase, más los huecos extra que se compren. */
 const deckDialog=el('deck');
 let deckClass='guardia';
-function openDeck(classId=deckClass){deckClass=classId;renderDeck();if(!deckDialog.open)deckDialog.showModal();}
+/** Clases con mazo y tienda: las que ya se pueden jugar (el Paladín aún no). */
+const cardClasses=()=>Object.keys(classes).filter(id=>!comingSoon.has(id));
+const playableClass=id=>cardClasses().includes(id)?id:cardClasses()[0];
+function openDeck(classId=deckClass){
+  deckClass=playableClass(classId);cardError='';renderDeck();
+  if(!deckDialog.open)deckDialog.showModal();
+  deckDialog.querySelector('.shop-item[aria-pressed=true]')?.focus();
+}
+/** Vuelve a dibujar el mazo y la tienda si están abiertos, sin perder el foco del teclado. */
+function repaintCards(){
+  for(const [dialog,render] of [[deckDialog,renderDeck],[shopDialog,renderShardShop]])if(dialog.open){
+    const inside=dialog.contains(document.activeElement),detail=document.activeElement?.closest('.shop-detail');
+    render();
+    if(inside)(dialog.querySelector(detail?'.shop-foot button:not(:disabled)':'.shop-item[aria-pressed=true]')||dialog.querySelector('.shop-item[aria-pressed=true]'))?.focus();
+  }
+}
 /**
  * Guardar el mazo: el cambio se ve al instante (sin esperar al servidor) y se guarda en segundo plano;
  * si el servidor lo rechaza, se deshace.
@@ -457,11 +449,11 @@ function openDeck(classId=deckClass){deckClass=classId;renderDeck();if(!deckDial
 let deckSave=Promise.resolve(),deckPending=0,deckVersion=0;
 const deckConfirmed={};   // último mazo que el servidor dio por bueno, por clase
 function saveDeck(loadout){
-  if(!account.user){error('Crea una cuenta para cambiar tus cartas: sin cuenta se juega con las de inicio.');return;}
+  if(!account.user)return;
   const classId=deckClass;
   deckConfirmed[classId]??=account.user.loadouts?.[classId];
   account.user.loadouts={...account.user.loadouts,[classId]:loadout};
-  error('');renderDeck();classPreview();
+  cardError='';repaintCards();classPreview();
   // Los guardados van en cola, en orden; solo el último cambio decide lo que se ve.
   const version=++deckVersion;deckPending++;
   deckSave=deckSave.then(async()=>{
@@ -472,106 +464,117 @@ function saveDeck(loadout){
       syncLobbyDeck();
     }catch(e){
       // Solo se deshace si nadie ha cambiado nada después.
-      if(version===deckVersion){account.user.loadouts={...account.user.loadouts,[classId]:deckConfirmed[classId]};renderDeck();classPreview();}
-      error(e.message);
+      if(version===deckVersion){account.user.loadouts={...account.user.loadouts,[classId]:deckConfirmed[classId]};classPreview();}
+      cardError=e.message;repaintCards();
     }finally{deckPending--;}
   });
 }
-function renderDeck(){
-  const loadout=myLoadout(deckClass),slots=slotsFor(deckClass),pslots=passiveSlotsFor(deckClass);
-  const passives=loadout.passives||[];
-  const all=Object.values(cards).filter(c=>c.classId===deckClass||c.classId===null);
-  const lockedSlot=(label,price,buy)=>{
-    const b=btn('',buy);b.className='primary small-button';
-    b.append(icon('plus'),'Desbloquear · '+price);
-    b.disabled=!account.user||available()<price;
-    return h('div','deck-slot locked',icon('cube'),h('small',null,label),b);
-  };
-  const emptySlot=(kindText)=>h('div','deck-slot empty',h('strong',null,'Slot vacío'),h('span','hint','Añade una habilidad '+kindText));
-  // Activas
-  const activeSlots=Array.from({length:MAX_ACTIVE_SLOTS},(_,i)=>{
-    const id=loadout.actives[i];
-    if(i>=slots)return lockedSlot('Hueco extra de activa',EXTRA_SLOT_PRICE,()=>buyExtraSlot(deckClass));
-    if(!id){
-      const empty=emptySlot('activa');
-      dropZone(empty,p=>p.card&&cards[p.card].kind==='active'&&!loadout.actives.includes(p.card),p=>saveDeck({...loadout,actives:[...loadout.actives,p.card]}));
-      return empty;
-    }
-    const tile=cardTile(cards[id],'equipped');
-    draggable(tile,{card:id,from:'deck'});
-    // Desde la colección: la sustituye. Desde otro hueco: se intercambian.
-    dropZone(tile,p=>p.card&&p.card!==id&&cards[p.card].kind==='active',p=>{
-      const actives=p.from==='deck'?loadout.actives.map(x=>x===id?p.card:x===p.card?id:x):loadout.actives.map(x=>x===id?p.card:x);
-      saveDeck({...loadout,actives});
-    });
-    tile.onclick=()=>{if(loadout.actives.length<=1)return error('Necesitas al menos una carta activa.');saveDeck({...loadout,actives:loadout.actives.filter(x=>x!==id)});};
-    tile.title='Clic para quitarla del mazo';
-    return h('div','deck-slot',tile);
-  });
-  // Pasivas: 1 hueco, y un 2.º que se compra (caro)
-  const passiveSlots=Array.from({length:MAX_PASSIVE_SLOTS},(_,i)=>{
-    const id=passives[i];
-    if(i>=pslots)return lockedSlot('2.º hueco de pasiva',PASSIVE_SLOT_PRICE,()=>buyPassiveSlot(deckClass));
-    if(!id){
-      const empty=emptySlot('pasiva');
-      dropZone(empty,p=>p.card&&cards[p.card].kind==='passive'&&!passives.includes(p.card),p=>saveDeck({...loadout,passives:[...passives,p.card]}));
-      return empty;
-    }
-    const tile=cardTile(cards[id],'equipped');
-    draggable(tile,{card:id,from:'deck'});
-    dropZone(tile,p=>p.card&&p.card!==id&&cards[p.card].kind==='passive',p=>saveDeck({...loadout,passives:passives.map(x=>x===id?p.card:x===p.card?id:x)}));
-    tile.onclick=()=>saveDeck({...loadout,passives:passives.filter(x=>x!==id)});
-    tile.title='Clic para quitarla';
-    return h('div','deck-slot passive',tile);
-  });
-  // Colección: activas y pasivas por separado; primero las que tienes
-  const tileFor=card=>{
-    const owned=ownsCard(card.id),equipped=loadout.actives.includes(card.id)||passives.includes(card.id);
-    const tile=cardTile(card,(owned?'owned':'locked')+(equipped?' in-deck':''));
-    if(!owned){tile.append(h('span','card-price',icon('cube'),String(card.price)));tile.onclick=()=>openShardShop(card.classId||'talentos',card.id);tile.title='Se compra en la Tienda';}
-    else if(!equipped){
-      draggable(tile,{card:card.id,from:'collection'});
-      tile.onclick=()=>{
-        if(card.kind==='passive'){
-          if(passives.length>=pslots)return error('No te quedan huecos de pasiva: quita una primero.');
-          return saveDeck({...loadout,passives:[...passives,card.id]});
-        }
-        if(loadout.actives.length>=slots)return error('Mazo lleno: quita una carta activa primero.');
-        saveDeck({...loadout,actives:[...loadout.actives,card.id]});
-      };
-      tile.title='Clic para equiparla';
-    }
-    return tile;
-  };
-  const group=test=>all.filter(test).sort((a,b)=>Number(ownsCard(b.id))-Number(ownsCard(a.id))).map(tileFor);
-  const activeCards=group(c=>c.kind==='active'),classPassives=group(c=>c.kind==='passive'&&c.classId),talents=group(c=>c.classId===null);
-  const close=btn('Cerrar',()=>deckDialog.close());close.className='ghost';
-  const shop=btn('',()=>openShardShop(deckClass));shop.className='primary';shop.append(icon('shop'),'Tienda');
-  const board=h('section','deck-board',deckBackdrop(deckClass),
-    h('h3','deck-title',icon('play'),'Activas · '+loadout.actives.length+'/'+slots),h('div','deck-slots',...activeSlots),
-    h('h3','deck-title',icon('crown'),'Pasivas · '+passives.length+'/'+pslots),h('div','deck-slots passive-row',...passiveSlots),
-    h('p','hint deck-help',account.user?'Arrastra o haz clic en una carta de tu colección para equiparla; clic en una equipada para quitarla. En la partida puedes descubrir y aprender más habilidades al subir de nivel.'
-      :'Sin cuenta juegas con las cartas de inicio. Crea una cuenta para comprar cartas y montar tu mazo.'));
-  const owned=all.filter(c=>ownsCard(c.id)).length;
-  const side=h('aside','deck-collection',h('h3','deck-title',icon('bag'),'Tus cartas · '+owned+'/'+all.length),
-    h('h4','deck-subtitle',icon('play'),'Activas'),h('div','card-grid',...activeCards),
-    h('h4','deck-subtitle',icon('crown'),'Pasiva de clase'),h('div','card-grid',...classPassives),
-    h('h4','deck-subtitle',icon('crown'),'Talentos'),h('div','card-grid',...talents));
-  // Arrastrar una carta equipada a la colección la quita del mazo.
-  dropZone(side,p=>p.card&&p.from==='deck',p=>{
-    if(cards[p.card].kind==='passive')return saveDeck({...loadout,passives:passives.filter(x=>x!==p.card)});
-    if(loadout.actives.length<=1)return error('Necesitas al menos una carta activa.');
-    saveDeck({...loadout,actives:loadout.actives.filter(x=>x!==p.card)});
-  });
-  const scroll=deckDialog.querySelector('.deck-collection')?.scrollTop||0;
-  deckDialog.replaceChildren(
-    h('div','masteries-head',Object.assign(h('h2',null,icon('level'),'Mazo · '+classes[deckClass].name),{id:'deck-title'}),account.user?shardChip(available()):null,shop,close),
-    classTabs(deckClass,id=>openDeck(id)),
-    h('div','deck-layout',board,side));
-  deckDialog.querySelector('.deck-collection').scrollTop=scroll;
+/** Artículo de una carta para las listas del mazo y de la tienda. */
+const cardItem=card=>({id:card.id,card,name:card.name,price:card.price,owned:ownsCard(card.id),
+  group:card.kind==='active'?'Habilidades':card.classId?'Pasiva de clase':'Talentos',
+  kind:cardKindText(card),art:()=>cardIcon(card),buy:()=>accountCall('buy-card',{card:card.id})});
+/** Huecos extra del mazo de una clase, como artículos que se compran. */
+function slotItems(classId){
+  const slot=(id,name,price,owned,route,text)=>({id:classId+'.'+id,name,price,owned,text,group:'Huecos del mazo',kind:'Hueco para '+classes[classId].name,
+    art:()=>h('span','passive-art slot-art',icon('plus')),buy:()=>accountCall(route,{classId})});
+  return [
+    slot('hueco-activa','4.º hueco de activa',EXTRA_SLOT_PRICE,slotsFor(classId)>=MAX_ACTIVE_SLOTS,'buy-slot',classes[classId].name+' empieza cada partida con 4 habilidades en lugar de 3.'),
+    slot('hueco-pasiva','2.º hueco de pasiva',PASSIVE_SLOT_PRICE,passiveSlotsFor(classId)>=MAX_PASSIVE_SLOTS,'buy-passive-slot',classes[classId].name+' puede llevar 2 pasivas a la vez: talentos o la de su clase.')];
 }
-async function buyPassiveSlot(classId){
-  try{const d=await accountCall('buy-passive-slot',{classId});account.user=d.user;error('');renderDeck();renderShardShop();renderAccount();}catch(e){error(e.message);}
+/** Parte del mazo a la que va una carta: lista equipada, huecos y clave del mazo. */
+function deckRow(classId,kind){
+  const loadout=myLoadout(classId),key=kind==='passive'?'passives':'actives';
+  return {loadout,key,mine:loadout[key]||[],room:kind==='passive'?passiveSlotsFor(classId):slotsFor(classId)};
+}
+const inDeck=(classId,card)=>deckRow(classId,card.kind).mine.includes(card.id);
+/** Equipar, quitar o cambiar una carta por otra del mazo (`swap`). Si no se puede, deja el motivo en la ficha. */
+function setDeckCard(classId,card,on,swap=null){
+  const {loadout,key,mine,room}=deckRow(classId,card.kind);
+  const fail=text=>{cardError=text;repaintCards();};
+  if(!account.user)return fail('Crea una cuenta para cambiar tu mazo.');
+  let next;
+  if(!on){
+    if(card.kind==='active'&&mine.length<=1)return fail('Necesitas al menos una habilidad en el mazo.');
+    next=mine.filter(id=>id!==card.id);
+  }else if(swap)next=mine.includes(card.id)?mine.map(id=>id===swap?card.id:id===card.id?swap:id):mine.map(id=>id===swap?card.id:id);
+  else if(mine.includes(card.id))return;
+  else if(mine.length>=room)return fail('Mazo lleno: elige por cuál la cambias.');
+  else next=[...mine,card.id];
+  deckClass=classId;saveDeck({...loadout,[key]:next});
+}
+const deckFilters={all:['Todo',()=>true],owned:['Tuyas',i=>i.owned],missing:['Por comprar',i=>!i.owned]};
+let deckFilter='all';
+const deckPick={};   // carta elegida en el mazo de cada clase
+/**
+ * «Mi mazo», con la misma forma que la tienda: clases · huecos y cartas · ficha. Se elige con un clic y se equipa, se
+ * cambia o se compra en la ficha; también con doble clic o arrastrando entre la lista y los huecos.
+ */
+function renderDeck(){
+  const classId=deckClass;
+  const close=btn('Cerrar',()=>deckDialog.close());close.className='ghost';
+  const shop=btn('',()=>{deckDialog.close();openShardShop(classId);});shop.className='ghost';shop.append(icon('shop'),'Tienda');
+  const nav=h('nav','shop-nav',...cardClasses().map(id=>{
+    // Debajo del nombre, la pasiva que lleva.
+    const worn=myLoadout(id).passives||[];
+    return cardTab(portrait(id),classes[id].name,worn.length>1?worn.length+' pasivas':worn.length?cards[worn[0]].name:'Sin pasiva',id===classId,()=>openDeck(id));
+  }));
+  const cardsHere=Object.values(cards).filter(c=>c.classId===classId||c.classId===null).map(cardItem)
+    .sort((a,b)=>Number(b.owned)-Number(a.owned)||a.price-b.price);
+  const extra=slotItems(classId),items=[...cardsHere,...extra];
+  const order=['Habilidades','Pasiva de clase','Talentos'];
+  const shown=cardsHere.filter(deckFilters[deckFilter][1]);
+  const picked=items.find(i=>i.id===deckPick[classId])||cardsHere.find(i=>inDeck(classId,i.card));
+  const pick=item=>{deckPick[classId]=item.id;cardError='';paintPick(deckDialog,item,classId);};
+  const toggle=card=>{if(ownsCard(card.id))setDeckCard(classId,card,!inDeck(classId,card));};
+  // Huecos del mazo: equipados, vacíos y por desbloquear.
+  const cells=(kind,max,extraItem)=>{
+    const {mine,room}=deckRow(classId,kind);
+    return Array.from({length:max},(_,i)=>{
+      const b=btn('',()=>{}),id=mine[i];
+      if(i>=room){
+        b.className='deck-cell locked';b.dataset.item=extraItem.id;b.onclick=()=>pick(extraItem);
+        b.append(h('span','deck-cell-art',icon('lock')),h('strong',null,'Hueco extra'),h('small','shop-price',icon('cube'),String(extraItem.price)));
+      }else if(!id){
+        b.className='deck-cell empty';
+        b.append(h('span','deck-cell-art',icon('plus')),h('strong',null,'Vacío'),h('small',null,kind==='passive'?'Pasiva':'Habilidad'));
+        b.onclick=()=>{
+          // Lleva a la primera carta tuya que cabe aquí (o a la primera que podrías comprar).
+          const fits=cardsHere.filter(x=>x.card.kind===kind&&!inDeck(classId,x.card)),next=fits.find(x=>x.owned)||fits[0];
+          if(next){if(!deckFilters[deckFilter][1](next))deckFilter='all';deckPick[classId]=next.id;renderDeck();deckDialog.querySelector('.shop-item[aria-pressed=true]')?.scrollIntoView({block:'center'});deckDialog.querySelector('.shop-item[aria-pressed=true]')?.focus({preventScroll:true});}
+        };
+        dropZone(b,p=>p.card&&cards[p.card].kind===kind&&!mine.includes(p.card),p=>setDeckCard(classId,cards[p.card],true));
+      }else{
+        const card=cards[id],item=cardsHere.find(x=>x.id===id);
+        b.className='deck-cell';b.dataset.item=id;b.dataset.name=card.name;b.onclick=()=>pick(item);b.ondblclick=()=>toggle(card);
+        b.append(h('span','deck-cell-art',cardIcon(card)),h('strong',null,card.name),kind==='active'?h('small','stat-pa',classes[classId].skills[card.index][1]+' PA'):h('small',null,card.classId?'Pasiva':'Talento'));
+        draggable(b,{card:id,from:'deck'});
+        dropZone(b,p=>p.card&&p.card!==id&&cards[p.card].kind===kind,p=>setDeckCard(classId,cards[p.card],true,id));
+      }
+      b.setAttribute('aria-pressed',String(b.dataset.item===picked?.id));
+      return b;
+    });
+  };
+  const count=kind=>{const r=deckRow(classId,kind);return r.mine.length+'/'+r.room;};
+  const top=h('div','deck-top',deckBackdrop(classId),
+    h('div','deck-set actives',h('h4','shop-group','Habilidades ',h('b',null,count('active'))),h('div','deck-cells',...cells('active',MAX_ACTIVE_SLOTS,extra[0]))),
+    h('div','deck-set passives',h('h4','shop-group','Pasivas ',h('b',null,count('passive'))),h('div','deck-cells',...cells('passive',MAX_PASSIVE_SLOTS,extra[1]))));
+  const row=item=>{
+    const on=inDeck(classId,item.card);
+    const b=cardRow(item,item.id===picked?.id,()=>pick(item),on?h('span','shop-price in-deck',icon('check'),'En el mazo'):item.owned?h('span','shop-price owned','Tuya'):shopPrice(item));
+    if(!item.owned)b.classList.add('missing');
+    b.ondblclick=()=>toggle(item.card);
+    if(item.owned&&!on&&account.user){b.dataset.name=item.name;draggable(b,{card:item.id,from:'collection'});}
+    return b;
+  };
+  const list=cardList(order.map(name=>[name,shown.filter(i=>i.group===name).map(row)]).filter(([,rows])=>rows.length),'Ya tienes todas las cartas de '+classes[classId].name+'.');
+  dropZone(list,p=>p.card&&p.from==='deck',p=>setDeckCard(classId,cards[p.card],false));
+  const filters=filterBar(deckFilters,deckFilter,cardsHere,id=>{deckFilter=id;renderDeck();deckDialog.querySelector('.shop-filter.on')?.focus();});
+  const keep=deckDialog.dataset.tab===classId&&deckDialog.querySelector('.shop-list')?.scrollTop||0;
+  deckDialog.dataset.tab=classId;
+  deckDialog.replaceChildren(
+    h('div','masteries-head',Object.assign(h('h2',null,icon('level'),'Mi mazo'),{id:'deck-title'}),account.user?shardBadge(available()):null,shop,close),
+    h('div','shop-layout',nav,h('section','shop-main',top,h('div','shop-main-head',h('h3',null,'Cartas'),filters),list),shopDetail(picked,classId)));
+  deckDialog.querySelector('.shop-list').scrollTop=keep;
 }
 /** Icono grande de cada clase (en gris, de fondo en el mazo). */
 const classEmblems={
@@ -596,9 +599,6 @@ function deckBackdrop(classId){
   art.append(h('span','deck-backdrop-name',classes[classId].name));
   return art;
 }
-async function buyExtraSlot(classId){
-  try{const d=await accountCall('buy-slot',{classId});account.user=d.user;error('');renderDeck();renderShardShop();renderAccount();}catch(e){error(e.message);}
-}
 /**
  * Tienda de Esquirlas, en tres columnas: secciones (talentos y clases, con lo que llevas comprado), cartas (lista
  * compacta con precio y filtro) y ficha de la elegida (qué hace, cuánto te queda y el botón de comprar o equipar).
@@ -606,106 +606,42 @@ async function buyExtraSlot(classId){
  */
 const shopDialog=el('shard-shop');
 let shopTab='talentos',shopFilter='all',shopBusy=false;
+/** Aviso de la ficha (error del servidor o por qué no se puede equipar): la línea de errores queda detrás de la ventana. */
+let cardError='';
 const shopPick={};   // artículo elegido en cada sección
 function openShardShop(tab=shopTab,item=null){
-  shopTab=tab;
-  if(item)shopPick[tab]=item;
+  shopTab=tab==='talentos'?tab:playableClass(tab);cardError='';
+  if(item)shopPick[shopTab]=item;
   renderShardShop();
   if(!shopDialog.open)shopDialog.showModal();
   shopDialog.querySelector('.shop-item[aria-pressed=true]')?.focus();
 }
 /** Artículos de una sección: cartas a la venta y, en las clases, los dos huecos extra del mazo. */
 function shopItems(tab){
-  const list=Object.values(cards).filter(c=>(tab==='talentos'?c.classId===null:c.classId===tab)&&!c.starter)
-    .map(card=>({id:card.id,card,name:card.name,price:card.price,owned:ownsCard(card.id),group:card.kind==='active'?'Habilidades':tab==='talentos'?'Talentos':'Pasiva de clase',
-      kind:cardKindText(card),art:()=>cardIcon(card),buy:()=>accountCall('buy-card',{card:card.id})}));
+  const list=Object.values(cards).filter(c=>(tab==='talentos'?c.classId===null:c.classId===tab)&&!c.starter).map(cardItem);
   if(tab==='talentos')return list.sort((a,b)=>a.price-b.price);
-  const slot=(id,name,price,owned,route,text)=>({id:tab+'.'+id,name,price,owned,text,group:'Huecos del mazo',kind:'Hueco para '+classes[tab].name,
-    art:()=>h('span','passive-art slot-art',icon('plus')),buy:()=>accountCall(route,{classId:tab})});
-  return [...list.sort((a,b)=>Number(a.card.kind==='passive')-Number(b.card.kind==='passive')||a.price-b.price),
-    slot('hueco-activa','4.º hueco de activa',EXTRA_SLOT_PRICE,slotsFor(tab)>=MAX_ACTIVE_SLOTS,'buy-slot',classes[tab].name+' empieza cada partida con 4 habilidades en lugar de 3.'),
-    slot('hueco-pasiva','2.º hueco de pasiva',PASSIVE_SLOT_PRICE,passiveSlotsFor(tab)>=MAX_PASSIVE_SLOTS,'buy-passive-slot',classes[tab].name+' puede llevar 2 pasivas a la vez: talentos o la de su clase.')];
+  return [...list.sort((a,b)=>Number(a.card.kind==='passive')-Number(b.card.kind==='passive')||a.price-b.price),...slotItems(tab)];
 }
 const shopFilters={all:['Todo',()=>true],missing:['Sin comprar',i=>!i.owned],afford:['Me alcanza',i=>!i.owned&&available()>=i.price]};
-/** Precio de un artículo: comprado, en azul si alcanza o apagado si faltan Esquirlas. */
-function shopPrice(item){
-  if(item.owned)return h('span','shop-price owned',icon('check'),'Tuya');
-  return h('span','shop-price'+(account.user&&available()<item.price?' short':''),icon('cube'),String(item.price));
+// Piezas que comparten la tienda y el mazo.
+/** Pestaña de la columna izquierda. */
+function cardTab(art,name,note,on,onPick){
+  const b=btn('',onPick);b.className='shop-tab'+(on?' on':'');
+  if(on)b.setAttribute('aria-current','true');
+  b.append(h('span','tab-art',art),h('span','shop-tab-name',name,h('small',null,note)));
+  return b;
 }
-async function buyShopItem(item){
-  if(shopBusy)return;
-  shopBusy=true;renderShardShop();
-  try{const d=await item.buy();account.user=d.user;error('');sfx('coins');renderDeck();renderAccount();}
-  catch(e){error(e.message);}
-  shopBusy=false;renderShardShop();
-  shopDialog.querySelector('.shop-buy')?.focus();
+/** Fila de una carta: icono, nombre, resumen y, a la derecha, su precio o estado. */
+function cardRow(item,on,onPick,state){
+  const b=btn('',onPick);
+  b.className='shop-item'+(item.owned?' owned':'');b.dataset.item=item.id;b.setAttribute('aria-pressed',String(on));
+  b.append(h('span','shop-item-art',item.art()),h('span','shop-item-name',item.name,h('small',null,item.card?.kind==='passive'?item.card.short||item.card.text:item.kind)),state);
+  return b;
 }
-/** Equipar desde la tienda una carta comprada: directa si hay hueco; si no, abre el mazo para cambiarla por otra. */
-function equipFromShop(card,classId){
-  const loadout=myLoadout(classId),key=card.kind==='passive'?'passives':'actives';
-  const room=card.kind==='passive'?passiveSlotsFor(classId):slotsFor(classId),mine=loadout[key]||[];
-  deckClass=classId;
-  if(mine.length>=room){shopDialog.close();openDeck(classId);return;}
-  saveDeck({...loadout,[key]:[...mine,card.id]});renderShardShop();
-}
-/** Ficha del artículo elegido: qué hace, precio, lo que te queda y el botón que toca. */
-function shopDetail(item){
-  if(!item)return h('aside','shop-detail empty',h('p','hint','Elige una carta para ver qué hace.'));
-  const skill=item.card?.kind==='active'?classes[item.card.classId].skills[item.card.index]:null;
-  const body=skill?skillTipNodes({classId:item.card.classId,stats:{},level:1},item.card.index,skill,1).slice(1):[h('p','shop-text',item.card?item.card.text:item.text)];
-  if(item.card?.kind==='passive')body.push(h('p','tip-note',item.card.classId?'Ocupa un hueco de pasiva de '+classes[item.card.classId].name+'.':'Lo compras una vez y vale para todos tus héroes. Ocupa un hueco de pasiva.'));
-  const foot=h('div','shop-foot');
-  const main=btn('',()=>buyShopItem(item));main.className='primary shop-buy';
-  if(!account.user)foot.append(h('p','shop-need','Crea una cuenta para ganar Esquirlas y comprar cartas.'));
-  else if(!item.owned){
-    const left=available()-item.price;
-    foot.append(h('div','shop-sum',h('span',null,'Te quedarían'),left>=0?h('b',null,icon('cube'),String(left)):h('b','short','Te faltan '+(-left))));
-    main.disabled=shopBusy||left<0;
-    main.append(shopBusy?'Comprando…':h('span',null,'Comprar · ',icon('cube'),' '+item.price));
-    foot.append(main);
-  }else if(item.card){
-    const classId=item.card.classId||el('class').value,loadout=myLoadout(classId);
-    const on=[...loadout.actives,...(loadout.passives||[])].includes(item.card.id);
-    const room=item.card.kind==='passive'?(loadout.passives||[]).length<passiveSlotsFor(classId):loadout.actives.length<slotsFor(classId);
-    foot.append(h('p','shop-owned',icon('check'),on?'En el mazo de '+classes[classId].name:'Ya es tuya'));
-    main.className=(on?'ghost':'primary')+' shop-buy';
-    main.onclick=()=>on?(shopDialog.close(),openDeck(classId)):equipFromShop(item.card,classId);
-    main.append(on?'Ver el mazo':room?'Equipar a '+classes[classId].name:'Cambiar en el mazo de '+classes[classId].name);
-    foot.append(main);
-  }else foot.append(h('p','shop-owned',icon('check'),'Ya lo tienes'));
-  return h('aside','shop-detail',h('div','shop-detail-head',h('div','shop-detail-art',item.art()),h('div',null,h('h3',null,item.name),h('small',null,item.kind))),
-    h('div','shop-detail-body',...body),foot);
-}
-function renderShardShop(){
-  if(!shopDialog.open&&!shopDialog.isConnected)return;
-  const close=btn('Cerrar',()=>shopDialog.close());close.className='ghost';
-  const deck=btn('',()=>{shopDialog.close();openDeck(shopTab==='talentos'?el('class').value:shopTab);});deck.className='ghost';deck.append(icon('level'),'Mi mazo');
-  const tabs=h('nav','shop-nav',...['talentos',...Object.keys(classes)].map(id=>{
-    const items=shopItems(id),got=items.filter(i=>i.owned).length;
-    const b=btn('',()=>openShardShop(id));b.className='shop-tab'+(id===shopTab?' on':'');
-    if(id===shopTab)b.setAttribute('aria-current','true');
-    const bar=h('i','shop-progress');bar.style.setProperty('--done',got/items.length*100+'%');
-    b.append(h('span','tab-art',id==='talentos'?icon('crown'):portrait(id)),h('span','shop-tab-name',id==='talentos'?'Talentos':classes[id].name,h('small',null,id==='talentos'?'Para cualquier héroe':got+' de '+items.length)),bar);
-    return b;
-  }),h('div','shop-tab soon',h('span','tab-art',icon('lock')),h('span','shop-tab-name','Aspectos',h('small',null,'Próximamente'))));
-  const items=shopItems(shopTab);
-  const shown=items.filter(shopFilters[shopFilter][1]);
-  const picked=items.find(i=>i.id===shopPick[shopTab])||shown[0]||null;
-  const paintPick=item=>{
-    shopPick[shopTab]=item.id;
-    for(const b of shopDialog.querySelectorAll('.shop-item'))b.setAttribute('aria-pressed',String(b.dataset.item===item.id));
-    shopDialog.querySelector('.shop-detail').replaceWith(shopDetail(item));
-  };
-  const itemButton=item=>{
-    const b=btn('',()=>paintPick(item));
-    b.className='shop-item'+(item.owned?' owned':'');b.dataset.item=item.id;b.setAttribute('aria-pressed',String(item.id===picked?.id));
-    b.append(h('span','shop-item-art',item.art()),h('span','shop-item-name',item.name,h('small',null,item.card?.kind==='passive'?item.card.short||item.card.text:item.kind)),shopPrice(item));
-    return b;
-  };
-  const groups=[...new Set(shown.map(i=>i.group))];
-  const list=h('div','shop-list',...groups.flatMap(name=>[groups.length>1?h('h4','shop-group',name):null,h('div','shop-grid',...shown.filter(i=>i.group===name).map(itemButton))].filter(Boolean)));
-  if(!shown.length)list.append(h('p','shop-none',shopFilter==='afford'?'Con tus Esquirlas aún no te alcanza para nada de esta sección.':'Ya lo tienes todo aquí.'));
-  // Flechas: pasar de una carta a otra sin ratón (arriba y abajo saltan una fila).
+/** Lista con grupos ([nombre, filas]). Con las flechas se pasa de una carta a otra (arriba y abajo saltan una fila). */
+function cardList(groups,none){
+  const list=h('div','shop-list',...groups.flatMap(([name,rows])=>[groups.length>1?h('h4','shop-group',name):null,h('div','shop-grid',...rows)].filter(Boolean)));
+  if(!groups.length)list.append(h('p','shop-none',none));
   list.addEventListener('keydown',event=>{
     const all=[...list.querySelectorAll('.shop-item')],at=all.indexOf(document.activeElement);
     const dir={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[event.key];
@@ -716,15 +652,85 @@ function renderShardShop(){
       .sort((x,y)=>Math.abs(x.r.top-here.top)-Math.abs(y.r.top-here.top)||Math.abs(x.r.left-here.left)-Math.abs(y.r.left-here.left))[0]?.b;
     if(next){next.focus();next.click();}
   });
-  const filters=h('div','shop-filters',...Object.entries(shopFilters).map(([id,[label,test]])=>{
-    const b=btn('',()=>{shopFilter=id;renderShardShop();shopDialog.querySelector('.shop-filter.on')?.focus();});b.className='shop-filter'+(id===shopFilter?' on':'');
-    b.setAttribute('aria-pressed',String(id===shopFilter));b.append(label,h('small',null,String(items.filter(test).length)));return b;
+  return list;
+}
+function filterBar(filters,current,items,onPick){
+  return h('div','shop-filters',...Object.entries(filters).map(([id,[label,test]])=>{
+    const b=btn('',()=>onPick(id));b.className='shop-filter'+(id===current?' on':'');
+    b.setAttribute('aria-pressed',String(id===current));b.append(label,h('small',null,String(items.filter(test).length)));return b;
   }));
+}
+/** Marca la carta elegida y cambia solo la ficha, sin volver a dibujar la lista. */
+function paintPick(dialog,item,classId){
+  for(const b of dialog.querySelectorAll('.shop-item,.deck-cell'))b.setAttribute('aria-pressed',String(b.dataset.item===item.id));
+  dialog.querySelector('.shop-detail').replaceWith(shopDetail(item,classId));
+}
+/** Precio de un artículo: comprado, en azul si alcanza o apagado si faltan Esquirlas. */
+function shopPrice(item){
+  if(item.owned)return h('span','shop-price owned',icon('check'),'Tuya');
+  return h('span','shop-price'+(account.user&&available()<item.price?' short':''),icon('cube'),String(item.price));
+}
+async function buyShopItem(item){
+  if(shopBusy)return;
+  shopBusy=true;cardError='';repaintCards();
+  try{const d=await item.buy();account.user=d.user;sfx('coins');renderAccount();}
+  catch(e){cardError=e.message;}
+  shopBusy=false;repaintCards();
+}
+/** Ficha del artículo elegido: qué hace y, abajo, comprar, equipar, cambiar por otra o quitar del mazo de `classId`. */
+function shopDetail(item,classId){
+  if(!item)return h('aside','shop-detail empty',h('p','hint','Elige una carta para ver qué hace.'));
+  const card=item.card,skill=card?.kind==='active'?classes[card.classId].skills[card.index]:null;
+  const body=skill?skillTipNodes({classId:card.classId,stats:{},level:1},card.index,skill,1).slice(1):[h('p','shop-text',card?card.text:item.text)];
+  if(card?.kind==='passive')body.push(h('p','tip-note',card.classId?'Ocupa un hueco de pasiva de '+classes[card.classId].name+'.':'Lo compras una vez y vale para todos tus héroes. Ocupa un hueco de pasiva.'));
+  const foot=h('div','shop-foot'),hero=classes[classId].name;
+  const action=(label,run,tone='primary')=>{const b=btn('',run);b.className=tone+' shop-buy';b.append(label);foot.append(b);return b;};
+  if(cardError)foot.append(h('p','shop-error',icon('info'),cardError));
+  if(!item.owned){
+    if(!account.user)foot.append(h('p','shop-need','Crea una cuenta para ganar Esquirlas y comprar cartas.'));
+    else{
+      const left=available()-item.price;
+      foot.append(h('div','shop-sum',h('span',null,'Te quedarían'),left>=0?h('b',null,icon('cube'),String(left)):h('b','short','Te faltan '+(-left))));
+      action(shopBusy?'Comprando…':h('span',null,'Comprar · ',icon('cube'),' '+item.price),()=>buyShopItem(item)).disabled=shopBusy||left<0;
+    }
+  }else if(!card)foot.append(h('p','shop-owned',icon('check'),'Ya lo tienes'));
+  else if(!account.user)foot.append(h('p','shop-need','Sin cuenta juegas con las cartas de inicio. Crea una para comprar cartas y cambiar tu mazo.'));
+  else{
+    const {mine,room}=deckRow(classId,card.kind);
+    if(mine.includes(card.id)){
+      foot.append(h('p','shop-owned',icon('check'),'En el mazo de '+hero));
+      const last=card.kind==='active'&&mine.length<=1;
+      const b=action(last?'Es tu única habilidad':'Quitar del mazo',()=>setDeckCard(classId,card,false),'ghost');b.disabled=last;
+    }else if(mine.length<room)action('Equipar a '+hero,()=>setDeckCard(classId,card,true));
+    else foot.append(h('p','shop-need','Sin huecos libres. Cámbiala por:'),h('div','shop-swaps',...mine.map(id=>{
+      const b=btn('',()=>setDeckCard(classId,card,true,id));b.className='shop-swap';b.title='Quitar '+cards[id].name+' y poner '+card.name;
+      b.append(cardIcon(cards[id]),h('span',null,cards[id].name));return b;
+    })));
+  }
+  return h('aside','shop-detail',h('div','shop-detail-head',h('div','shop-detail-art',item.art()),h('div',null,h('h3',null,item.name),h('small',null,item.kind))),
+    h('div','shop-detail-body',...body),foot);
+}
+function renderShardShop(){
+  const classId=shopTab==='talentos'?playableClass(el('class').value):shopTab;
+  const close=btn('Cerrar',()=>shopDialog.close());close.className='ghost';
+  const deck=btn('',()=>{shopDialog.close();openDeck(classId);});deck.className='ghost';deck.append(icon('level'),'Mi mazo');
+  const nav=h('nav','shop-nav',...['talentos',...cardClasses()].map(id=>{
+    const items=shopItems(id),got=items.filter(i=>i.owned).length,any=id==='talentos';
+    const b=cardTab(any?icon('crown'):portrait(id),any?'Talentos':classes[id].name,any?'Para cualquier héroe':got+' de '+items.length,id===shopTab,()=>openShardShop(id));
+    const bar=h('i','shop-progress');bar.style.setProperty('--done',got/items.length*100+'%');b.append(bar);
+    return b;
+  }),h('div','shop-tab soon',h('span','tab-art',icon('lock')),h('span','shop-tab-name','Aspectos',h('small',null,'Próximamente'))));
+  const items=shopItems(shopTab),shown=items.filter(shopFilters[shopFilter][1]);
+  const picked=items.find(i=>i.id===shopPick[shopTab])||shown[0]||null;
+  const row=item=>cardRow(item,item.id===picked?.id,()=>{shopPick[shopTab]=item.id;cardError='';paintPick(shopDialog,item,classId);},shopPrice(item));
+  const list=cardList([...new Set(shown.map(i=>i.group))].map(name=>[name,shown.filter(i=>i.group===name).map(row)]),
+    shopFilter==='afford'?'Con tus Esquirlas aún no te alcanza para nada de esta sección.':'Ya lo tienes todo aquí.');
+  const filters=filterBar(shopFilters,shopFilter,items,id=>{shopFilter=id;renderShardShop();shopDialog.querySelector('.shop-filter.on')?.focus();});
   const keep=shopDialog.dataset.tab===shopTab&&shopDialog.querySelector('.shop-list')?.scrollTop||0;
   shopDialog.dataset.tab=shopTab;
   shopDialog.replaceChildren(
     h('div','masteries-head',Object.assign(h('h2',null,icon('shop'),'Tienda'),{id:'shop-title'}),account.user?shardBadge(available()):null,deck,close),
-    h('div','shop-layout',tabs,h('section','shop-main',h('div','shop-main-head',h('h3',null,shopTab==='talentos'?'Talentos':classes[shopTab].name),filters),list),shopDetail(picked)));
+    h('div','shop-layout',nav,h('section','shop-main',h('div','shop-main-head',h('h3',null,shopTab==='talentos'?'Talentos':classes[shopTab].name),filters),list),shopDetail(picked,classId)));
   shopDialog.querySelector('.shop-list').scrollTop=keep;
 }
 /** Ficha de una clase (nombre, rol, datos, habilidades del mazo, «Preparar cartas» y perfil en barras). */
@@ -788,7 +794,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=326',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=327',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -2302,7 +2308,7 @@ const mapIconKinds=['combat','elite','event','boss','shop','forge'];
 function mapIcon(kind){
   if(!mapIconKinds.includes(kind))return icon(nodeIcons[kind]);
   const img=document.createElement('img');img.className='icon map-icon';img.alt='';img.draggable=false;
-  img.src='tiles/mapicons/'+kind+'.png?v=326';return img;
+  img.src='tiles/mapicons/'+kind+'.png?v=327';return img;
 }
 /** Retratos pequeños de quienes votaron una opción. */
 function voters(option){

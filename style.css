@@ -187,7 +187,7 @@ summary{cursor:var(--cursor-hot)}
 .turn-pv{font-weight:800;font-variant-numeric:tabular-nums;font-size:.8rem;color:var(--muted)}
 
 /* Registro */
-.combat-log ol{list-style:none;margin:0;padding:0;max-height:min(52vh,420px);overflow:auto;font-size:.8rem;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
+.combat-log ol{list-style:none;margin:0;padding:0;max-height:min(52vh,420px);overflow:auto;font-size:.8rem}
 .combat-log li{padding:6px 2px 6px 10px;border-left:2px solid var(--line);margin-bottom:3px;color:var(--muted);line-height:1.35}
 .combat-log li:last-child{color:var(--paper);border-left-color:var(--gold-2)}
 
@@ -820,6 +820,13 @@ html{image-rendering:pixelated}
 /* Hueco fijo para la barra de desplazamiento: al acabar un combate la página cambia de alto un instante y, sin esto,
    la barra aparecía y desaparecía y todo (tablero incluido) saltaba de ancho. */
 html{scrollbar-gutter:stable}
+/* Barras de scroll finas y sin flechas en todo el juego. Chrome, Edge y Safari usan ::-webkit-scrollbar; Firefox no lo
+   conoce y usa scrollbar-width (si Chrome viera scrollbar-width, ignoraría lo otro: por eso va en @supports). */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:#8a735099;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--gold-2)}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#8a7350cc transparent}}
 body{
   font-family:var(--font-ui);font-size:17px;letter-spacing:.02em;
   -webkit-font-smoothing:none;-moz-osx-font-smoothing:unset;font-smooth:never;
@@ -1942,8 +1949,7 @@ body.in-forge .forge-bar,body.in-forge .forge-scroll,body.in-forge .shop-footer{
 .forge-bar .forge-tabs{margin:0;border:0}
 .forge-bar-hint{display:inline-flex;align-items:center;gap:6px;font-size:.76rem;color:#e8dcc0aa;margin-left:auto}
 .forge-bar-hint .icon{width:14px;height:14px}
-.forge-scroll{flex:1;min-height:0;overflow-y:auto;padding:4px 6px 4px 2px;border:1px solid #ffffff10;border-radius:8px;background:#0000002e;
-  scrollbar-width:thin;scrollbar-color:#f2cd8a66 transparent}
+.forge-scroll{flex:1;min-height:0;overflow-y:auto;padding:4px 6px 4px 2px;border:1px solid #ffffff10;border-radius:8px;background:#0000002e;}
 .forge-grid{margin:0;grid-template-columns:repeat(auto-fill,minmax(clamp(230px,15vw,300px),1fr));gap:10px}
 .forge-grid .affix-list.grouped .affix-group{margin:3px 0 0}
 .forge-grid .forge-actions{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:4px}
@@ -1972,7 +1978,7 @@ body.in-forge .shop-footer{margin-top:0}
 .gear-tab .icon{width:13px;height:13px}
 /* La ficha mide lo que el muñeco del equipo en cualquier resolución; las estadísticas se ajustan a ese alto. */
 .gear-views{position:relative}
-.gear-view-stats{position:absolute;inset:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#f2cd8a55 transparent}
+.gear-view-stats{position:absolute;inset:0;overflow-y:auto}
 .gear-view-stats .hero-sheet{margin-top:4px}
 .gear-view-stats .hero-sheet .tip-row{padding-block:2px;min-height:0;font-size:.78rem}
 .gear-view-stats .hero-sheet .tip-row{padding:1px 2px;line-height:1.15}
@@ -2083,7 +2089,7 @@ body.in-forge .shop-footer{margin-bottom:auto}
 .tip-node .map-icon{width:28px;height:28px}
 .legend-item .map-icon{width:20px;height:20px}
 /* ───────── Tienda de Esquirlas: secciones · cartas · ficha ───────── */
-#shard-shop{width:min(97vw,1240px);height:min(92vh,780px);max-height:none;overflow:hidden;padding:16px}
+#shard-shop{width:min(97vw,1240px);height:min(95vh,860px);max-height:none;overflow:hidden;padding:16px}
 #shard-shop[open]{display:flex;flex-direction:column;gap:12px}
 #shard-shop .masteries-head{flex:none;gap:14px}
 #shard-shop .masteries-head .shard-badge{font-size:1.35rem;padding:2px 12px;border:1px solid #4fb7e066;border-radius:8px;background:#0d1a24}
@@ -2132,7 +2138,8 @@ button.shop-tab:hover{border-color:#6b5638;color:var(--paper)}
 .shop-detail-art .slot-art .icon{width:40px;height:40px}
 .shop-detail-head h3{font-size:1.25rem;line-height:1.15;color:#f6e7c6}
 .shop-detail-head small{display:block;margin-top:4px;font-size:.82rem;color:var(--muted)}
-.shop-detail-body{flex:1;min-height:0;overflow:auto;padding:12px 0}
+.shop-detail-body{flex:1;min-height:0;overflow:auto;margin-right:-10px;padding:8px 10px 8px 0}
+.shop-detail-body .tip-stats .tip-row{padding:3px 2px}
 .shop-text{font-size:1rem;line-height:1.5}
 .shop-detail-body .tip-lore{font-size:.92rem}
 .shop-detail-body .tip-note{margin-top:12px;font-size:.84rem}
@@ -2144,6 +2151,23 @@ button.shop-tab:hover{border-color:#6b5638;color:var(--paper)}
 .shop-owned{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--good)}
 .shop-need{font-size:.9rem;color:var(--muted)}
 #shard-shop button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* Pantallas bajas: ficha más compacta, para leer casi todas las habilidades sin bajar */
+@media(max-height:880px){
+  .shop-detail{padding:10px 12px}
+  .shop-detail-head{padding-bottom:8px}
+  .shop-detail-art .spell-icon,.shop-detail-art .passive-art{width:60px;height:60px}
+  .shop-detail-head h3{font-size:1.1rem}
+  .shop-detail-body .tip-lore{font-size:.82rem;margin:0 0 4px}
+  .shop-detail-body .tip-stats .tip-row{padding:1px 2px}
+  .shop-detail-body .tip-note{margin-top:6px;font-size:.78rem}
+  .shop-foot{padding-top:8px;gap:6px}
+  .shop-foot .shop-buy{min-height:40px}
+}
+@media(max-height:720px){
+  #shard-shop{padding:10px 12px}
+  #shard-shop[open]{gap:8px}
+  .shop-tab{min-height:46px}
+}
 @media(max-width:1020px){.shop-layout{grid-template-columns:170px minmax(0,1fr) 270px}}
 /* Pasivas con icono pintado: en la ficha del héroe y en el Laboratorio */
 .preview-skills .passive-line .spell-icon{width:26px;height:26px}

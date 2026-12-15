@@ -1,10 +1,10 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=323';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=323';
-import {setupSfx} from './music.js?v=323';
-import {icon} from './icons.js?v=323';
-import {openMapEditor} from './mapeditor.js?v=323';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,passiveCards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=324';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=324';
+import {setupSfx} from './music.js?v=324';
+import {icon} from './icons.js?v=324';
+import {openMapEditor} from './mapeditor.js?v=324';
 
 const el=id=>document.getElementById(id);
 /** Color de equipo del héroe (null en solitario: aspecto por defecto). */
@@ -157,7 +157,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=323').then(({createIso})=>{
+import('./isometric.js?v=324').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -683,7 +683,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=323',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=324',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -2195,7 +2195,7 @@ const mapIconKinds=['combat','elite','event','boss','shop','forge'];
 function mapIcon(kind){
   if(!mapIconKinds.includes(kind))return icon(nodeIcons[kind]);
   const img=document.createElement('img');img.className='icon map-icon';img.alt='';img.draggable=false;
-  img.src='tiles/mapicons/'+kind+'.png?v=323';return img;
+  img.src='tiles/mapicons/'+kind+'.png?v=324';return img;
 }
 /** Retratos pequeños de quienes votaron una opción. */
 function voters(option){
@@ -2510,8 +2510,11 @@ const flying=new Set(['crow','wraith','mourner','bat','skull','oracle','umbralki
 const spellSounds={lunge:'thrust',charge:'thrust',leap:'leap',pull:'pull',swap:'pull',haste:'buff',sprint:'buff',reach:'buff',
   focus:'buff',domain:'buff',guard:'guard',cloak:'smoke',smoke:'smoke',curse:'curse',expose:'curse',disarm:'curse',corrode:'curse',
   contagion:'curse',snare:'snare',detonate:'arrow',track:'arrow',storm:'storm',eclipse:'eclipse',fury:'fury',poison:'venom',chain:null};
-/** Sonidos de un evento del combate: acción, voz, golpe, muerte, trampas y glifos. */
-function eventSound(event){
+/** Sonidos que suenan al impactar (no al lanzar): esperan a que el golpe se vea, como el número de daño. */
+const impactCues=new Set(['blast','storm','venom','slow','push','curse','snare','heal','cleanse','shield','tempano_hit']);
+/** Sonidos de un evento del combate: acción, voz, golpe, muerte, trampas y glifos.
+ *  `timing` (de iso.impact): `release`, cuándo sale el golpe o el proyectil; `land`, cuándo llega (ms). */
+function eventSound(event,timing){
   const unitOf=id=>state?.units.find(u=>u.id===id);
   if(event.kind==='spell'){
     const actor=unitOf(event.actor);
@@ -2524,15 +2527,29 @@ function eventSound(event){
     // Témpano: sus sonidos de siempre (los primeros del juego), que al usuario le gustan más.
     const shard=actor?.classId==='mago'&&event.name==='Témpano';
     const castEl=shard?'tempano':actor?.classId==='mago'&&['arcane','slow'].includes(cue)&&['fire','ice','lightning'].includes(event.element)?'cast_'+event.element:cue;
-    if(castEl)sfx(castEl);
-    // La flecha: zumbido al soltarla y golpe seco al llegar.
-    if(cue==='arrow')sfx('arrowhit',{delay:.25,volume:.85});
     // Sonido del elemento al impactar (llama, hielo que se quiebra, sombra, magia arcana),
     // salvo si el propio efecto ya es ese sonido.
     const elementSound=shard?'tempano_hit':{fire:'el_fire',ice:'el_ice',chaos:'el_shadow',magic:'arcane',lightning:'el_lightning'}[event.element];
     const already={el_fire:'blast',el_shadow:'venom',arcane:'arcane'}[elementSound];
+    // Con el tablero 3D, cada sonido va sincronizado con la animación: el disparo al soltar y el impacto al llegar.
+    const release=timing?timing.release/1000:0,land=timing?Math.max(release,timing.land/1000):null;
+    // El silbido del golpe va un poco antes de que pegue; el resto de sonidos de lanzamiento, al soltar.
+    // Si el sonido del efecto es también el de su elemento (explosión, veneno, misil arcano), suena al impactar.
+    const whoosh=['swing','thrust'].includes(castEl);
+    const atImpact=land!=null&&(impactCues.has(castEl)||castEl===already&&land-release>.15);
+    // La carga recorre varias casillas antes de pegar: su estocada suena justo antes del golpe, no al arrancar.
+    const charging=event.effect==='charge'&&land!=null;
+    if(castEl)sfx(castEl,atImpact?{delay:land}:charging?{delay:Math.max(0,land-.12)}:release?{delay:whoosh?Math.max(0,release-.12):release}:undefined);
+    // El Mago suelta los hechizos que estallan al llegar (Bola de fuego, Meteorito…) con el sonido de lanzar su elemento.
+    if(atImpact&&actor?.classId==='mago'&&['fire','ice','lightning'].includes(event.element)&&castEl!=='cast_'+event.element)
+      sfx('cast_'+event.element,{delay:release,volume:.8});
+    // Proyectil arcano (Misil mágico, calaveras…): un zumbido flojo al soltarlo y el fuerte al impactar.
+    else if(atImpact&&castEl==='arcane')sfx('arcane',{delay:release,volume:.55});
+    // La flecha: zumbido al soltarla y golpe seco al llegar.
+    if(cue==='arrow')sfx('arrowhit',{delay:land??.25,volume:.85});
     if(elementSound&&event.effect!==already){
-      const travel=Math.min(.62,.2+.055*(state?.width?Math.abs((event.pos%state.width)-(event.from%state.width))+Math.abs(Math.floor(event.pos/state.width)-Math.floor(event.from/state.width)):3));
+      // Sin tablero 3D no hay animación que seguir: se estima por la distancia.
+      const travel=land??Math.min(.62,.2+.055*(state?.width?Math.abs((event.pos%state.width)-(event.from%state.width))+Math.abs(Math.floor(event.pos/state.width)-Math.floor(event.from/state.width)):3));
       sfx(elementSound,{delay:travel,volume:.8});
     }
     // Voz al atacar (salvo los espectros: su lamento queda para cuando reciben daño o mueren).
@@ -2579,10 +2596,15 @@ function stepSounds(event){
   event.path.forEach((_,i)=>sfx(step,{volume:.35,delay:i*gap+.05,rate:.94+Math.random()*.12}));
 }
 function impact(event){
+  if(event.kind==='spell'&&iso?.active){
+    // Primero la animación (que dice cuándo suelta y cuándo llega el golpe) y luego sus sonidos, a esos tiempos.
+    const wait=iso.impact(event)||0;
+    eventSound(event,{release:iso.releaseAt||0,land:wait});
+    return wait;
+  }
   eventSound(event);
   if(event.kind==='spell'){
-    if(iso?.active)return iso.impact(event);
-    else{
+    {
       for(const pos of event.area||[event.pos]){
         const flash=document.createElement('span');
         flash.className='spell-burst '+event.effect;
@@ -2673,6 +2695,11 @@ function unshownHp(id){
   }
   return d;
 }
+/** ¿La habilidad de este evento empuja hacia atrás a quien la lanza (opción `recoil`)? */
+function recoilOf(event){
+  const actor=state?.units.find(u=>u.id===event.actor);
+  return !!classes[actor?.classId]?.skills.find(sk=>sk[0]===event.name)?.[8]?.recoil;
+}
 async function animate(){
   if(playing||!pending.length||!state)return;
   const epoch=animationEpoch;
@@ -2691,6 +2718,11 @@ async function animate(){
       const wait=impact(event);
       iso?.refreshHp?.();
       acted=true;
+      // Retroceso del lanzador (Flecha Flamígera): salta hacia atrás al soltar la flecha, no cuando ya ha llegado.
+      if(event.kind==='spell'&&iso?.active&&recoilOf(event)){
+        const i=pending.findIndex(e=>e.kind==='move'&&e.unit===event.actor);
+        if(i>=0){const back=pending.splice(i,1)[0];setTimeout(()=>{if(epoch===animationEpoch)iso.move(back);},iso.releaseAt||0);}
+      }
       if(wait>0)await new Promise(r=>setTimeout(r,Math.min(2500,wait)));
       continue;
     }

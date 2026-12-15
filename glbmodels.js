@@ -180,7 +180,7 @@ function curlHand(mesh,boneName,{y0=10,angle=3,sign=-1,zn=0,thumbX=-8,thumbK=.35
  *  `calm` = {clip: k}: calma los giros del tronco de ese clip y lo pone de frente (calmClip); por defecto, el reposo a 0,35. */
 /** Ritmo de los ataques de los modelos con esqueleto (1 = el de Meshy) y fracción del clip en la que golpean. */
 const ATTACK_PACE=.7,ATTACK_HIT=.45;
-function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.35},fists={},pace=ATTACK_PACE,flinch=1,breathe=0,gearRest={},lean={},curl={},restPose={}}={}){
+function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds={},drift={},moves={},tint=null,tintBand=TINT_GREEN,calm={idle:.35},fists={},pace=ATTACK_PACE,flinch=1,breathe=0,gearRest={},gearRestWalk=false,lean={},curl={},restPose={}}={}){
   // Enemigos y jefes atacan y conjuran a `pace` de su velocidad (los héroes pasan pace:1: sus efectos van sincronizados).
   moves=Object.fromEntries(Object.entries(moves).map(([k,m])=>[k,{...m,at:Math.round(m.at/pace)}]));
   const root=new T.Group(),figure=new T.Group();root.add(figure);
@@ -195,7 +195,8 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
   // agarre (eje Z del hueso, como el asta en holdPole). Lo que cuelga de ese hueso compensa el encogido.
   const fistBones=[];
   // `gearRest` = {hueso:[x,y,z]}: giro del objeto de ese hueso mientras reposa (la pala del Sepulturero colgaba torcida
-  // en su reposo); al andar o atacar vuelve al de `gear`, que es el que encaja con esos clips.
+  // en su reposo); al andar o atacar vuelve al de `gear`, que es el que encaja con esos clips. Con `gearRestWalk` también
+  // se queda al andar (el arco del arquero esqueleto cuelga del puño en vertical, en vez de cruzarle el cuerpo).
   const restGear=[];
   // Con {color, size} en vez de un color, el puño va dentro del objeto de `gear` de ese hueso (en su eje Y, el mango):
   // así sigue al mango aunque `gearRest` lo gire (la pala del Sepulturero).
@@ -214,9 +215,11 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     obj.position.set(...pos);obj.rotation.set(...rot);obj.castShadow=true;
     // gearRest: [x,y,z] (giro) o {rot, pos}; se mezcla con el de `gear` por cuaterniones (giros grandes sin saltos).
     const rest=gearRest[bone];
-    if(rest){const r=Array.isArray(rest)?{rot:rest}:rest;
-      restGear.push([obj,new T.Quaternion().setFromEuler(new T.Euler(...rot)),new T.Quaternion().setFromEuler(new T.Euler(...r.rot)),
-        new T.Vector3(...pos),new T.Vector3(...(r.pos||pos))]);}
+    // `steady` (0–1): al andar, cuánto conserva el objeto la postura que tiene respecto al cuerpo en reposo en vez de
+    // seguir el giro de la mano (el arco del esqueleto se cruzaba por delante del cuerpo al balancear el brazo).
+    if(rest){const r=Array.isArray(rest)?{rot:rest}:rest,q=new T.Quaternion().setFromEuler(new T.Euler(...r.rot));
+      restGear.push([obj,new T.Quaternion().setFromEuler(new T.Euler(...rot)),q.clone(),
+        new T.Vector3(...pos),new T.Vector3(...(r.pos||pos)),r.steady?{q,k:r.steady,fig:null}:null]);}
   }
   for(const [bone,{color,size=1,at=0}] of gearFists){
     const obj=gear[bone]?.[0];if(!obj)continue;
@@ -232,6 +235,7 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     acts[c.name]=a;
   }
   let cur=null,busy=null,last=null,hitSeen=false,dead=false,lastAction=null,move=null,yaw=0,lastWalking=false;
+  let poseW=0,lastPose=null;const pq=new T.Quaternion();
   // Variaciones del golpe recibido: el clip `hit` es uno solo y, repetido igual, cansaba. Cada golpe elige ritmo, punto
   // de arranque y un tirón del cuerpo hacia un lado (giro e inclinación que se apagan solos); a veces es solo un respingo
   // mezclado con lo que estaba haciendo. `jolt` = {yaw, tilt, lean, t}: el tirón en curso.
@@ -245,7 +249,7 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
   // que el puño agarre la pala en vertical).
   const restBones=Object.entries(restPose).map(([n,e])=>[model.getObjectByName(n),new T.Quaternion().setFromEuler(new T.Euler(...e))]).filter(([b])=>b);
   const breath=breathe||restGear.length||restBones.length?['Spine01','Spine02','neck','Head','LeftShoulder','RightShoulder'].map(n=>model.getObjectByName(n)):null;
-  let breathW=0;const bq=new T.Quaternion(),be=new T.Euler();
+  let breathW=0,gearW=0,restW=0;const bq=new T.Quaternion(),be=new T.Euler(),uq=new T.Quaternion(),fq=new T.Quaternion();
   const addTurn=(b,x,y,z)=>{if(b){bq.setFromEuler(be.set(x,y,z));b.quaternion.multiply(bq);}};
   const reactToHit=crit=>{
     const h=acts.hit,r=Math.random(),side=Math.random()<.5?-1:1;
@@ -292,10 +296,30 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     mixer.update(dt);
     for(const b of fistBones)b.scale.setScalar(FIST_SHRINK);          // después del mixer: dedos abiertos escondidos
     if(!dead)for(const [b,q] of leans)b.quaternion.multiply(q);
+    // `pose` en un tramo de `moves` = {hueso:[x,y,z]}: giro extra de ese hueso mientras dura el tramo, que entra y sale en
+    // ~0,1 s (el arquero esqueleto gira la muñeca al disparar para ladear el arco).
+    if(move?.pose)lastPose=move._q||(move._q=Object.entries(move.pose).map(([n,r])=>[model.getObjectByName(n),
+      new T.Quaternion().setFromEuler(new T.Euler(...r))]).filter(([b])=>b));
+    poseW+=((move?.pose&&!dead?1:0)-poseW)*Math.min(1,dt*14);
+    if(lastPose&&poseW>.001)for(const [b,q] of lastPose){pq.identity().slerp(q,poseW);b.quaternion.multiply(pq);}
     if(breath){
       breathW+=((cur===acts.idle&&!busy&&!dead?1:0)-breathW)*Math.min(1,dt*4);
-      for(const [o,qa,qb,pa,pb] of restGear){o.quaternion.slerpQuaternions(qa,qb,breathW);o.position.lerpVectors(pa,pb,breathW);}
-      for(const [b,q] of restBones){bq.identity().slerp(q,breathW);b.quaternion.multiply(bq);}
+      // Sin `gearRestWalk`, el objeto va al mismo ritmo que la muñeca (restPose/breathW): si no, la mano se movía y la
+      // pala del Sepulturero se quedaba atrás.
+      // La muñeca (restPose) y el objeto llegan juntos y rápido (~0,1 s): con la mezcla lenta de la respiración, a medio
+      // camino la pala giraba por fuera de la mano.
+      restW+=((!busy&&!dead&&(cur===acts.idle||gearRestWalk&&cur===acts.walk)?1:0)-restW)*Math.min(1,dt*14);
+      gearW=restW;
+      // Primero la muñeca de reposo: el objeto se calcula sobre la mano ya girada.
+      for(const [b,q] of restBones){bq.identity().slerp(q,restW);b.quaternion.multiply(bq);}
+      for(const [o,qa,qb,pa,pb,up] of restGear){
+        if(up&&gearW>0){o.parent.updateWorldMatrix(true,false);
+          const pw=o.parent.getWorldQuaternion(uq),fw=figure.getWorldQuaternion(fq);
+          // En reposo se apunta cómo queda el objeto respecto al cuerpo; al andar tiende a esa postura (k) sin dejar la mano.
+          if(cur===acts.idle&&!busy&&restW>.95)up.fig=fw.clone().invert().multiply(pw).multiply(up.q);
+          if(up.fig&&cur!==acts.idle)qb.copy(up.q).slerp(pw.invert().multiply(fw).multiply(up.fig),up.k);
+          else qb.copy(up.q);}
+        o.quaternion.slerpQuaternions(qa,qb,gearW);o.position.lerpVectors(pa,pb,gearW);}
       if(breathe&&breathW>.01){
         const ph=Number.isFinite(phase)?phase*3:0,k=breathe*breathW,b=Math.sin(t*1.7+ph),look=Math.sin(t*.37+ph)+.4*Math.sin(t*.91+ph*2);
         const [s1,s2,neck,head,ls,rs]=breath;
@@ -375,15 +399,16 @@ function applyTint(model,tint,band){
  *  de isometric.js (draw: disparo directo, sky: al cielo, toss: lanzar trampa, focus: concentrarse). El clip apunta
  *  hacia su izquierda, así que gira la figura −90° mientras dispara. */
 function meshyArcher(data,{bowGear,tint}={}){
-  const shot={clip:'shoot',from:2.3,release:4.0,to:4.8,at:600,yaw:-Math.PI/2};
-  const cast={clip:'cast',from:0,release:1.9,to:2.67,at:700};
+  // Suelta antes (600 → 450 ms al disparar, 700 → 500 al concentrarse): las habilidades del Arquero tardaban en salir.
+  const shot={clip:'shoot',from:2.3,release:4.0,to:4.8,at:450,yaw:-Math.PI/2};
+  const cast={clip:'cast',from:0,release:1.9,to:2.67,at:500};
   return riggedCharacter(data,{pace:1,size:1.25,head:1.25,tint,
     // Mano izquierda: su Y apunta por los dedos (al objetivo al disparar) y su Z hacia arriba. El arco va a lo largo de Z
     // con la curva (su +X) hacia el objetivo; la empuñadura (x≈.1 en el arco) queda en la palma.
     gear:bowGear?{LeftHand:[bowGear(),[0,-.02,0],[Math.PI/2,Math.PI/2,0]]}:{},
     speeds:{walk:1.4,hit:1.6,death:2.3},drift:{hit:.3},
     moves:{draw:shot,shoot:shot,push:shot,pull:shot,
-      sky:{clip:'shootBack',from:5.0,release:6.85,to:7.5,at:650,yaw:-Math.PI/2},
+      sky:{clip:'shootBack',from:5.0,release:6.85,to:7.5,at:500,yaw:-Math.PI/2},
       toss:{clip:'toss',from:1.9,release:3.0,to:4.2,at:400},
       focus:cast,cast,support:cast}});
 }
@@ -630,7 +655,8 @@ function meshyGravedigger(data){
     moves:{melee:{clip:'attack',from:.35,release:1.62,to:1.83,at:520},
       push:{clip:'summon',from:.6,release:1.46,to:2.3,at:420},cast:{clip:'summon',from:.6,release:1.46,to:2.3,at:420}},
     gear:shovel?{RightHand:[shovel,[0,.06,0],[Math.PI,0,0]]}:{},// En reposo la muñeca se dobla (restPose) y el mango pasa vertical por dentro del puño cerrado (curl): eje X de la mano.
-    gearRest:{RightHand:{rot:[0,0,Math.PI/2],pos:[-.017,.103,-.088]}},restPose:{RightHand:[-.432,.802,1.778]},
+    // Reposo: el mango vertical pasa por el puño cerrado y la hoja mira hacia delante (antes flotaba junto a la mano, de lado).
+    gearRest:{RightHand:{rot:[-Math.PI/2,-.38,Math.PI/2],pos:[0,.09,0]}},restPose:{RightHand:[-.432,.802,1.778]},
     curl:{RightHand:{y0:10,angle:2,sign:-1,thumbK:.6}},
     lean:{Spine02:[.2,0,0],neck:[.1,0,0],Head:[-.12,0,0]}});
 }
@@ -643,9 +669,20 @@ function skeletonBow(){
 /** Arquero esqueleto (Cripta): esqueleto con arco en la mano izquierda; el ataque es «Archery Shot» del catálogo. */
 function meshySkeletonArcher(data){
   const bow=skeletonBow();
-  return riggedCharacter(data,{size:1.2,head:1.3,speeds:{walk:1.4,attack:1.6,hit:1.6,death:2.3},drift:{hit:.3,attack:.2},
-    // El arco atraviesa el puño (eje Z de la mano), con la empuñadura en el puño de hueso.
-    fists:{LeftHand:'#cdbf98'},gear:bow?{LeftHand:[bow,[0,.03,0],[Math.PI/2,0,0]]}:{}});
+  // Ataque a ×2,4: con ×1,6 tardaba casi medio segundo en soltar la flecha.
+  return riggedCharacter(data,{size:1.2,head:1.3,speeds:{walk:1.4,attack:2.4,hit:1.6,death:2.3},drift:{hit:.3,attack:.2},
+    // Mano de hueso propia, cerrada en puño (curl) alrededor de la empuñadura: el arco pasa por el hueco del puño, que va
+    // por el eje X de la mano, en cualquier postura.
+    gear:bow?{LeftHand:[bow,[0,.05,-.03],[0,0,-Math.PI/2]]}:{},
+    curl:{LeftHand:{y0:10,angle:2.2,sign:-1,thumbK:.6}},
+    // Quieto o andando: la muñeca gira (restPose) para que el arco vaya por el hueco del puño a lo largo del costado,
+    // inclinado; al andar se mece con el brazo pero tiende a esa postura (steady) para no cruzarse por delante del cuerpo.
+    restPose:{LeftHand:[-.35,-1.05,0]},
+    gearRest:{LeftHand:{rot:[0,0,-Math.PI/2],pos:[0,.07,0],steady:.6}},gearRestWalk:true,
+    // Disparo: solo el tramo en que tensa y suelta (el clip pasa casi un segundo quieto antes); suelta a los 380 ms.
+    // El clip apunta 73° a su izquierda: se gira la figura −73° mientras dispara para que apunte al objetivo,
+    // y gira la muñeca 45° (pose): el hueco del puño queda vertical, así que el arco va recto y agarrado por la palma.
+    moves:{shoot:{clip:'attack',from:2.2,release:3.2,to:4.3,at:380,yaw:-1.27,pose:{LeftHand:[0,-Math.PI/4,0]}}}});
 }
 const builders={bat:meshyBat,skelarcher:meshySkeletonArcher,
   necro:data=>riggedCharacter(data,{size:1.3,head:1.35,speeds:{walk:1.2,attack:1.5,hit:1.6,death:2.2},drift:{hit:.3,attack:.2}}),

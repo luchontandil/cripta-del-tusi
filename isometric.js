@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=323';
-import {teamTint} from './engine.js?v=323';
-import {glbProp,glbPropCut,propsReady,fadeMaterial} from './glbmodels.js?v=323';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=324';
+import {teamTint} from './engine.js?v=324';
+import {glbProp,glbPropCut,propsReady,fadeMaterial} from './glbmodels.js?v=324';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -3402,7 +3402,7 @@ void main(){
     'Tormenta':({from,target,time,event})=>{
       // Cada enemigo: una nube se cierra sobre él y le cae un rayo.
       if(event.trigger){stormCloud(target,{start:time,dur:600,size:.8,h:2.2,flashes:false});
-        later(time+240,()=>{lightningStrike(target,{power:0,size:.9});quake(.06,160);});return 130;}
+        later(time+240,()=>{lightningStrike(target,{power:0,size:.9});quake(.06,160);});return 240;}
       // Al lanzarlo: alza el báculo, la estática lo rodea y el cielo se oscurece sobre él.
       runeCircle(from,{start:time+40,size:2,color:'#ffe45c',dur:1200,spin:1});
       staticCrawl(from,{start:time,dur:M_CAST+500,radius:.4,y:.9,every:50});
@@ -3836,7 +3836,10 @@ void main(){
     if(unit?.enemy&&!unit.boss&&(unit.range||1)<=1)return 'melee';
     return 'cast';
   }
+  /** Momento (ms desde ahora) en que la última acción suelta su golpe o proyectil: el cliente lanza ahí su sonido de disparo. */
+  let releaseAt=0;
   function impact(event){
+    releaseAt=0;
     if(!active)return;
     const palette={heal:'#9bf2a5',cleanse:'#fff2ba',blast:'#ff884b',slow:'#9be8ff',venom:'#b9e574',expose:'#d9a3ff',
       arcane:'#bfb4ff',arrow:'#f6d18b',push:'#faf1a9',slash:'#ffdaa8',dash:'#bc91ee',poison:'#b9e574',glyph:'#ff8e66',burn:'#ff7a2e'};
@@ -3882,6 +3885,9 @@ void main(){
     }
     bowRelease=model?.release?{...baseRelease,...model.release}:baseRelease;
     if(event.name&&skillFx[event.name]){
+      // Suelta: el arco según su pose (tensar, al cielo, lanzar), el Mago a los M_CAST; los golpes cuerpo a cuerpo, al empezar.
+      const cls=model?.unit?.classId,bp=cls==='tirador'&&bowPoses[event.name];
+      releaseAt=event.trigger?0:bp&&bowRelease[bp]!=null?bowRelease[bp]:cls==='mago'?M_CAST:0;
       // Devuelve cuánto esperar antes de mostrar el daño (p. ej., hasta que la flecha llega).
       return skillFx[event.name]({from,target,area:(event.area||[event.pos]).map(pos=>logical(state,pos)),time,travel,event})||0;
     }
@@ -3891,9 +3897,11 @@ void main(){
     const act=model&&!event.trigger?model.action?.type:null;
     const strikeWait=!act?0:act==='melee'?model.release?.melee||220:act==='cast'||act==='shoot'||act==='push'||act==='pull'?model.release?.[act]??model.release?.cast??260:0;
     if(strikeWait)time+=strikeWait;
+    releaseAt=strikeWait;
     const ranged=travel>1.1&&!['heal','cleanse','dash','slash'].includes(event.effect);
     // Proyectil visible: más lento, con halo y estela, del color de su elemento. El daño espera a que llegue.
-    const flight=ranged?Math.min(800,280+travel*75):65;
+    // Las flechas vuelan más rápido que los orbes mágicos (antes tardaban hasta 0,8 s en llegar).
+    const flight=!ranged?65:event.effect==='arrow'?Math.min(520,180+travel*45):Math.min(800,280+travel*75);
     if(ranged){
       const elementColor={fire:'#ff7a2e',ice:'#8fe3ff',lightning:'#ffe45c',chaos:'#9be05a',magic:'#c9a6ff'}[event.element];
       const tint=elementColor||color;
@@ -4179,7 +4187,7 @@ void main(){
     const after=groundAt(zoomFocus);
     if(before&&after){pan.x+=before.x-after.x;pan.z+=before.z-after.z;fit();}
   }
-  return {warm,show,sync,anchor,highlight,move,impact,zoom,setPlates(on){plates=!!on;},setStatusRenderer(fn){statusRenderer=fn;for(const m of models.values())m.fxSig='';},setHpOffset(fn){hpOffset=fn;},refreshHp(){for(const m of models.values())if(m.unit)paintHp(m,m.unit);},resetHover(){hover=null;},get active(){return active;},
+  return {warm,show,sync,anchor,highlight,move,impact,zoom,get releaseAt(){return releaseAt;},setPlates(on){plates=!!on;},setStatusRenderer(fn){statusRenderer=fn;for(const m of models.values())m.fxSig='';},setHpOffset(fn){hpOffset=fn;},refreshHp(){for(const m of models.values())if(m.unit)paintHp(m,m.unit);},resetHover(){hover=null;},get active(){return active;},
     set aiming(value){groundOnly=!!value;}};
 }
 

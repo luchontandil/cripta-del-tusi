@@ -250,6 +250,11 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
   const restBones=Object.entries(restPose).map(([n,e])=>[model.getObjectByName(n),new T.Quaternion().setFromEuler(new T.Euler(...e))]).filter(([b])=>b);
   const breath=breathe||restGear.length||restBones.length?['Spine01','Spine02','neck','Head','LeftShoulder','RightShoulder'].map(n=>model.getObjectByName(n)):null;
   let breathW=0,gearW=0,restW=0;const bq=new T.Quaternion(),be=new T.Euler(),uq=new T.Quaternion(),fq=new T.Quaternion();
+  // Huesos a los que el código suma giros después del mixer, con su giro limpio (el del clip). El mixer no reescribe un hueso
+  // si su clip no cambió entre dos fotogramas, y el giro se sumaba dos veces: la mano daba un salto de un fotograma.
+  const turned=[...new Set([...leans.map(([b])=>b),...restBones.map(([b])=>b),...(breath||[]),
+    ...Object.values(moves).flatMap(m=>Object.keys(m.pose||{}).map(n=>model.getObjectByName(n)))].filter(Boolean))]
+    .map(b=>[b,b.quaternion.clone()]);
   const addTurn=(b,x,y,z)=>{if(b){bq.setFromEuler(be.set(x,y,z));b.quaternion.multiply(bq);}};
   const reactToHit=crit=>{
     const h=acts.hit,r=Math.random(),side=Math.random()<.5?-1:1;
@@ -293,7 +298,9 @@ function riggedCharacter({scene,clips,height},{size=1.2,head=1.3,gear={},speeds=
     else if(hurt&&!hitSeen&&!move&&acts.hit&&busy!==acts.attack)reactToHit(crit);
     if(!hurt)hitSeen=false;
     if(!busy)play(walking?'walk':'idle');
+    for(const [b,q] of turned)b.quaternion.copy(q);                   // quita los giros del fotograma anterior
     mixer.update(dt);
+    for(const [b,q] of turned)q.copy(b.quaternion);
     for(const b of fistBones)b.scale.setScalar(FIST_SHRINK);          // después del mixer: dedos abiertos escondidos
     if(!dead)for(const [b,q] of leans)b.quaternion.multiply(q);
     // `pose` en un tramo de `moves` = {hueso:[x,y,z]}: giro extra de ese hueso mientras dura el tramo, que entra y sale en

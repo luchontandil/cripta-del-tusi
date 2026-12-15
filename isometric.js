@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=322';
-import {teamTint} from './engine.js?v=322';
-import {glbProp,propsReady,fadeMaterial} from './glbmodels.js?v=322';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=323';
+import {teamTint} from './engine.js?v=323';
+import {glbProp,glbPropCut,propsReady,fadeMaterial} from './glbmodels.js?v=323';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1140,6 +1140,16 @@ export function createIso(mount,onCell){
     }
     return starTexture;
   }
+  /** Escuadra de hierro que sujeta la cesta del brasero al muro (`side` 'w': muro al oeste, 'n': al norte): placa
+   *  clavada en la pared, brazo horizontal hasta debajo de la cesta y tirante en diagonal. */
+  function wallBracket(stage,side,x,z){
+    const iron='#1d1b22',w=side==='w',at=(d,y,sx,sy,sd)=>piece(stage,'cube',iron,w?x+d:x,y,w?z:z+d,w?sd:sx,sy,w?sx:sd);
+    at(.02,.98,.11,.36,.04);                                  // placa
+    at(.17,1.08,.06,.05,.32);                                 // brazo
+    const strut=at(.16,.97,.05,.05,.33);                      // tirante
+    if(w)strut.rotation.z=.6;else strut.rotation.x=-.6;
+    at(.3,1.1,.2,.03,.2);                                     // bandeja bajo la cesta
+  }
   /** Roca flotante: losa de piedra con un pedrusco en punta colgando por debajo (para pebeteros y ruinas de fuera). */
   function rockIsland(group,x,y,z,size,seed,fog=null){
     const stone=fog?'#3a3a44':'#6e6d76',under='#3c3b44';
@@ -1582,8 +1592,9 @@ export function createIso(mount,onCell){
       if(sconce){
         // Brasero colgado del muro, o de pie delante del trono (`apse`, a 1,1 de alto).
         const floor=side==='apse',bx=side==='w'?x+.3:x,bz=side==='w'?z:side==='n'?z+.3:z,by=floor?0:.72,top=floor?1.02:1.36;
-        const b=glbProp('brasero');b.position.set(bx,by,bz);b.scale.setScalar(floor?.95:.6);stage.add(b);
-        if(!floor)piece(stage,'cube','#1d1b22',side==='w'?x+.12:x,1.02,side==='w'?z:z+.12,side==='w'?.3:.06,.05,side==='w'?.06:.3);
+        // En el muro va sin patas (solo la cesta, recortada por debajo de .62) sobre una escuadra de hierro.
+        const b=floor?glbProp('brasero'):glbPropCut('brasero',.62);b.position.set(bx,by,bz);b.scale.setScalar(floor?.95:.6);stage.add(b);
+        if(!floor)wallBracket(stage,side,x,z);
         const color=biomeLight[mode]||'#ffb46b';
         const flame=piece(stage,'gem',color,bx,top,bz,.16,.26,.16,true);torches.push(flame);
         const light=new T.PointLight(color,30,11,2);light.position.set(bx,top+.2,bz+(side==='n'?.15:0));

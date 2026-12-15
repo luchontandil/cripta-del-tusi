@@ -802,3 +802,27 @@ export function glbProp(name,fog=null){
   if(fog)copy.traverse(o=>{if(o.isMesh){o.material=fadeMaterial(o.material,fog);o.castShadow=false;}});
   const holder=new T.Group();holder.add(copy);return holder;
 }
+/** Mallas recortadas ya hechas, por geometría original y altura de corte. */
+const cutCache=new WeakMap();
+/** Como glbProp, pero sin los triángulos que bajan de `minY` (alto del prop ya escalado, 0 = suelo). Sirve para colgar
+ *  del muro el brasero de pie sin sus patas: queda solo la cesta. */
+export function glbPropCut(name,minY){
+  const holder=glbProp(name);if(!holder)return null;
+  holder.updateMatrixWorld(true);
+  const v=new T.Vector3();
+  holder.traverse(o=>{
+    if(!o.isMesh)return;
+    let byCut=cutCache.get(o.geometry);if(!byCut)cutCache.set(o.geometry,byCut=new Map());
+    if(!byCut.has(minY)){
+      const g=o.geometry,pos=g.attributes.position,idx=g.index,n=idx?idx.count:pos.count,keep=[];
+      const y=i=>v.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld).y;
+      for(let t=0;t<n;t+=3){
+        const a=idx?idx.getX(t):t,b=idx?idx.getX(t+1):t+1,c=idx?idx.getX(t+2):t+2;
+        if(Math.min(y(a),y(b),y(c))>=minY)keep.push(a,b,c);
+      }
+      const out=g.clone();out.setIndex(keep);out.computeBoundingBox();out.computeBoundingSphere();byCut.set(minY,out);
+    }
+    o.geometry=byCut.get(minY);
+  });
+  return holder;
+}

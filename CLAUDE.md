@@ -68,6 +68,7 @@ En cambios visuales (modelos, iconos, interfaz, estética) enseña capturas ante
 | `tiles/card_<clase>.jpg` | Ilustraciones de la selección de personaje (las hace el usuario con IA; 3:4; todas con el mismo recorte (36,40)-(828,1096) sobre el original de 864×1152 y escaladas a 480×640, sin cortar pies ni armas). |
 | Página de inicio | Fila «Elige tu héroe» a todo el ancho (ilustraciones ampliadas ×1,32 por CSS); debajo cuenta · ficha del héroe (perfil en 5 barras `classProfile`) + «Jugar en solitario» · jugar con amigos. |
 | Sala multijugador | `renderLobby`: 4 huecos con ilustración y color del jugador, «Tu héroe» (miniaturas + `heroSheetNodes`), código e invitar amigos; laterales ocultos (`body.in-lobby`). |
+| `docs/talentos.md` | Los 12 talentos (pasivas para cualquier héroe): efecto, precio y decisiones. |
 | `docs/skills-<clase>.md` | Hoja de habilidades de cada clase con **todas** las decisiones tomadas. Léela antes de tocar esa clase. |
 
 ### Habilidades
@@ -81,6 +82,14 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
   `modifiable` (alcance ampliable), `los:false`, `inLine` (`true` o `'diagonal'`), `clearPath`, `push`, `pull`,
   `pushFrom:'center'`, `lifesteal`, `crit`, `stack`, `meleeBonus`, `mpCost`, `friendly`, `recoil`, `freeze`,
   `endsTurn`, `anyTarget`, `burnChance:0` (fuego sin quemadura). `rangos:{2:{…},3:{…}}`: lo que pasa a valer en cada nivel (se acumulan; `cost` y `range` tocan la tupla, el resto son opciones). Así mejoran las habilidades sin daño; ninguna debe quedarse igual al subir. Busca ejemplos en `classes` de engine.js.
+
+### Pasivas: de clase y talentos
+- **Pasivas de clase** (`passiveCards`): una por clase. **Talentos** (`talentCards`, las «cartas blancas» de la hoja del
+  usuario): 12 pasivas para cualquier héroe, `classId:null`, id `talento.<nombre>`; se compran una vez y valen para todos.
+  Comparten los huecos de pasiva (1, y un 2.º de pago). Detalle y decisiones en `docs/talentos.md`.
+- Sus efectos se leen con `passiveEffects(unidad o jugador)`; para uno nuevo, añade la clave en `effects` y úsala donde toque.
+- Iconos pintados: `tiles/icons/talentos/` y `tiles/icons/<clase>/` (lista en `skillImageSets` de art.js).
+- **Tienda de Esquirlas** (`renderShardShop`): secciones · cartas · ficha. Se elige con un clic y se compra en la ficha.
 
 ### Reglas de combate (resumen)
 - 6 PA y 3 PM base. Crítico base 12 % (×1,5), tope 100 %.
@@ -119,6 +128,8 @@ Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones
 - Recarga «N turnos» = no se puede usar en los N turnos siguientes.
 - Estados: `effects[key]={value,turns}`; `turns` baja al acabar el turno de quien lo sufre. Los que duran «hasta
   el turno del lanzador» usan `untilTurnOf` (+`skips`). Congelamiento: +35 % al siguiente golpe de hielo y −1 PM.
+- **Pérdida de PA de un enemigo** (estado `weak`): no gastan PA, así que cada PA perdido les quita un 25 % de daño en su
+  próximo turno (`ENEMY_AP_LOSS`); no se suma a Contagio ni a Desarme.
 - **Pérdida de PM** (`drainMp`, estado `slow`): se **acumula** (−2 y luego −1 = −3), y la duración es la mayor.
 - Venenos de héroe: 2 de base × (1 + % de daño caótico).
 - Actos de 8/10/12 pisos (30 en total). Normal → mejora de habilidad; jefe intermedio («élite») y jefe → 3

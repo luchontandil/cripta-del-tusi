@@ -1,6 +1,6 @@
 // Editor de mapas (solo administradores): estilo «modo construcción», con catálogo de casillas abajo.
 // Crea, edita, prueba y guarda mapas; cada mapa pertenece a una zona (acto + tipo de sala) y tiene una frecuencia.
-import {cleanMap,mapWarnings,MAP_LIMITS,ROOM_KINDS,obstacleNames,actNames,actBiomes,ACTS,setCustomMaps,adjacent,classes,passiveCards,labEnemyOptions} from './engine.js?v=324';
+import {cleanMap,mapWarnings,MAP_LIMITS,ROOM_KINDS,obstacleNames,actNames,actBiomes,ACTS,setCustomMaps,adjacent,classes,passivesFor,labEnemyOptions} from './engine.js?v=325';
 
 // Por bioma (hoy solo la cripta; al añadir el cementerio y el santuario arcano, sus entradas van aquí).
 const liquidNames={crypt:'Fosa de huesos',graveyard:'Tumba abierta',arcane:'Grieta'};
@@ -437,16 +437,16 @@ export function openLab(editor,api,getMap){
     }));
     const all=el('button','ghost lab-mini','Todas a nivel 3');all.onclick=()=>{h.ranks=h.ranks.map(()=>3);paint();};
     const none=el('button','ghost lab-mini','Iniciales');none.onclick=()=>{h.ranks=startRanks(h.classId);paint();};
-    const passives=(passiveCards[h.classId]||[]).map(card=>{
+    const passives=passivesFor(h.classId).map(card=>{
       const box=el('input');box.type='checkbox';box.checked=h.passives?.includes(card.id);
       box.onchange=()=>{h.passives=box.checked?[...(h.passives||[]),card.id]:(h.passives||[]).filter(x=>x!==card.id);};
-      const label=el('label','lab-passive',box,' Pasiva: '+card.name);label.title=card.text;
+      const label=el('label','lab-passive',box,(card.id.startsWith('talento.')?' Talento: ':' Pasiva: ')+card.name);label.title=card.text;
       return label;
     });
     return el('div','lab-hero',
       el('div','lab-hero-head',el('b',null,'Héroe '+(i+1)),classSelect,el('label','lab-inline','Nivel ',level),remove),
       el('div','lab-hint','Habilidades y su nivel (— = no la lleva)'),skills,
-      el('div','lab-row',all,none),...passives);
+      el('div','lab-row',all,none),el('div','lab-passives',...passives));
   }
   function enemyRow(e,i){
     const kind=el('select');

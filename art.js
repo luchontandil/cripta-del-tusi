@@ -467,17 +467,21 @@ const skillArt=(()=>{
  *  el dibujo por código de skillArt. */
 const skillImageSets={
   guardia:['Estocada','Lanza del lago','En guardia!','Punzón','Liberación','Pies ligeros','Balestra',
-    'Salto valiente','Carga heroica','Abrir las aguas','Lanza cargada','Barrido','Lanza abisal','Eclipse','Furia'],
+    'Salto valiente','Carga heroica','Abrir las aguas','Lanza cargada','Barrido','Lanza abisal','Eclipse','Furia','Baluarte'],
   tirador:['Flecha helada','Flecha Flamígera','Detonadora','Flecha Repelente','Ojo de águila','Flecha venenosa',
     'Dardo pestilente','Congelación prematura','Ramo helado','Tramposa','Expansión de dominio','Contagio','Trampita',
-    'Flecha Explosiva','Flecha Rastreadora'],
+    'Flecha Explosiva','Flecha Rastreadora','Ojo de halcón'],
   sombra:['Viscerar','Capa de invisibilidad','Paso Kinkou','Concentración','Dagazo','Shuriken','Danza de las hojas',
-    'Kunai voltaico','Raikiri','Impacto Trueno','Desarme','Golpe mortal','Golpe de gracia','Bomba de humo','Huida magistral'],
+    'Kunai voltaico','Raikiri','Impacto Trueno','Desarme','Golpe mortal','Golpe de gracia','Bomba de humo','Huida magistral','Sombra letal'],
   mago:['Témpano','Chispa','Llamilla','Misil mágico','Carga mágica','Escarcha','Glaciación','Invierno gélido','Trueno',
-    'Rayo en cadena','Tormenta','Bola de fuego','Meteorito','Tierra quemada'],
+    'Rayo en cadena','Tormenta','Bola de fuego','Meteorito','Tierra quemada','Furia mágica'],
   // Habilidades de los enemigos (monsterSkills de engine.js), en la ficha de cada enemigo.
   enemigos:['Golpe de escudo','Salto viscoso','Maldición','Excavar','Aplastar','Chillido','Lluvia de huesos','Alzar muertos',
-    'Mordisco infecto','Salto al herido','Lamento','Bandada','Parpadeo','Mirada paralizante','Estallido de cristal','Destierro','Empujón']};
+    'Mordisco infecto','Salto al herido','Lamento','Bandada','Parpadeo','Mirada paralizante','Estallido de cristal','Destierro','Empujón'],
+  mistico:['Fe ardiente'],
+  // Talentos (talentCards de engine.js): pasivas para cualquier héroe.
+  talentos:['Acaparador','Hiperactivo','Veloz','Bishusha','Mano de oro','Ungüento','Vista aguda','Amigo del herrero','Manitas',
+    'Escalofrío','Pirómano','Cortocircuito']};
 const iconSlug=n=>n.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const skillImage=Object.fromEntries(Object.entries(skillImageSets).flatMap(([cls,names])=>
   names.map(n=>[n,`./tiles/icons/${cls}/${iconSlug(n)}.png`])));
@@ -607,7 +611,7 @@ function gemIcon(c,kind,quality){
  * material, que coincide con la rareza (madera/cuero/hueso → bronce/cobre → hierro/plata → acero/oro).
  * Cada icono lleva un halo del color de su rareza, que además tapa el borde claro del recorte.
  */
-const gearAtlas=new Image();gearAtlas.src='tiles/equipables.png?v=324';
+const gearAtlas=new Image();gearAtlas.src='tiles/equipables.png?v=325';
 const gearCol={'Cetro':0,'Báculo':0,'Arco':1,'Dagas':2,'Daga':2,'Maza':3,'Lanza':4,'Yelmo':5,'Coraza':6,'Guantes':7,'Cinturón':8,'Botas':9,'Anillo':10,'Amuleto':11};
 const gearSlotCol={weapon:4,helmet:5,armor:6,gloves:7,belt:8,boots:9,ring:10,amulet:11};
 const gearRow={madera:0,cuero:0,hueso:0,bronce:1,cobre:1,hierro:2,plata:2,acero:3,oro:3};

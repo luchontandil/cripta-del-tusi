@@ -2667,3 +2667,104 @@ test('las nubes de Carne podrida y los humos no pasan a la sala siguiente',()=>{
   assert.equal(s.phase,'combat');
   assert.deepEqual(s.rotClouds,[]);assert.deepEqual(s.smokes,[]);
 });
+
+// ───────────── Talentos (pasivas para cualquier héroe) ─────────────
+const withTalents=(classId,ids)=>{
+  const s=create();
+  join(s,'a','Uno',classId,{loadouts:{[classId]:cleanLoadout(classId,{actives:defaultLoadout(classId).actives,passives:ids},ids,3,2)}});
+  return s;
+};
+test('talentos: cualquier clase puede llevarlos y ocupan hueco de pasiva',()=>{
+  for(const classId of Object.keys(classes))
+    assert.deepEqual(cleanLoadout(classId,{actives:defaultLoadout(classId).actives,passives:['talento.veloz']},['talento.veloz']).passives,['talento.veloz']);
+  assert.deepEqual(cleanLoadout('mago',{actives:['mago.tempano'],passives:['talento.veloz']},[]).passives,[],'sin comprarlo, no');
+  assert.equal(cleanLoadout('mago',{actives:['mago.tempano'],passives:['talento.veloz','talento.hiperactivo']},['talento.veloz','talento.hiperactivo']).passives.length,1,'un hueco');
+  assert.deepEqual(cleanLoadout('mago',{actives:['mago.tempano'],passives:['guardia.baluarte']},['guardia.baluarte']).passives,[],'la pasiva de otra clase, no');
+});
+test('talentos: Hiperactivo, Veloz y Vista aguda suman PA, PM y alcance',async()=>{
+  const {heroStats}=await import('./engine.js');
+  const base=heroStats({classId:'mago',equipment:{}},1).stats;
+  const with_=id=>heroStats({classId:'mago',equipment:{},passives:['talento.'+id]},1).stats;
+  assert.equal(with_('hiperactivo').action-base.action,1);
+  assert.equal(with_('veloz').movement-base.movement,1);
+  assert.equal(with_('vista-aguda').reach-base.reach,1);
+});
+test('talentos: Bishusha y Acaparador dan tusi y 3 objetos de nivel 1-5 como mucho poco comunes',()=>{
+  for(let i=0;i<40;i++){
+    const s=withTalents('sombra',['talento.bishusha','talento.acaparador']);
+    act(s,'a',{type:'start'},Math.random);
+    const [p]=s.players;
+    assert.equal(p.gold,150);
+    assert.equal(p.bag.length,3);
+    for(const item of p.bag){
+      assert.equal(item.kind,'gear');
+      assert.ok(item.grade<=1&&item.ilvl>=1&&item.ilvl<=5,item.name);
+      if(item.slot==='weapon')assert.equal(item.weaponClass,'sombra');
+    }
+  }
+});
+test('talentos: Amigo del herrero rebaja la forja y Mano de oro baja el daño',async()=>{
+  const {forgeCost,percentScale}=await import('./engine.js');
+  const item={kind:'gear',ilvl:6,grade:1,affixes:[]};
+  assert.equal(forgeCost(item,'reroll',{passives:['talento.amigo-del-herrero']}),Math.round((12+18+10)*.75));
+  const skill=classes.mago.skills[0],unit=passives=>({classId:'mago',stats:{},effects:{},passives});
+  assert.ok(Math.abs(percentScale(unit(['talento.mano-de-oro']),skill)/percentScale(unit([]),skill)-.9)<1e-9);
+});
+test('talentos: Ungüento cura entre salas el 5 % de lo que falta',()=>{
+  const heal=ids=>{
+    const s=withTalents('guardia',ids);
+    act(s,'a',{type:'start'},rng);enterCombat(s);
+    const hero=s.units.find(u=>u.id==='a');hero.max=100;hero.hp=40;
+    for(const u of s.units)if(u.enemy)u.hp=0;
+    for(let i=0;i<8&&s.phase==='combat';i++)timeout(s);
+    s.deadline=Date.now()-1;tick(s,rng);
+    assert.equal(s.phase,'map');
+    return hero.hp;
+  };
+  assert.equal(heal(['talento.unguento'])-heal([]),3);
+});
+test('talentos: Escalofrío, Pirómano y Cortocircuito saltan con su elemento',()=>{
+  const strike=(id,element,roll)=>{
+    const s=withTalents('mago',['talento.'+id]);
+    act(s,'a',{type:'start'},rng);enterCombat(s);
+    const hero=s.units.find(u=>u.id==='a'),foe=s.units.find(u=>u.enemy);
+    foe.hp=foe.max=500;foe.resist={};foe.effects={};foe.look='dummy';
+    try{act(s,'a',{type:'nada'},()=>roll);}catch{}   // fija el azar de la acción
+    hit(s,hero,foe,20,'damage',false,element,false);
+    return foe.effects;
+  };
+  assert.equal(strike('escalofrio','ice',.05).slow?.value,1);
+  assert.equal(strike('escalofrio','ice',.5).slow,undefined);
+  assert.equal(strike('escalofrio','fire',.05).slow,undefined);
+  assert.ok(strike('piromano','physical:fire',.05).burn?.value>0,'también los golpes de arma con fuego');
+  assert.equal(strike('piromano','fire',.5).burn,undefined);
+  assert.equal(strike('cortocircuito','lightning',.05).weak?.value,1);
+});
+test('un enemigo con 1 PA menos golpea un 25 % menos',()=>{
+  const s=withTalents('mago',[]);
+  act(s,'a',{type:'start'},rng);enterCombat(s);
+  const hero=s.units.find(u=>u.id==='a'),foe=s.units.find(u=>u.enemy);
+  hero.max=hero.hp=500;hero.stats.ward=0;foe.effects={};
+  hit(s,foe,hero,20);assert.equal(hero.hp,480);
+  foe.effects.weak={value:1,turns:1};
+  hit(s,foe,hero,20);assert.equal(hero.hp,465);
+});
+test('talentos: Manitas sube un grado el equipo que se recibe',()=>{
+  const buy=roll=>{
+    const s=withTalents('mago',['talento.manitas']);
+    act(s,'a',{type:'start'},rng);
+    s.phase='shop';s.players[0].gold=999;
+    s.stock=[{id:900,name:'Anillo de hueso',base:'Anillo de hueso',kind:'gear',slot:'ring',rarity:'Normal',grade:0,ilvl:3,affixes:[],stats:{},price:10,sockets:0,runes:[]}];
+    act(s,'a',{type:'buy',item:900},()=>roll);
+    return [...s.players[0].bag,...Object.values(s.players[0].equipment)].find(i=>i.id===900).grade;
+  };
+  assert.equal(buy(.01),1);
+  assert.equal(buy(.5),0);
+});
+test('iconos pintados: cada pasiva y cada talento tiene su PNG',async()=>{
+  const {existsSync}=await import('node:fs');
+  for(const card of Object.values(cards).filter(c=>c.kind==='passive')){
+    const [group,name]=card.id.split('.');
+    assert.ok(existsSync(new URL(`./tiles/icons/${group==='talento'?'talentos':group}/${name}.png`,import.meta.url)),card.name);
+  }
+});

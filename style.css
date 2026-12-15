@@ -1432,7 +1432,6 @@ body:not(.in-expedition) .live-version.update{color:#1b1206;background:#ffd76a}
 .deck-collection{max-height:min(66vh,620px);overflow:auto;padding:10px;background:#0f0b11;border:2px solid #000;box-shadow:inset 1px 1px 0 #3a302c}
 .deck-collection .deck-title{margin-top:0}
 .deck-collection .card-grid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
-.shard-shop-grid,#shard-shop .card-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 @media(max-width:860px){.deck-layout{grid-template-columns:1fr}}
 /* ───────── Panel de cuenta: botones iguales; amigos desplegables ───────── */
 .gateway-account .account-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
@@ -1449,8 +1448,6 @@ body:not(.in-expedition) .live-version.update{color:#1b1206;background:#ffd76a}
 .card-text{-webkit-line-clamp:3}
 .card-tile.locked{padding-bottom:30px}
 .deck-slot .card-text{-webkit-line-clamp:2}
-#shard-shop .card-tile{aspect-ratio:auto;min-height:250px}
-#shard-shop .card-tile .card-text{-webkit-line-clamp:3;margin-bottom:6px}
 /* Colección: las cartas ya equipadas quedan en gris (están en el mazo) */
 .deck-collection .card-tile.in-deck{filter:grayscale(1) brightness(.5);border-color:#3a333d;box-shadow:none;cursor:var(--cursor)}
 .deck-collection .card-tile.in-deck::after{content:'Equipada';background:#6b6470;color:#fff}
@@ -2085,3 +2082,69 @@ body.in-forge .shop-footer{margin-bottom:auto}
 .route-node.kind-boss .map-icon{width:50px;height:50px}
 .tip-node .map-icon{width:28px;height:28px}
 .legend-item .map-icon{width:20px;height:20px}
+/* ───────── Tienda de Esquirlas: secciones · cartas · ficha ───────── */
+#shard-shop{width:min(97vw,1240px);height:min(92vh,780px);max-height:none;overflow:hidden;padding:16px}
+#shard-shop[open]{display:flex;flex-direction:column;gap:12px}
+#shard-shop .masteries-head{flex:none;gap:14px}
+#shard-shop .masteries-head .shard-badge{font-size:1.35rem;padding:2px 12px;border:1px solid #4fb7e066;border-radius:8px;background:#0d1a24}
+#shard-shop .masteries-head .shard-badge .icon{width:22px;height:22px}
+.shop-layout{flex:1;min-height:0;display:grid;grid-template-columns:206px minmax(0,1fr) 320px;gap:12px}
+.shop-nav{display:flex;flex-direction:column;gap:6px;overflow:auto}
+.shop-tab{position:relative;display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:54px;padding:6px 10px;text-align:left;background:#1a1418;border:2px solid #2c2228;border-radius:8px;color:#cbbd9f;font-weight:700;overflow:hidden}
+button.shop-tab:hover{border-color:#6b5638;color:var(--paper)}
+.shop-tab.on{background:#2a2014;border-color:var(--gold);color:var(--gold)}
+.shop-tab.soon{opacity:.5;margin-top:auto;flex:none}
+.shop-tab .tab-art{display:grid;place-items:center;width:34px;height:34px;flex:none}
+.shop-tab .tab-art canvas{width:30px;image-rendering:pixelated}
+.shop-tab .tab-art .icon{width:24px;height:24px;color:#d2b0ff}
+.shop-tab-name{display:grid;line-height:1.2}
+.shop-tab-name small{font-size:.74rem;font-weight:500;color:var(--muted)}
+.shop-progress{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff0d}
+.shop-progress::after{content:'';display:block;height:100%;width:var(--done,0);background:var(--good)}
+.shop-main{display:flex;flex-direction:column;min-height:0;min-width:0;background:#0f0b11;border:2px solid #000;border-radius:8px;box-shadow:inset 1px 1px 0 #3a302c}
+.shop-main-head{flex:none;display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #2c2228}
+.shop-main-head h3{margin-right:auto;font-size:1.1rem;color:var(--gold)}
+.shop-filters{display:flex;gap:4px}
+.shop-filter{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 10px;font-size:.82rem;background:#1a1418;border:1px solid #3a2d3e;border-radius:6px;color:#cbbd9f}
+.shop-filter small{color:var(--muted);font-size:.74rem}
+.shop-filter.on{border-color:var(--gold);background:#2a2014;color:var(--gold)}
+.shop-list{flex:1;min-height:0;overflow:auto;padding:12px;scrollbar-gutter:stable}
+.shop-group{margin:14px 0 8px;font-size:.8rem;color:#b9a98a;text-transform:uppercase;letter-spacing:.08em}
+.shop-group:first-child{margin-top:0}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px}
+.shop-item{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:72px;padding:6px 12px 6px 6px;text-align:left;background:#1c1620;border:2px solid #34293a;border-radius:8px;box-shadow:none;color:var(--paper);transition:border-color .12s,background .12s}
+.shop-item:hover{border-color:#8a6dab;background:#241b2a}
+.shop-item[aria-pressed=true]{border-color:var(--gold);background:#2a2014}
+.shop-item-art .spell-icon,.shop-item-art .passive-art{width:56px;height:56px;border-radius:6px;display:grid;place-items:center}
+.slot-art{background:radial-gradient(circle,#1f5f7a,#0d1a24)!important;border-color:#4fb7e0!important}
+.slot-art .icon{color:#9fe3ff!important}
+.shop-item-name{display:grid;gap:2px;font-size:.98rem;font-weight:700;line-height:1.2}
+.shop-item-name small{font-size:.78rem;font-weight:500;color:var(--muted)}
+.shop-item-name small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.shop-price{display:inline-flex;align-items:center;gap:5px;font-size:1rem;font-weight:800;color:#9fe3ff;white-space:nowrap}
+.shop-price.short{color:#8d8496}
+.shop-price.owned{color:var(--good);font-size:.84rem}
+.shop-none{padding:40px 20px;text-align:center;color:var(--muted)}
+.shop-detail{display:flex;flex-direction:column;min-height:0;padding:14px;background:linear-gradient(180deg,#221a29,#130f16);border:2px solid #6b5638;border-radius:8px}
+.shop-detail.empty{place-content:center;text-align:center}
+.shop-detail-head{flex:none;display:flex;align-items:center;gap:14px;padding-bottom:12px;border-bottom:1px solid #ffffff14}
+.shop-detail-art .spell-icon,.shop-detail-art .passive-art{width:92px;height:92px;border-radius:8px;display:grid;place-items:center}
+.shop-detail-art .slot-art .icon{width:40px;height:40px}
+.shop-detail-head h3{font-size:1.25rem;line-height:1.15;color:#f6e7c6}
+.shop-detail-head small{display:block;margin-top:4px;font-size:.82rem;color:var(--muted)}
+.shop-detail-body{flex:1;min-height:0;overflow:auto;padding:12px 0}
+.shop-text{font-size:1rem;line-height:1.5}
+.shop-detail-body .tip-lore{font-size:.92rem}
+.shop-detail-body .tip-note{margin-top:12px;font-size:.84rem}
+.shop-foot{flex:none;display:grid;gap:8px;padding-top:12px;border-top:1px solid #ffffff14}
+.shop-sum{display:flex;justify-content:space-between;align-items:center;font-size:.9rem;color:var(--muted)}
+.shop-sum b{display:inline-flex;align-items:center;gap:5px;color:#9fe3ff}
+.shop-sum b.short{color:var(--danger)}
+.shop-foot .shop-buy{justify-content:center;width:100%;min-height:46px;font-size:1rem}
+.shop-owned{display:flex;align-items:center;gap:6px;font-weight:700;color:var(--good)}
+.shop-need{font-size:.9rem;color:var(--muted)}
+#shard-shop button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:1020px){.shop-layout{grid-template-columns:170px minmax(0,1fr) 270px}}
+/* Pasivas con icono pintado: en la ficha del héroe y en el Laboratorio */
+.preview-skills .passive-line .spell-icon{width:26px;height:26px}
+.lab-passives{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}

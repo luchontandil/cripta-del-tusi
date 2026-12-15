@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=324';
+import {builtinMaps} from './maps.js?v=325';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -525,7 +525,7 @@ function refreshItem(item,rng,wasGrade=item.grade){
   item.price=5+item.grade*8+item.affixes.reduce((sum,m)=>sum+m.tier*2,0)+item.ilvl+socketsOf(item)*4;
   return item;
 }
-export function rollItem(s,rng,{bonus=0,gear=false,ilvl,minGrade=0}={}) {
+export function rollItem(s,rng,{bonus=0,gear=false,ilvl,minGrade=0,maxGrade=3}={}) {
   const itemId = ++s.itemId;
   const level=ilvl??itemLevel(s);
   // Gemas: no en los 2 primeros pisos (aún no hay equipo con engarces donde ponerlas).
@@ -535,7 +535,7 @@ export function rollItem(s,rng,{bonus=0,gear=false,ilvl,minGrade=0}={}) {
     return makeGem(itemId,pick(Object.keys(gems),rng),quality);
   }
   const slot=pick(Object.keys(slots),rng);
-  const grade=rollRarity(level,bonus,rng,minGrade);
+  const grade=Math.min(maxGrade,rollRarity(level,bonus,rng,minGrade));
   // Armas: solo de las clases que hay en el grupo.
   const weaponClass=slot==='weapon'?pick(partyClasses(s),rng):undefined;
   const base=gearBase(slot,grade,weaponClass);
@@ -580,12 +580,13 @@ export const polishable=item=>(item?.affixes||[]).filter(mod=>{
   return tiers&&mod.tier<tiers.length&&tiers[mod.tier][0]<=(item.ilvl||1)+6;
 });
 /** Precio de una operación de forja: crece con el nivel y la rareza del objeto. */
-export function forgeCost(item,mode){
+export function forgeCost(item,mode,hero=null){
   const base=12+item.ilvl*3+item.grade*10;
   // Mejorar rareza: subir un objeto normal es barato; cada grado siguiente cuesta bastante más.
   const avgTier=item.affixes?.length?item.affixes.reduce((sum,m)=>sum+m.tier,0)/item.affixes.length:1;
   const factor=mode==='upgrade'?[1.1,2.2,3.2][item.grade]??3.2:mode==='polish'?1.2+.3*avgTier:forgeModes[mode]?.factor||1;
-  return Math.round(base*factor);
+  // Amigo del herrero: descuento del héroe que paga.
+  return Math.round(base*factor*(1-(passiveEffects(hero).forgeDiscount||0)/100));
 }
 /** ¿Se puede hacer esta operación sobre este objeto? Devuelve el motivo si no. */
 export function forgeBlock(item,mode){
@@ -662,7 +663,7 @@ export function heroStats(p,level=p.level||1){
   for(const key of damageKeys)stats[key]+=(classes[p.classId]?.levelDamage??LEVEL_DAMAGE)*(level-1);
   // Pasiva del mazo.
   const pe=passiveEffects(p);
-  stats.critical+=pe.critical||0;stats.ward+=pe.ward||0;stats.reach+=pe.reach||0;stats.movement+=pe.movement||0;
+  stats.critical+=pe.critical||0;stats.ward+=pe.ward||0;stats.reach+=pe.reach||0;stats.movement+=pe.movement||0;stats.action+=pe.action||0;
   // Bendiciones (o maldiciones) permanentes de los eventos.
   const b=p.boons||{};
   for(const key of damageKeys)stats[key]+=5*(b.power||0);   // cada punto de «poder»: +5 % de daño
@@ -729,24 +730,47 @@ export const passiveCards={
   mistico:[{id:'mistico.fe-ardiente',name:'Fe ardiente',text:'Tus curas curan un 25 % más, pero haces un 10 % menos de daño.',price:500,effects:{healPct:25,dealtAll:-10}}],
   sombra:[{id:'sombra.sombra-letal',name:'Sombra letal',text:'+12 % de crítico, pero −4 de armadura.',price:500,effects:{critical:12,ward:-4}}]
 };
-/** Catálogo completo de cartas. */
+/**
+ * Talentos: pasivas que puede llevar cualquier héroe (no son de ninguna clase). Se compran una sola vez y valen para
+ * todos; ocupan los mismos huecos de pasiva que las de clase. `short` es el resumen para la lista de la tienda. Los efectos los lee passiveEffects:
+ * action/movement/reach (estadísticas), startGold y startItems (al empezar la partida), goldPct (tusi de los combates),
+ * restHeal (% de la vida que falta, entre salas), forgeDiscount (%), tinker (% de mejorar el equipo recibido) y
+ * iceSlow/fireBurn/shockDrain (% por golpe de ese elemento).
+ */
+export const talentCards=[
+  {id:'talento.hiperactivo',name:'Hiperactivo',short:'+1 PA',text:'+1 PA.',price:1200,effects:{action:1}},
+  {id:'talento.veloz',name:'Veloz',short:'+1 PM',text:'+1 PM.',price:900,effects:{movement:1}},
+  {id:'talento.vista-aguda',name:'Vista aguda',short:'+1 de alcance',text:'+1 de alcance en las habilidades de alcance modificable.',price:800,effects:{reach:1}},
+  {id:'talento.cortocircuito',name:'Cortocircuito',short:'Rayo: 10 % de −1 PA',text:'Tu daño de rayo tiene un 10 % de probabilidad de quitar 1 PA al enemigo: en su próximo turno golpea un 25 % menos.',price:600,effects:{shockDrain:10}},
+  {id:'talento.acaparador',name:'Acaparador',short:'3 objetos al empezar',text:'Empiezas la partida con 3 objetos, normales o poco comunes, de nivel 1 a 5.',price:600,effects:{startItems:3}},
+  {id:'talento.escalofrio',name:'Escalofrío',short:'Hielo: 10 % de −1 PM',text:'Tu daño de hielo tiene un 10 % de probabilidad de quitar 1 PM.',price:500,effects:{iceSlow:10}},
+  {id:'talento.piromano',name:'Pirómano',short:'Fuego: 10 % de quemar',text:'Tu daño de fuego tiene un 10 % de probabilidad de quemar.',price:500,effects:{fireBurn:10}},
+  {id:'talento.bishusha',name:'Bishusha',short:'+150 de tusi al empezar',text:'Empiezas la partida con 150 de tusi.',price:500,effects:{startGold:150}},
+  {id:'talento.mano-de-oro',name:'Mano de oro',short:'+15 % de tusi, −10 % de daño',text:'Ganas un 15 % más de tusi en los combates, pero haces un 10 % menos de daño.',price:450,effects:{goldPct:15,dealtAll:-10}},
+  {id:'talento.unguento',name:'Ungüento',short:'Cura entre salas',text:'Entre sala y sala recuperas un 5 % de la vida que te falta.',price:450,effects:{restHeal:5}},
+  {id:'talento.amigo-del-herrero',name:'Amigo del herrero',short:'Forja un 25 % más barata',text:'La forja te cuesta un 25 % menos.',price:400,effects:{forgeDiscount:25}},
+  {id:'talento.manitas',name:'Manitas',short:'5 % de mejorar tu equipo nuevo',text:'Cada pieza de equipo que recibes tiene un 5 % de probabilidad de subir un grado de rareza.',price:400,effects:{tinker:5}}
+];
+/** Pasivas que puede llevar una clase: las suyas y los talentos. */
+export const passivesFor=classId=>[...(passiveCards[classId]||[]),...talentCards];
+/** Catálogo completo de cartas (los talentos llevan classId null). */
 export const cards=Object.fromEntries(Object.entries(classes).flatMap(([classId,cls])=>[
   ...cls.skills.map((skill,index)=>{
     const id=classId+'.'+slug(skill[0]);
     return [id,{id,classId,kind:'active',index,name:skill[0],starter:index<ACTIVE_SLOTS,price:index<ACTIVE_SLOTS?0:250+(index-ACTIVE_SLOTS)*75}];
   }),
   ...(passiveCards[classId]||[]).map(card=>[card.id,{...card,classId,kind:'passive',starter:false}])
-]));
+]).concat(talentCards.map(card=>[card.id,{...card,classId:null,kind:'passive',starter:false}])));
 export const starterCards=Object.values(cards).filter(c=>c.starter).map(c=>c.id);
 /** Mazo por defecto de una clase: sus 3 activas de inicio, sin pasiva. */
 export const defaultLoadout=classId=>({actives:Object.values(cards).filter(c=>c.classId===classId&&c.starter).map(c=>c.id),passives:[]});
 /**
- * Mazo válido: solo cartas de esa clase que se tengan, hasta los huecos disponibles y al menos una activa.
+ * Mazo válido: solo cartas de esa clase (o talentos) que se tengan, hasta los huecos disponibles y al menos una activa.
  * owned: lista de cartas compradas (las de inicio siempre se tienen); null = sin cuenta (solo las de inicio).
  */
 export function cleanLoadout(classId,loadout,owned=null,slots=ACTIVE_SLOTS,passiveSlots=PASSIVE_SLOTS){
   const have=new Set([...starterCards,...(owned||[])]);
-  const fit=id=>cards[id]&&cards[id].classId===classId&&have.has(id);
+  const fit=id=>cards[id]&&(cards[id].classId===classId||cards[id].classId===null)&&have.has(id);
   const actives=[...new Set((loadout?.actives||[]).filter(id=>fit(id)&&cards[id].kind==='active'))].slice(0,Math.min(MAX_ACTIVE_SLOTS,slots));
   // «passive» (una sola) es el formato antiguo; ahora «passives» es una lista.
   const wanted=loadout?.passives||(loadout?.passive?[loadout.passive]:[]);
@@ -1497,7 +1521,7 @@ export function labCombat(s,config,rng=Math.random){
     const ranks=Array.from({length:count},(_,k)=>Math.max(0,Math.min(3,Math.round(Number(h.ranks?.[k])||0))));
     if(!ranks.some(r=>r>0))ranks[0]=1;
     p.skillRanks=ranks;
-    p.passives=(Array.isArray(h.passives)?h.passives:[]).filter(id=>passiveCards[p.classId]?.some(card=>card.id===id));
+    p.passives=(Array.isArray(h.passives)?h.passives:[]).filter(id=>passivesFor(p.classId).some(card=>card.id===id));
   });
   const act=Math.max(1,Math.min(ACTS,Math.round(Number(c.act)||c.map?.act||1)));
   const room=['normal','elite','boss'].includes(c.room)?c.room:'normal';
@@ -1714,9 +1738,29 @@ export function damagePreview(unit,target,skill,scale=1){
   const range=critical=>[skill[3],skill[4]].map(base=>netDamage(target,scaledDamage(unit,skill,base,scale),armor,critical,extra));
   return {normal:range(false),critical:range(true),chance:Math.min(1,critChance(unit)+(skillOptions(skill).crit||0)/100),element};
 }
+/** Azar de la acción en curso (lo fijan act y tick): lo usan los talentos, que se tiran dentro de hit. */
+let luck=Math.random;
+/** Parte del daño que pierde un enemigo por cada PA que le quitan (tienen 4 y un solo ataque por turno). */
+export const ENEMY_AP_LOSS=.25;
+/** Escalofrío, Pirómano y Cortocircuito: estado extra según el elemento del golpe directo de un héroe. */
+function elementTalents(s,actor,target,damage,element){
+  if(actor.enemy||!target.enemy||!actor.passives?.length||!s.units.includes(actor))return;
+  const pe=passiveEffects(actor);
+  const lucky=pct=>pct>0&&luck()*100<pct;
+  if(element==='ice'&&lucky(pe.iceSlow)){drainMp(s,target,1,1);note(s,target.name+' siente el escalofrío: −1 PM en su próximo turno.');}
+  if(element==='fire'&&lucky(pe.fireBurn))ignite(s,target,damage,'fire');
+  if(element==='lightning'&&lucky(pe.shockDrain)){
+    effect(target,'weak',1,1);
+    emit(s,{kind:'buff',tone:'blind',unit:target.id,pos:target.pos,text:'−1 PA'});
+    note(s,target.name+' sufre un cortocircuito: −1 PA en su próximo turno.');
+  }
+}
 export function hit(s,actor,target,raw,kind='damage',critical=false,element='physical',burns=true) {
   // Contagio: quien lo sufre hace un N % menos de daño.
   if(kind==='damage'&&actor?.effects?.feeble)raw=Math.max(1,Math.round(raw*(1-actor.effects.feeble.value/100)));
+  // Un enemigo sin todos sus PA golpea más flojo (no los gasta como los héroes: solo ataca una vez).
+  // Si ya pega menos por Contagio o Desarme, no se suma: esos ya traen su propia rebaja.
+  if(kind==='damage'&&actor?.enemy&&actor.effects?.weak&&!actor.effects.feeble)raw=Math.max(1,Math.round(raw*Math.max(.25,1-ENEMY_AP_LOSS*actor.effects.weak.value)));
   const extra=kind==='damage'?(target.effects.expose?.value||0):0;
   const guard=kind==='damage'&&target.enemy&&actor!==target?monsterTraits[target.look]||{}:{};
   // Fase (espectro arcano): esquiva uno de cada cuatro golpes (sin azar, para que se pueda contar).
@@ -1731,6 +1775,8 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
     if(target.wardTurn!==key){target.wardTurn=key;raw=Math.max(1,Math.floor(raw/2));note(s,'El escudo arcano de '+target.name+' detiene la mitad del golpe.');}
   }
   let incoming=netDamage(target,raw,element,critical,extra);
+  // «physical:fire» cuenta como fuego para los talentos.
+  const school=String(element).split(':').at(-1);
   element=String(element).split(':')[0];
   // Escudos (Escudo sagrado y En guardia!): vida extra que se gasta antes que los PV.
   for(const key of ['shield','barrier']){
@@ -1768,7 +1814,10 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
   }
   if(target.hp<=0){releaseMinions(s,target);if(monsterTraits[target.look]?.rotten)rotCloud(s,target);if(target.enemy&&monsterTraits[target.look]?.split)splitSlime(s,target);}
   // Golpes de fuego (monstruos, glifos, hechizos) prenden; el hielo apaga.
-  else if((kind==='damage'||kind==='glyph')&&(burns||element!=='fire'))ignite(s,target,damage,element);
+  else{
+    if((kind==='damage'||kind==='glyph')&&(burns||element!=='fire'))ignite(s,target,damage,element);
+    if(kind==='damage'&&damage>0)elementTalents(s,actor,target,damage,school);
+  }
 }
 /** Carne podrida: el zombi deja al morir una nube de una ronda (baja al empezar cada turno). */
 function rotCloud(s,unit){
@@ -2069,7 +2118,7 @@ function finish(s,rng) {
       p.trainOffer=rollTrainingOffer(p,rng,bossFight);
       p.trained=p.trainOffer.length===0;
       // Al principio, al menos 25 de tusi por combate (la tienda y la forja pueden salir en el piso 2 o 3).
-      p.gold+=Math.round(Math.max(25,10+s.floor*4)*(elite?1.5:1));
+      p.gold+=Math.round(Math.max(25,10+s.floor*4)*(elite?1.5:1)*goldGain(p));
       const ilvl=itemLevel(s,(elite?1:0)+(bossFight?2:0));
       const luck=elite?.35:0;
       s.offers[p.id]=Array.from({length:3},(_,i)=>adoptWeapon(p,rollItem(s,rng,{ilvl,bonus:luck,gear:elite&&i===0})));
@@ -2345,6 +2394,13 @@ function routeOptions(s){
 }
 /** Pasa al siguiente piso del camino: vota si hay varias rutas, entra directamente si solo hay una. */
 function openRoute(s,rng){
+  // Ungüento: entre sala y sala recupera parte de la vida que falta (quien cayó no cuenta: vuelve con el 10 %).
+  for(const p of s.players){
+    const pct=passiveEffects(p).restHeal||0,hero=pct?heroOf(s,p):null;
+    if(!hero||hero.hp<=0||hero.hp>=hero.max)continue;
+    const amount=Math.max(1,Math.round((hero.max-hero.hp)*pct/100));
+    hero.hp+=amount;note(s,p.name+' se aplica el ungüento: +'+amount+' PV.');
+  }
   s.training=false;
   s.stock=[];
   s.ready=[];
@@ -2424,7 +2480,30 @@ function hurtHero(s,p,pct){
   weaker(s,1-pct);
 }
 function healHero(s,p,pct){const hero=heroOf(s,p);if(hero)hero.hp=Math.min(hero.max,Math.max(hero.hp,0)+Math.ceil(hero.max*pct));}
-const giveItem=(s,p,item)=>{p.bag.push(adoptWeapon(p,item));return item;};
+const giveItem=(s,p,item)=>{p.bag.push(adoptWeapon(p,item));tinker(s,p,item);return item;};
+/** Manitas: al recibir una pieza de equipo (botín, tienda, eventos o inicio) a veces sube un grado de rareza. */
+function tinker(s,p,item){
+  const pct=passiveEffects(p).tinker||0;
+  if(!pct||item?.kind!=='gear'||forgeBlock(item,'upgrade')||luck()*100>=pct)return;
+  const before=item.name;
+  forgeItem(item,'upgrade',luck);
+  note(s,'Manitas: '+p.name+' mejora '+before+' → '+item.name+' ('+item.rarity.toLowerCase()+').');
+}
+/** Bishusha y Acaparador: tusi y objetos con los que se empieza la partida. */
+function startingTalents(s,rng){
+  for(const p of s.players){
+    const pe=passiveEffects(p);
+    if(pe.startGold){p.gold+=pe.startGold;note(s,p.name+' empieza con '+pe.startGold+' de tusi.');}
+    const used=new Set();
+    for(let i=0;i<(pe.startItems||0);i++){
+      // Tres huecos distintos, para que no salgan tres cinturones.
+      let item;
+      for(let k=0;k<20;k++){item=rollItem(s,rng,{gear:true,maxGrade:1,ilvl:roll(1,5,rng)});if(!used.has(item.slot))break;}
+      used.add(item.slot);giveItem(s,p,item);
+    }
+    if(pe.startItems)note(s,p.name+' empieza con '+pe.startItems+' objetos en la mochila.');
+  }
+}
 const rareItem=(s,rng)=>rollItem(s,rng,{gear:true,minGrade:2,ilvl:itemLevel(s,1)});
 const legendItem=(s,rng)=>rollItem(s,rng,{gear:true,minGrade:3,ilvl:itemLevel(s,1)});
 function legendWeapon(s,rng){for(let i=0;i<60;i++){const item=legendItem(s,rng);if(item.slot==='weapon')return item;}return legendItem(s,rng);}
@@ -2576,7 +2655,7 @@ export const events={
   ratking:{act:2,title:'El rey rata',text:'Sobre un trono de basura, una maraña de ratas con las colas anudadas lleva una corona. A sus pies brilla un tesoro.',options:[
     {label:'Comerciar',detail:s=>'Pagas '+2*T(s)+' tusi y eliges 1 de 3 objetos raros.',apply:s=>{s.event.data.payers=s.players.filter(p=>pay(s,p,2*T(s))).map(p=>p.id);},
       pick:{kind:'item',required:true,prompt:'Elige tu objeto',choices:(s,p,rng)=>s.event.data.payers?.includes(p.id)?[0,1,2].map(()=>adoptWeapon(p,rareItem(s,rng))):[],
-        resolve:(s,p,c)=>{if(c){p.bag.push(c);note(s,p.name+' se lleva '+c.name+'.');}}}},
+        resolve:(s,p,c)=>{if(c){note(s,p.name+' se lleva '+c.name+'.');giveItem(s,p,c);}}}},
     {label:'Robarle el tesoro',detail:'Combate. Si ganáis: un objeto legendario extra.',apply:()=>({fight:'combat',bonus:{item:'legend',text:'El tesoro del rey rata: un objeto legendario para cada uno.'}})},
     leaveEvent]},
   door:{act:2,title:'Puerta de cinco cerraduras',text:'Una puerta de hierro con cinco cerraduras distintas: una para ganzúa, una runa, unas bisagras, un contrapeso y un sello sagrado.',options:[
@@ -2593,7 +2672,7 @@ export const events={
     {label:'Pesar tu tusi',detail:s=>'Entregas todo tu tusi (mínimo '+4*T(s)+') y eliges 1 de 3 objetos legendarios.',apply:s=>{
       s.event.data.payers=s.players.filter(p=>{if(p.gold<4*T(s)){note(s,p.name+' no tiene bastante tusi.');return false;}p.gold=0;return true;}).map(p=>p.id);},
       pick:{kind:'item',required:true,prompt:'Elige tu objeto legendario',choices:(s,p,rng)=>s.event.data.payers?.includes(p.id)?[0,1,2].map(()=>adoptWeapon(p,legendItem(s,rng))):[],
-        resolve:(s,p,c)=>{if(c){p.bag.push(c);note(s,p.name+' se lleva '+c.name+'.');}}}},
+        resolve:(s,p,c)=>{if(c){note(s,p.name+' se lleva '+c.name+'.');giveItem(s,p,c);}}}},
     {label:'Pesar tu arma',detail:'Tu arma se cambia por un arma legendaria.',apply:(s,rng)=>{for(const p of s.players){
       const weapon=p.equipment?.weapon;
       if(!weapon){note(s,p.name+' no lleva arma.');continue;}
@@ -2665,13 +2744,15 @@ function ambush(s,{fight,bonus},rng){
   note(s,'¡Emboscada!');
   openFloor(s,rng,fight==='elite');
 }
+/** Mano de oro: multiplicador del tusi que dan los enemigos. */
+const goldGain=p=>1+(passiveEffects(p).goldPct||0)/100;
 /** Premio extra de una emboscada ganada (lo llama finish, junto al botín normal). */
 function ambushBonus(s,rng){
   const bonus=s.ambush;
   s.ambush=null;
   if(!bonus)return;
   for(const p of s.players){
-    if(bonus.gold)p.gold+=bonus.gold;
+    if(bonus.gold)p.gold+=Math.round(bonus.gold*goldGain(p));
     if(bonus.item==='rare')giveItem(s,p,rareItem(s,rng));
     if(bonus.item==='legend')giveItem(s,p,legendItem(s,rng));
     if(bonus.gem)giveItem(s,p,fineGem(s,rng));
@@ -2755,6 +2836,7 @@ export function trainingChoices(player){
   return player.skillRanks.flatMap((rank,index)=>rank<3?[{index,rank,name:classes[player.classId].skills[index][0]}]:[]);
 }
 export function tick(s,rng=Math.random) {
+  luck=rng;
   if(s.paused)return false;
   // Si solo falta gente desconectada, no se la espera: se adelanta el reloj.
   if(awayDue(s)&&(s.deadline==null||s.deadline>Date.now()))s.deadline=Date.now();
@@ -3640,7 +3722,7 @@ function gearAction(s,p,a,rng) {
     if(s.picks.includes(p.id)||!choices)fail('Ya elegiste botín.');
     const loot=choices.find(choice=>choice.id===a.item);
     if(!loot&&a.item!==null)fail('Botín inválido.');
-    if(loot)adoptWeapon(p,loot);
+    if(loot){adoptWeapon(p,loot);tinker(s,p,loot);}
     if(loot&&a.equip===true&&loot.kind==='gear'){
       if(!canWield(p,loot))fail('Esa arma es de otra clase: guárdala o pásasela a quien la use.');
       const key=equipTarget(p,loot,a.slot);
@@ -3655,7 +3737,7 @@ function gearAction(s,p,a,rng) {
     if(p.gold<s.stock[i].price)fail('No tienes suficiente tusi.');
     const [bought]=s.stock.splice(i,1);
     p.gold-=bought.price;
-    adoptWeapon(p,bought);
+    adoptWeapon(p,bought);tinker(s,p,bought);
     // Equipo para una ranura vacía: se pone directamente (los anillos, en el primer anillo libre).
     const key=bought.kind==='gear'?equipTarget(p,bought):null;
     if(key&&!p.equipment[key]&&canWield(p,bought)){p.equipment[key]=bought;note(s,p.name+' compra y se equipa '+bought.name+'.');}
@@ -3706,6 +3788,7 @@ function gearAction(s,p,a,rng) {
   }
 }
 export function act(s,id,a,rng=Math.random) {
+  luck=rng;
   const player=s.players.find(p=>p.id===id);
   if(!player)fail('Jugador desconocido.');
   migrateState(s);
@@ -3728,6 +3811,7 @@ export function act(s,id,a,rng=Math.random) {
     s.route=makeRoute(rng,1);
     s.act=1;
     s.bossKills=0;
+    startingTalents(s,rng);
     openRoute(s,rng);
     return;
   }
@@ -3774,7 +3858,7 @@ export function act(s,id,a,rng=Math.random) {
     if(!forgeModes[a.mode])fail('Operación de forja desconocida.');
     const blocked=forgeBlock(item,a.mode);
     if(blocked)fail(blocked);
-    const cost=forgeCost(item,a.mode);
+    const cost=forgeCost(item,a.mode,player);
     if(player.gold<cost)fail('No tienes suficiente tusi.');
     player.gold-=cost;
     const before=item.rarity;

@@ -76,7 +76,9 @@ En cambios visuales (modelos, iconos, interfaz, estética) enseña capturas ante
 - `s.log` guarda entradas con estructura (formato junto a `pushLog` en engine.js): `logged(s,quién,habilidad,fn)` abre una acción y lo que
   pase dentro cuelga de ella; `caused` añade la causa (trampa, choque, rebote); `logState`/`logPart` apuntan estados, PA/PM y curas.
   No escribas textos con `note` para lo que le pasa a una unidad. Viajan solo las últimas (`LOG_ROWS`); el cliente las junta (`paintLog`).
-- Un estado nuevo necesita su texto corto en `logStates` (client.js); icono y color, los de siempre. Letra del panel: sin píxeles.
+- Un estado nuevo necesita su texto corto en `logStates` (client.js); icono y color, los de siempre. Letra del panel: Tektur estrecha, sin píxeles.
+- Al registro solo va el combate (`note` no apunta nada fuera de él). Un ataque a un solo objetivo ocupa **un renglón**: `tightenLog` quita textos si no cabe.
+- **La partida cabe en el alto de la ventana** (`body.fit-screen`, final de style.css): nada puede hacer bajar la página; lo que no quepa baja dentro de su panel.
 
 ### Habilidades
 Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones}]`.

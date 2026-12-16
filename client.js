@@ -1,11 +1,11 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,logEntries,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=330';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=330';
-import {setupSfx} from './music.js?v=330';
-import {icon,hasIcon} from './icons.js?v=330';
-import {openMapEditor} from './mapeditor.js?v=330';
-import {setupSmoothScroll} from './scroll.js?v=330';
+  turnMp,logEntries,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=331';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=331';
+import {setupSfx} from './music.js?v=331';
+import {icon,hasIcon} from './icons.js?v=331';
+import {openMapEditor} from './mapeditor.js?v=331';
+import {setupSmoothScroll} from './scroll.js?v=331';
 
 setupSmoothScroll();
 
@@ -160,7 +160,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=330').then(({createIso})=>{
+import('./isometric.js?v=331').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -798,7 +798,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=330',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=331',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1532,7 +1532,8 @@ function mergeLog(){
   const fresh=logEntries(state.log);
   // Partida nueva (la numeración vuelve a empezar) o registro antiguo: no se mezcla con lo de antes.
   if(!fresh.length||fresh[0].i<=0||fresh.at(-1).i<(logHistory.at(-1)?.i??0))logHistory=[];
-  logHistory=[...logHistory.filter(e=>e.i<(fresh[0]?.i??0)),...fresh];
+  // Solo combate: los avisos sin ronda (votos, compras…) son de un servidor anterior.
+  logHistory=[...logHistory.filter(e=>e.i<(fresh[0]?.i??0)),...fresh.filter(e=>e.r)];
   // Mientras alguien está leyendo arriba no se quita nada, para que el texto no se le mueva.
   if(logFollow)logHistory=logHistory.slice(-LOG_MEMORY);
 }
@@ -1542,12 +1543,13 @@ const causeIcons={'Trampa de pinchos':'spikes','Trampa de gas':'gas','Veneno':'p
 /** Nombre con su marca: escudo los héroes, calavera los enemigos y su dibujo las trampas y venenos. */
 function logName([name,side,id]){
   const node=h('b','log-who '+['is-hero','is-foe','is-cause cause-'+(causeIcons[name]||'glyph')][side],icon(side===0?'ward':side===1?'skull':causeIcons[name]||'glyph'),h('span',null,name));
+  node.title=name;
   const tint=side===0&&tintOf(state.players.find(p=>p.id===id));
   if(tint)node.style.setProperty('--who',tint.hex);
   if(id!==undefined)node.dataset.unit=id;
   return node;
 }
-/** Texto corto de cada estado o movimiento del registro (el icono y la ficha son los de siempre: statusIcons, statusLong). */
+/** Qué significa cada estado o movimiento del registro: sale en su ficha; en el renglón van solo el icono y el valor. */
 const logStates={burn:n=>'arde '+n,poison:n=>'veneno '+n,bleed:n=>'sangra '+n,frozen:()=>'congelado',shock:()=>'electrificado',combo:n=>'combo '+n+'/5',
   invisible:()=>'invisible',rot:()=>'se pudre',peck:n=>'−'+n+' alcance',buried:()=>'enterrado',barrier:n=>'escudo '+n,shield:n=>'escudo '+n,
   domain:n=>'dominio +'+n,reach:n=>'+'+n+' alcance',arcane:n=>'carga '+n+'/3',fury:n=>'+'+n+' % daño',feeble:n=>'−'+n+' % daño',
@@ -1555,43 +1557,46 @@ const logStates={burn:n=>'arde '+n,poison:n=>'veneno '+n,bleed:n=>'sangra '+n,fr
   push:n=>'empujado '+n,pull:n=>'atraído '+n,recoil:n=>'retrocede '+n,swap:()=>'cambia de sitio',cleanse:()=>'purificado',dodge:()=>'esquiva',
   half:()=>'frena la mitad',reveal:()=>'se deja ver',unburn:()=>'se apaga',uncombo:()=>'gasta combo',uncharge:()=>'gasta carga',unshock:()=>'chispa gastada'};
 const logStateIcons={push:'move',pull:'move',recoil:'move',swap:'move',dodge:'movement',half:'ward',reveal:'invisible',unburn:'burn',uncombo:'combo',uncharge:'magic',unshock:'lightning'};
-/** Estado con su icono y su color; al pasar el ratón sale la misma explicación que en el tablero. */
+const logStateValues={feeble:n=>'−'+n+'%',fury:n=>'+'+n+'%',corrode:n=>'−'+n+'%',expose:n=>'+'+n,reach:n=>'+'+n,peck:n=>'−'+n,domain:n=>'+'+n,
+  frozen:()=>'',shock:()=>'',invisible:()=>'',rot:()=>'',buried:()=>'',detonate:()=>'',tracked:()=>''};
+/** Estado con su icono, su color y su valor; al pasar el ratón sale la misma explicación que en el tablero. */
 function logState(part){
-  const chip=h('span','log-state state-'+part.s,icon(logStateIcons[part.s]||statusIcons[part.s]||part.s),
-    (part.w?part.w+': ':'')+(logStates[part.s]?.(part.n||1)||part.s),part.t?h('small',null,' · '+part.t+' t'):null);
-  if(statusLong[part.s])hoverTip(chip,()=>[h('div','tip-head',h('strong',null,iconName[part.s]||part.s)),
-    effectHelp[part.s]?h('p','tip-effect',effectHelp[part.s](part.n||1)):null,h('p','tip-lore',statusLong[part.s])].filter(Boolean),400,{side:logPanel});
+  const value=logStateValues[part.s]?.(part.n)??(part.n||'');
+  const chip=h('span','log-state state-'+part.s,icon(logStateIcons[part.s]||statusIcons[part.s]||part.s),value);
+  const text=(part.w?part.w+': ':'')+(logStates[part.s]?.(part.n||1)||part.s)+(part.t?' · '+part.t+(part.t>1?' turnos':' turno'):'');
+  hoverTip(chip,()=>[h('div','tip-head',h('strong',null,iconName[part.s]||text)),
+    iconName[part.s]?h('p','tip-effect',text):null,statusLong[part.s]?h('p','tip-lore',statusLong[part.s]):null].filter(Boolean),300,{side:logPanel});
   return chip;
 }
-/** Lo que le ha pasado a un afectado: el número principal y, aparte, los detalles. */
+/** Lo que le ha pasado a un afectado, en un renglón: estados (icono y valor) y, a la derecha, el daño o la cura. */
 function logOutcome(parts,element){
   const main=parts.find(p=>p.d!==undefined)||parts.find(p=>p.h!==undefined);
   // El número va con el icono y el color de su elemento; el crítico, con su icono delante.
   const amount=p=>{
-    if(p.d===undefined)return h('b','log-num is-heal',icon('hp'),'+'+p.h);
-    const kind=p.e||element,node=h('b','log-num el-'+kind,p.c?icon('critical'):null,hasIcon(kind)?icon(kind):null,'−'+p.d);
-    node.title=[p.c?'Crítico':null,'Daño'+(elements[kind]?' '+elements[kind].toLowerCase():'')].filter(Boolean).join(' · ');
+    const kind=p.e||element,heal=p.d===undefined;
+    const node=heal?h('b','log-num is-heal',icon('hp'),'+'+p.h):h('b','log-num el-'+kind,p.c?icon('critical'):null,hasIcon(kind)?icon(kind):null,'−'+p.d);
+    node.title=[p.c?'Crítico':null,heal?'Curación':'Daño'+(elements[kind]?' '+elements[kind].toLowerCase():''),p.w].filter(Boolean).join(' · ');
     return node;
   };
-  const dead=parts.some(p=>p.k);
-  const tags=[main?.w&&main.d!==undefined?h('small','log-tag',main.w):null,main?.c?h('small','log-tag is-crit','crítico'):null,dead&&main?h('small','log-tag is-death','muere'):null].filter(Boolean);
-  const details=[];
+  const tags=[],notes=[];
+  const tag=(text,tone='')=>tags.push(h('small','log-tag '+tone,text));
   for(const p of parts){
-    if(typeof p==='string'){details.push(h('span',null,...pointNodes(p)));continue;}
-    if(p.s){details.push(logState(p));continue;}
+    if(typeof p==='string'){notes.push(h('span',null,...pointNodes(p)));continue;}
+    if(p.s){tags.push(logState(p));continue;}
     if(p.m!==undefined||p.a!==undefined){
-      const value=p.m??p.a;
-      details.push(h('span',null,...pointNodes((value<0?'−':'+')+Math.abs(value)+(p.m!==undefined?' PM':' PA')),p.w?' '+p.w:null));
-      continue;
+      const value=p.m??p.a,node=h('span','log-points',...pointNodes((value<0?'−':'+')+Math.abs(value)+(p.m!==undefined?' PM':' PA')));
+      if(p.w)node.title=p.w;
+      tags.push(node);continue;
     }
-    if(p===main){if(p.w&&p.h!==undefined)details.push(h('span',null,p.w));}
-    else if(p.d!==undefined||p.h!==undefined)details.push(h('span',null,causeIcons[p.w]?icon(causeIcons[p.w]):null,p.w?p.w+' ':null,amount(p)));
-    else if(p.w)details.push(h('span',null,p.w));
-    if(p.b)details.push(h('span','log-state state-shield',icon('ward'),'bloquea '+p.b));
-    if(p.v)details.push(h('span','log-state state-expose',icon('expose'),'+'+p.v+' vulnerable'));
+    // Segundos golpes de la misma acción: choque, trampa a la que lo empujan…
+    if(p!==main&&(p.d!==undefined||p.h!==undefined))tags.push(h('span','log-extra',p.w==='choque'?icon('move'):causeIcons[p.w]?icon(causeIcons[p.w]):p.w?p.w+' ':null,amount(p)));
+    else if(p===main&&p.w==='rebote')tag('rebote');
+    if(p.b)tags.push(Object.assign(h('span','log-state state-shield',icon('ward'),String(p.b)),{title:'El escudo bloquea '+p.b}));
+    if(p.v)tags.push(Object.assign(h('span','log-state state-expose',icon('expose'),'+'+p.v),{title:'+'+p.v+' por estar vulnerable'}));
   }
-  if(dead&&!main)details.push(h('b','is-death','muere'));
-  return {dead,nodes:[main?h('span','log-amount',...tags,amount(main)):null,details.length?h('span','log-details',...details):null]};
+  const dead=parts.some(p=>p.k);
+  if(dead)tag('muere','is-death');
+  return {dead,nodes:[h('span','log-amount',...tags,main?amount(main):null),notes.length?h('span','log-details',...notes):null]};
 }
 /** Habilidad de héroe con ese nombre (para su dibujo), o nada si es de un enemigo. */
 const skillByName=name=>Object.values(classes).flatMap(c=>c.skills).find(skill=>skill[0]===name);
@@ -1608,15 +1613,30 @@ function logSkillCard([name,side,id],skillName,skill){
   const text=special?.text||boss?.powers;
   return text?()=>[tipHead(spellIcon('damage','',skillName),skillName,'Habilidad de '+name,null),h('p','tip-lore',text)]:null;
 }
-/** Una entrada: aviso suelto, o «quién · habilidad» con su objetivo al lado o, si son varios, en árbol debajo. */
+/**
+ * Deja en un renglón las entradas que no caben: de la habilidad (o de la causa) queda solo su dibujo, se quitan los iconos de
+ * bando (ya lo dice el color) y, si aun así falta sitio, los nombres largos acaban en «…».
+ */
+function tightenLog(all=false){
+  const box=el('log');
+  if(!box.clientWidth)return;
+  const heads=[...box.querySelectorAll(all?'.log-head':'.log-head:not([data-fit])')];
+  for(const head of heads)head.classList.remove('tight');
+  // Primero se mide todo y después se cambia, para no recalcular la página en cada renglón.
+  const long=heads.filter(head=>head.querySelector('.log-only')&&head.offsetHeight>30);
+  for(const head of long)head.classList.add('tight');
+  for(const head of heads)head.dataset.fit=1;
+}
+/** Una entrada: aviso suelto, o «quién · habilidad → objetivo» en un renglón o, si son varios, uno por objetivo en árbol. */
 function logItem(entry,round){
   const li=h('li',entry.a?'log-act':entry.f?'log-floor':'log-note');
   if(round)li.append(h('div','log-round','Ronda '+round));
   if(!entry.a){li.append(h('p',null,...pointNodes(entry.x)));return li;}
   li.classList.add(['by-hero','by-foe','by-cause'][entry.a[1]]);
-  const skill=entry.k&&skillByName(entry.k);
-  const head=h('div','log-head',logName(entry.a),entry.k?h('span','log-skill'+(skill?' has-art':''),skill?spellIcon(skill[5],skill[6],skill[0]):null,h('span',null,entry.k)):null);
-  const card=entry.k&&logSkillCard(entry.a,entry.k,skill);
+  // El ataque normal no se nombra: con la flecha ya se entiende.
+  const named=entry.k&&entry.k!=='Ataque',skill=named&&skillByName(entry.k);
+  const head=h('div','log-head',logName(entry.a),named?h('span','log-skill'+(skill?' has-art':''),skill?spellIcon(skill[5],skill[6],skill[0]):spellIcon('damage','',entry.k),h('span',null,entry.k)):null);
+  const card=named&&logSkillCard(entry.a,entry.k,skill);
   if(card){const label=head.querySelector('.log-skill');label.classList.add('has-card');hoverTip(label,card,400,{side:logPanel});}
   const isSelf=row=>row.u&&row.u[2]===entry.a[2]&&row.u[0]===entry.a[0];
   const rows=[...entry.l],targets=rows.filter(row=>row.u&&!isSelf(row));
@@ -1639,11 +1659,6 @@ function logItem(entry,round){
   }
   if(rows.length)li.append(h('ul','log-tree',...rows.map(row=>h('li',null,line(row)))));
   return li;
-}
-/** El registro ocupa lo que queda de ventana bajo el orden de turno, para ver lo último sin bajar la página. */
-function fitLog(){
-  const box=el('log'),room=window.innerHeight-(box.getBoundingClientRect().top+window.scrollY)-38;
-  box.style.maxHeight=Math.max(220,Math.min(520,Math.floor(room)))+'px';
 }
 /** Pinta el registro: lo último, abajo. Sigue bajando solo salvo que hayas subido a leer. */
 function paintLog(){
@@ -1668,7 +1683,7 @@ function paintLog(){
   const keep=new Set(nodes);
   for(const child of [...box.children])if(!keep.has(child))child.remove();
   nodes.forEach((node,i)=>{if(box.children[i]!==node)box.insertBefore(node,box.children[i]||null);});
-  fitLog();
+  tightenLog();
   box.scrollTop=logFollow?box.scrollHeight:top;
   logTop=box.scrollTop;
   el('log-latest').hidden=logFollow;
@@ -1679,8 +1694,14 @@ function paintLog(){
   box.addEventListener('scroll',()=>{watchLogScroll();latest.hidden=logFollow;});
   latest.onclick=()=>{logFollow=true;latest.hidden=true;toEnd();};
   // Al volver de una pantalla que lo oculta (tienda, mapa) recupera su sitio abajo.
-  new ResizeObserver(()=>{logShown=box.clientHeight>0;if(logFollow)toEnd();}).observe(box);
-  window.addEventListener('resize',()=>{if(state)fitLog();});
+  let width=0;
+  new ResizeObserver(()=>{
+    logShown=box.clientHeight>0;
+    if(box.clientWidth!==width){width=box.clientWidth;tightenLog(true);}
+    if(logFollow)toEnd();
+  }).observe(box);
+  // La letra llega por la red: al cargarse cambian los anchos.
+  document.fonts?.ready.then(()=>{tightenLog(true);if(logFollow)toEnd();});
   // Ratón sobre un nombre: se ilumina su casilla en el tablero (varios enemigos se llaman igual).
   const mark=id=>{
     const cells=el('board').children;
@@ -2501,7 +2522,7 @@ const mapIconKinds=['combat','elite','event','boss','shop','forge'];
 function mapIcon(kind){
   if(!mapIconKinds.includes(kind))return icon(nodeIcons[kind]);
   const img=document.createElement('img');img.className='icon map-icon';img.alt='';img.draggable=false;
-  img.src='tiles/mapicons/'+kind+'.png?v=330';return img;
+  img.src='tiles/mapicons/'+kind+'.png?v=331';return img;
 }
 /** Retratos pequeños de quienes votaron una opción. */
 function voters(option){
@@ -3276,6 +3297,8 @@ function render(){
   el('entry').hidden=!!state;
   el('game').hidden=!state;
   document.body.classList.toggle('in-expedition',!!state);
+  // Todo menos la sala de espera cabe en el alto de la ventana, sin bajar la página.
+  document.body.classList.toggle('fit-screen',!!state&&state.phase!=='lobby');
   document.body.classList.toggle('in-lobby',state?.phase==='lobby');
   renderPause();
   if(!state){if(trainingDialog.open)trainingDialog.close();if(gameoverDialog.open)gameoverDialog.close();return;}

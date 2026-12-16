@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=330';
+import {builtinMaps} from './maps.js?v=331';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -698,7 +698,7 @@ const fail = message => {throw new Error(message);};
 /**
  * s.log guarda las últimas entradas en orden (la más nueva, al final). Van cortas porque viajan con cada cambio de la
  * sala; el cliente junta las que recibe y hace el historial largo.
- * - Aviso suelto: {i:número, x:texto, f:1 si abre o cierra un piso}.
+ * - Aviso suelto: {i:número, r:ronda, x:texto, f:1 si abre un piso}. Solo se apunta el combate.
  * - Acción: {i, r:ronda, a:quién, k:habilidad, e:elemento, l:[filas]}. Cada fila es un afectado {u:quién, p:[partes]} o un texto {x}.
  * «Quién» es [nombre, bando, id]; bando 0 héroe, 1 enemigo, 2 causa sin dueño (trampa, veneno, nube…).
  * Las partes son cortas y el cliente les pone icono, color y texto: {d:daño, e:elemento si no es el de la entrada,
@@ -723,10 +723,10 @@ function pushLog(s,entry){
 }
 /** Entrada de la acción abierta (se crea la primera vez que hace falta). */
 const logEntry=()=>logScope.entry||=pushLog(logScope.s,logScope.head);
-/** Aviso suelto; si hay una acción abierta, cuelga de ella. */
+/** Aviso suelto; si hay una acción abierta, cuelga de ella. Fuera del combate (votos, tienda, eventos) no se apunta nada. */
 const note=(s,text,floor=false)=>{
   if(logScope?.s===s)logEntry().l.push({x:text});
-  else pushLog(s,{x:text,...(floor?{f:1}:{})});
+  else if(s.phase==='combat')pushLog(s,{r:s.rounds||1,x:text,...(floor?{f:1}:{})});
 };
 /** Apunta como una sola acción de «actor» todo lo que pase en fn. Sin nombre, solo aparece si ocurre algo. */
 function logged(s,actor,name,fn){
@@ -1729,11 +1729,7 @@ function openFloor(s,rng,elite=false,boss=null) {
   });
   s.units=turnOrder(heroes,foes);
   s.turn=0;
-  note(s,'Piso '+s.floor+' · '+s.layoutName+' · '+(s.roomFormName||'Sala').toLowerCase()+(s.voids.length&&!s.customMap?' · '+s.shape.toUpperCase():'')+(boss?' · '+bosses[boss].name:elite?' · Combate de élite':''),true);
-  if(Math.abs(scale.hp-1)>=.05||Math.abs(scale.damage-1)>=.05)
-    note(s,'Los enemigos se adaptan al poder del grupo: vida ×'+scale.hp.toFixed(2)+', daño ×'+scale.damage.toFixed(2)+'.');
-  const effects=modText(s.mods);
-  if(effects)note(s,'Efectos de este combate: '+effects+'.');
+  note(s,'Piso '+s.floor+(boss?' · '+bosses[boss].name:elite?' · Élite':''),true);
   beginTurn(s);
 }
 export function lineOfSight(s,from,to,ignoreId) {
@@ -3045,7 +3041,6 @@ export function setAway(s,id,away){
   const player=playerOf(s,id);
   if(!player||!!player.away===away||s.phase==='lobby')return false;
   if(away)player.away=true;else delete player.away;
-  note(s,player.name+(away?' se ha desconectado.':' ha vuelto.'));
   return true;
 }
 /** Ataque de un monstruo con sus rasgos: elemento, robo de vida y encanto. */
@@ -3944,12 +3939,10 @@ export function act(s,id,a,rng=Math.random) {
     if(['lobby','over'].includes(s.phase))fail('No hay nada que pausar.');
     if(!s.paused){
       s.paused={by:player.name,at:Date.now(),left:s.deadline==null?null:Math.max(0,s.deadline-Date.now())};
-      note(s,player.name+' pausa la partida.');
     }else{
       const gone=Date.now()-s.paused.at;
       s.deadline=s.paused.left==null?null:Date.now()+s.paused.left;
       if(s.turnStarted)s.turnStarted+=gone;
-      note(s,player.name+' reanuda la partida.');
       s.paused=null;
     }
     return;

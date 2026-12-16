@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=329';
+import {builtinMaps} from './maps.js?v=330';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -234,7 +234,7 @@ function addCombo(s,unit,amount){
   const value=Math.min(COMBO_MAX,comboOf(unit)+amount);
   unit.effects.combo={value,turns:999};
   emit(s,{kind:'buff',tone:'fury',unit:unit.id,pos:unit.pos,text:'Combo '+value});
-  note(s,unit.name+' acumula combo: '+value+' de '+COMBO_MAX+'.');
+  logState(s,unit,'combo',value);
 }
 /**
  * Invisibilidad: los enemigos no pueden elegirlo como objetivo (las áreas sí le alcanzan).
@@ -244,7 +244,7 @@ export const hiddenUnit=(s,u)=>!u.enemy&&(!!u.effects?.invisible||!!s.smokes?.so
 function makeInvisible(s,unit,turns){
   effect(unit,'invisible',1,turns);
   emit(s,{kind:'buff',tone:'blind',unit:unit.id,pos:unit.pos,text:'Invisible'});
-  note(s,unit.name+' se vuelve invisible.');
+  logState(s,unit,'invisible');
 }
 /** Coste en PA de una habilidad ahora mismo: Impacto Trueno sale gratis la segunda vez del turno. */
 export const skillCost=(s,unit,skill)=>skillOptions(skill).freeRepeat&&(s.casts?.[unit.id+':'+skill[0]]||0)>=1?0:skill[1];
@@ -689,12 +689,113 @@ function sumStats(equipment) {
 }
 export function create() {
   return {phase:'lobby', floor:0, rounds:0, width:12,height:8,players:[],units:[],walls:[],voids:[],glyphs:[],
-    water:[],traps:[],log:[],events:[],seq:0,itemId:0,turn:0,deadline:0,turnStarted:0,picks:[],offers:{},stock:[],training:false,
+    water:[],traps:[],log:[],logSeq:0,events:[],seq:0,itemId:0,turn:0,deadline:0,turnStarted:0,picks:[],offers:{},stock:[],training:false,
     route:null,node:null,vote:null,event:null,pending:{},mods:{},ready:[]};
 }
 const alive = unit => unit.hp>0;
 const fail = message => {throw new Error(message);};
-const note = (s,text) => {s.log=[text,...s.log].slice(0,14);};
+// ───────────── Registro del combate ─────────────
+/**
+ * s.log guarda las últimas entradas en orden (la más nueva, al final). Van cortas porque viajan con cada cambio de la
+ * sala; el cliente junta las que recibe y hace el historial largo.
+ * - Aviso suelto: {i:número, x:texto, f:1 si abre o cierra un piso}.
+ * - Acción: {i, r:ronda, a:quién, k:habilidad, e:elemento, l:[filas]}. Cada fila es un afectado {u:quién, p:[partes]} o un texto {x}.
+ * «Quién» es [nombre, bando, id]; bando 0 héroe, 1 enemigo, 2 causa sin dueño (trampa, veneno, nube…).
+ * Las partes son cortas y el cliente les pone icono, color y texto: {d:daño, e:elemento si no es el de la entrada,
+ * b:bloqueado, c:1 crítico, v:vulnerabilidad, k:1 muere, w:causa}, {h:curación,w}, {m:PM}, {a:PA} (con signo) y
+ * {s:estado o movimiento, n:valor, t:turnos}. Lo raro va como texto suelto.
+ */
+const LOG_ROWS=10;
+/** Acción que se está apuntando ahora: todo lo que pase mientras dura cuelga de ella. */
+let logScope=null;
+const logWho=u=>u.id===undefined?[u.name,2]:[u.name,u.enemy?1:0,u.id];
+/** Registro en el formato actual; las partidas de antes lo traían en textos sueltos y con lo último primero. */
+export const logEntries=log=>(log||[]).some(e=>typeof e==='string')
+  ?log.filter(e=>typeof e==='string').reverse().map((x,n)=>({i:n-log.length,x})):log||[];
+function pushLog(s,entry){
+  s.log=logEntries(s.log);
+  s.logSeq=(s.logSeq||0)+1;
+  entry={i:s.logSeq,...entry};
+  s.log.push(entry);
+  let rows=s.log.reduce((n,e)=>n+1+(e.l?.length||0),0);
+  while(rows>LOG_ROWS&&s.log.length>1)rows-=1+(s.log.shift().l?.length||0);
+  return entry;
+}
+/** Entrada de la acción abierta (se crea la primera vez que hace falta). */
+const logEntry=()=>logScope.entry||=pushLog(logScope.s,logScope.head);
+/** Aviso suelto; si hay una acción abierta, cuelga de ella. */
+const note=(s,text,floor=false)=>{
+  if(logScope?.s===s)logEntry().l.push({x:text});
+  else pushLog(s,{x:text,...(floor?{f:1}:{})});
+};
+/** Apunta como una sola acción de «actor» todo lo que pase en fn. Sin nombre, solo aparece si ocurre algo. */
+function logged(s,actor,name,fn){
+  const before=logScope,head={...(s.phase==='combat'?{r:s.rounds||1}:{}),a:logWho(actor),...(name?{k:name}:{}),l:[]};
+  logScope={s,head,entry:null,cause:null,hazard:null};
+  try{if(name)logEntry();return fn();}finally{logScope=before;}
+}
+/**
+ * Algo que salta en mitad de otra cosa (trampa, choque, rebote, guardia). Si lo provoca la acción abierta, cuelga de
+ * ella con su causa; si no hay ninguna, o es de otro héroe, va en su propia entrada.
+ */
+function caused(s,owner,name,fn){
+  const own=logScope,unit=owner.id!==undefined;
+  if(own?.s!==s||(unit&&own.head.a[2]!==owner.id))return logged(s,owner,unit?name:null,fn);
+  const {cause,hazard}=own;
+  own.cause=name;if(!unit)own.hazard=name;
+  try{return fn();}finally{own.cause=cause;own.hazard=hazard;}
+}
+/** Añade a la fila de una unidad lo que le ha pasado. Lo repetido no se repite y los números del mismo tipo se suman. */
+function logPart(s,unit,part){
+  if(logScope?.s!==s)return logged(s,unit,null,()=>logPart(s,unit,part));
+  const entry=logEntry(),u=logWho(unit),same=a=>a&&a[0]===u[0]&&a[2]===u[2];
+  let row=entry.l.find(r=>same(r.u));
+  if(!row){
+    row={u,p:[]};
+    // Lo que recibe quien actúa (robo de vida, combo…) va al final, tras sus objetivos.
+    const at=same(entry.a)?-1:entry.l.findIndex(r=>r.u&&r.u[2]!==undefined&&r.u[2]===entry.a[2]);
+    if(at<0)entry.l.push(row);else entry.l.splice(at,0,row);
+  }
+  if(typeof part==='string'){
+    const {hazard}=logScope;
+    if(hazard&&hazard!==entry.a[0]&&!row.p.some(p=>p.w===hazard))part=hazard+': '+part;
+    if(!row.p.includes(part))row.p.push(part);
+    return;
+  }
+  if(part.s){
+    // Un estado que se renueva (combo, quemadura) se queda con su último valor.
+    const twin=row.p.findIndex(p=>p.s===part.s),{hazard}=logScope;
+    if(hazard&&hazard!==entry.a[0]&&!row.p.some(p=>p.w===hazard))part={...part,w:hazard};
+    if(twin<0)row.p.push(part);else row.p[twin]=part;
+    return;
+  }
+  for(const key of ['h','m','a'])if(part[key]!==undefined){
+    const twin=row.p.find(p=>p[key]!==undefined&&p.w===part.w&&p[key]>0===part[key]>0);
+    if(!twin)break;
+    // Los PA que se pierden no se acumulan (cuenta la mayor pérdida); lo demás, sí.
+    if(key==='a'&&part.a<0)twin.a=Math.min(twin.a,part.a);else twin[key]+=part[key];
+    return;
+  }
+  row.p.push(part);
+}
+/** Daño en la fila del objetivo, con su causa si no es la propia habilidad. */
+function logDamage(s,actor,target,part){
+  if(logScope?.s!==s)return logged(s,actor,null,()=>logDamage(s,actor,target,part));
+  const {head,cause}=logScope;
+  const why=cause||(actor.id===head.a[2]?null:actor.name),entry=logEntry();
+  // El elemento se apunta una vez en la entrada; solo se repite en los golpes que no son del suyo.
+  if(!entry.e)entry.e=part.e;
+  if(part.e===entry.e)delete part.e;
+  logPart(s,target,why&&why!==head.k&&why!==head.a[0]?{...part,w:why}:part);
+}
+/** Frase de una acción sin objetivo («invoca 2 zombis»). */
+function logLine(s,actor,name,text){
+  if(logScope?.s===s)note(s,text);else logged(s,actor,name,()=>note(s,text));
+}
+/** Estado (o empujón) que acaba de sufrir una unidad, con su valor y sus turnos si los tiene. */
+const logState=(s,unit,key,n,t)=>logPart(s,unit,{s:key,...(n?{n}:{}),...(t?{t}:{})});
+/** Daño por turno recién puesto: el valor que queda tras juntarse con el que ya tuviera. */
+const logDot=(s,unit,key)=>{const e=unit.effects[key];if(e)logState(s,unit,key,e.value,e.turns);};
 function emit(s,event) {
   s.events.push({...event,seq:++s.seq,floor:s.floor});
   if (s.events.length>96) s.events.shift();
@@ -979,7 +1080,6 @@ export const monsterExtraSkills={};
 const skillReady=unit=>!unit.boss&&monsterSkills[unit.look]&&(unit.cd??1)<=0;
 function useSkill(s,unit){
   unit.cd=monsterSkills[unit.look].cd;
-  note(s,unit.name+' usa '+monsterSkills[unit.look].name.toLowerCase()+'.');
 }
 function monster(species,id,floor,{ranged=false,elite=false,solo=false}={}){
   const trait=monsterTraits[species]||{};
@@ -1629,7 +1729,7 @@ function openFloor(s,rng,elite=false,boss=null) {
   });
   s.units=turnOrder(heroes,foes);
   s.turn=0;
-  note(s,'Piso '+s.floor+' · '+s.layoutName+' · '+(s.roomFormName||'Sala').toLowerCase()+(s.voids.length&&!s.customMap?' · '+s.shape.toUpperCase():'')+(boss?' · '+bosses[boss].name:elite?' · Combate de élite':''));
+  note(s,'Piso '+s.floor+' · '+s.layoutName+' · '+(s.roomFormName||'Sala').toLowerCase()+(s.voids.length&&!s.customMap?' · '+s.shape.toUpperCase():'')+(boss?' · '+bosses[boss].name:elite?' · Combate de élite':''),true);
   if(Math.abs(scale.hp-1)>=.05||Math.abs(scale.damage-1)>=.05)
     note(s,'Los enemigos se adaptan al poder del grupo: vida ×'+scale.hp.toFixed(2)+', daño ×'+scale.damage.toFixed(2)+'.');
   const effects=modText(s.mods);
@@ -1747,13 +1847,13 @@ function elementTalents(s,actor,target,damage,element){
   if(actor.enemy||!target.enemy||!actor.passives?.length||!s.units.includes(actor))return;
   const pe=passiveEffects(actor);
   const lucky=pct=>pct>0&&luck()*100<pct;
-  if(element==='ice'&&lucky(pe.iceSlow)){drainMp(s,target,1,1);note(s,target.name+' siente el escalofrío: −1 PM en su próximo turno.');}
+  if(element==='ice'&&lucky(pe.iceSlow)){drainMp(s,target,1,1,'Escalofrío');}
   if(element==='fire'&&lucky(pe.fireBurn))ignite(s,target,damage,'fire');
   // Los PA no se acumulan: si ya le faltan, no se anuncia otro «−1 PA» que no quitaría nada.
   if(element==='lightning'&&lucky(pe.shockDrain)&&!target.effects.weak){
     effect(target,'weak',1,1);
     emit(s,{kind:'buff',tone:'ap',unit:target.id,pos:target.pos,text:'−1 PA'});
-    note(s,target.name+' sufre un cortocircuito: −1 PA en su próximo turno.');
+    logPart(s,target,{a:-1,w:'Cortocircuito'});
   }
 }
 export function hit(s,actor,target,raw,kind='damage',critical=false,element='physical',burns=true) {
@@ -1767,13 +1867,14 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
   // Fase (espectro arcano): esquiva uno de cada cuatro golpes (sin azar, para que se pueda contar).
   if(guard.dodge&&(target.dodges=(target.dodges||0)+1)%guard.dodge===0){
     emit(s,{kind:'dodge',unit:target.id,pos:target.pos});
-    note(s,target.name+' entra en fase y esquiva el golpe.');
+    caused(s,actor,null,()=>logState(s,target,'dodge'));
     return;
   }
   // Escudo arcano (hechicero del vacío): el primer golpe que recibe en cada turno hace la mitad.
+  let warded=false,blocked=0,revealed=false;
   if(guard.arcaneWard){
     const key=s.rounds+':'+s.turn;
-    if(target.wardTurn!==key){target.wardTurn=key;raw=Math.max(1,Math.floor(raw/2));note(s,'El escudo arcano de '+target.name+' detiene la mitad del golpe.');}
+    if(target.wardTurn!==key){target.wardTurn=key;raw=Math.max(1,Math.floor(raw/2));warded=true;}
   }
   let incoming=netDamage(target,raw,element,critical,extra);
   // «physical:fire» cuenta como fuego para los talentos.
@@ -1784,34 +1885,35 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
     const guard=target.effects[key];
     if(!guard||incoming<=0)continue;
     const absorbed=Math.min(guard.value,incoming);
-    guard.value-=absorbed;incoming-=absorbed;
+    guard.value-=absorbed;incoming-=absorbed;blocked+=absorbed;
     if(guard.value<=0)delete target.effects[key];
     emit(s,{kind:'block',unit:target.id,pos:target.pos,amount:absorbed});
-    note(s,target.name+' absorbe '+absorbed+' de daño con su escudo.');
   }
   const damage=Math.min(target.hp,incoming);
   target.hp-=damage;
   // Quien está invisible se deja ver en cuanto hace daño directo (no por sangrados ni venenos).
   if(kind==='damage'&&actor?.effects?.invisible&&actor!==target&&s.units.includes(actor)){
-    delete actor.effects.invisible;note(s,actor.name+' ataca y se deja ver.');
+    delete actor.effects.invisible;revealed=true;
   }
   // Laboratorio: «no morir» deja a los héroes con 1 PV.
   if(s.lab?.immortal&&!target.enemy&&target.hp<=0)target.hp=1;
   if(target.hp>0)target.lastHit=damage;
   emit(s,{kind,unit:target.id,pos:target.pos,from:actor.pos,amount:damage,critical,element});
+  logDamage(s,actor,target,{d:damage,e:element==='physical'&&school!=='physical'?school:element,...(critical?{c:1}:{}),...(blocked?{b:blocked}:{}),...(extra?{v:extra}:{}),...(target.hp<=0?{k:1}:{})});
+  if(warded)logState(s,target,'half');
+  if(revealed)logState(s,actor,'reveal');
   // Vampirismo de los héroes: un % de cada golpe, redondeado y con mínimo de 1 PV por golpe que haga daño.
   const leech=!actor.enemy&&kind==='damage'&&actor!==target?actor.stats?.leech||0:0;
   if(leech>0&&damage>0&&alive(actor)){
     const heal=Math.min(actor.max-actor.hp,rotHeal(actor,Math.max(1,Math.round(damage*leech/100))));
-    if(heal>0){actor.hp+=heal;emit(s,{kind:'heal',unit:actor.id,from:actor.pos,pos:actor.pos,amount:heal});note(s,actor.name+' recupera '+heal+' PV por vampirismo.');}
+    if(heal>0){actor.hp+=heal;emit(s,{kind:'heal',unit:actor.id,from:actor.pos,pos:actor.pos,amount:heal});logPart(s,actor,{h:heal,w:'vampirismo'});}
   }
-  note(s,actor.name+' → '+target.name+' · −'+damage+' PV'+(extra?' (+'+extra+' vulnerabilidad)':'')+(critical?' · crítico':''));
   // Refracción (gólem de cristal): devuelve parte del daño mágico (hechizos, no golpes de arma) a quien lo lanzó.
   if(guard.refract&&damage>0&&['magic','fire','ice','lightning'].includes(element)&&s.units.includes(actor)&&alive(actor)&&!actor.enemy){
     const back=Math.max(1,Math.round(damage*guard.refract));
     emit(s,{kind:'spell',effect:'arcane',actor:target.id,from:target.pos,pos:actor.pos,element:'magic',trigger:true});
-    note(s,target.name+' refracta el hechizo.');
-    hit(s,{name:'Refracción',pos:target.pos},actor,back,'damage',false,'magic');
+    const mirror={name:'Refracción',pos:target.pos};
+    caused(s,mirror,mirror.name,()=>hit(s,mirror,actor,back,'damage',false,'magic'));
   }
   if(target.hp<=0){releaseMinions(s,target);if(monsterTraits[target.look]?.rotten)rotCloud(s,target);if(target.enemy&&monsterTraits[target.look]?.split)splitSlime(s,target);}
   // Golpes de fuego (monstruos, glifos, hechizos) prenden; el hielo apaga.
@@ -1824,7 +1926,7 @@ export function hit(s,actor,target,raw,kind='damage',critical=false,element='phy
 function rotCloud(s,unit){
   (s.rotClouds||=[]).push({cells:[unit.pos],left:s.units.filter(alive).length+1,value:2+Math.floor((s.floor||1)/4)});
   emit(s,{kind:'spell',effect:'poison',from:unit.pos,pos:unit.pos,area:[unit.pos],element:'chaos',trigger:true});
-  note(s,unit.name+' revienta y deja una nube de podredumbre.');
+  logPart(s,unit,'deja una nube de podredumbre');
 }
 /** Pisar o empezar el turno en una nube de podredumbre envenena a los héroes. */
 function rotCheck(s,unit){
@@ -1832,7 +1934,8 @@ function rotCheck(s,unit){
   const cloud=s.rotClouds?.find(z=>z.cells.includes(unit.pos));
   if(!cloud)return;
   effect(unit,'poison',cloud.value,2);
-  note(s,unit.name+' respira la podredumbre y se envenena.');
+  const source={name:'Nube de podredumbre'};
+  caused(s,source,source.name,()=>logDot(s,unit,'poison'));
 }
 /** Sepulturero: +4 de armadura mientras esté pegado a una lápida o tumba (obstáculo o tumba abierta). */
 function graveCheck(s,unit){
@@ -1846,7 +1949,7 @@ function releaseMinions(s,owner){
     const amount=minion.hp;
     minion.hp=0;
     emit(s,{kind:'damage',unit:minion.id,pos:minion.pos,from:owner.pos,amount});
-    note(s,minion.name+' se deshace al caer '+owner.name+'.');
+    logPart(s,minion,{k:1,w:'cae con '+owner.name});
   }
 }
 /**
@@ -1855,11 +1958,10 @@ function releaseMinions(s,owner){
  */
 function ignite(s,target,dealt,element){
   if(!alive(target))return;
-  if(element==='ice'&&target.effects.burn){delete target.effects.burn;note(s,'El hielo apaga las llamas de '+target.name+'.');return;}
+  if(element==='ice'&&target.effects.burn){delete target.effects.burn;logState(s,target,'unburn');return;}
   if(element!=='fire'||!(dealt>0))return;
-  const had=!!target.effects.burn;
   effect(target,'burn',Math.max(1,Math.ceil(dealt/4)),2);
-  if(!had)note(s,target.name+' arde: −'+target.effects.burn.value+' PV al empezar sus próximos 2 turnos.');
+  logDot(s,target,'burn');
 }
 function effect(unit,key,value,turns) {
   const previous=unit.effects[key];
@@ -1878,8 +1980,9 @@ function loseMp(s,unit,key,value,turns=1){
   unit.effects[key]={value:(previous?.value||0)+value,turns:Math.max(previous?.turns||0,turns)};
 }
 /** Quita PM para el próximo turno y lo anuncia (el número «−N PM» sale bajo el daño). */
-function drainMp(s,unit,value,turns){
+function drainMp(s,unit,value,turns,cause){
   loseMp(s,unit,'slow',value,turns);
+  logPart(s,unit,{m:-value,...(cause?{w:cause}:{})});
   emit(s,{kind:'mp',unit:unit.id,pos:unit.pos,amount:value});
 }
 /** Fuerza de cada glifo según el piso: crece con la partida para que siga pesando. */
@@ -1896,16 +1999,13 @@ export const GLYPH_RADIUS=2;
 /** Aplica un glifo activo a un héroe: daño y, según el tipo, veneno o pérdida de PM. */
 function triggerGlyph(s,g,unit) {
   const power=glyphPower(g.kind,s.floor);
-  hit(s,{name:glyphInfo[g.kind].name,pos:unit.pos},unit,power.damage,'glyph',false,power.element);
-  if(!alive(unit))return;
-  if(power.poison) {
-    effect(unit,'poison',power.poison,power.turns);
-    note(s,unit.name+' queda envenenado.');
-  }
-  if(power.slow) {
-    drainMp(s,unit,power.slow,1);
-    note(s,unit.name+' pierde '+power.slow+' PM en su próximo turno por el '+glyphInfo[g.kind].name.toLowerCase()+'.');
-  }
+  const source={name:glyphInfo[g.kind].name,pos:unit.pos};
+  caused(s,source,source.name,()=>{
+    hit(s,source,unit,power.damage,'glyph',false,power.element);
+    if(!alive(unit))return;
+    if(power.poison){effect(unit,'poison',power.poison,power.turns);logDot(s,unit,'poison');}
+    if(power.slow)drainMp(s,unit,power.slow,1);
+  });
 }
 export const trapInfo={
   spikes:{name:'Trampa de pinchos',description:floor=>'Al pisarla: '+(3+floor)+' de daño físico (la armadura lo reduce).'},
@@ -1914,11 +2014,11 @@ export const trapInfo={
 /** Trampa al pisar una casilla: afecta a héroes y monstruos. */
 function triggerTrap(s,trap,unit){
   const source={name:trapInfo[trap.kind].name,pos:unit.pos};
-  if(trap.kind==='spikes')hit(s,source,unit,3+s.floor,'trap',false,'physical');
-  else{
+  caused(s,source,source.name,()=>{
+    if(trap.kind==='spikes')return hit(s,source,unit,3+s.floor,'trap',false,'physical');
     hit(s,source,unit,2,'trap',false,'chaos');
-    if(alive(unit)){effect(unit,'poison',2+Math.floor(s.floor/2),2);note(s,unit.name+' respira gas venenoso.');}
-  }
+    if(alive(unit)){effect(unit,'poison',2+Math.floor(s.floor/2),2);logDot(s,unit,'poison');}
+  });
 }
 function applyGlyphs(s,unit,oldPos) {
   if(unit.enemy)return;
@@ -1970,7 +2070,7 @@ function scorchCheck(s,unit){
     if(!z.cells.includes(unit.pos)||!owner||!!owner.enemy===!!unit.enemy)continue;
     const had=!!unit.effects.burn;
     effect(unit,'burn',z.value,2);
-    if(!had)note(s,unit.name+' pisa el suelo en llamas y arde.');
+    if(!had){const source={name:'Suelo en llamas'};caused(s,source,source.name,()=>logDot(s,unit,'burn'));}
   }
 }
 function beginTurn(s) {
@@ -1993,7 +2093,7 @@ function beginTurn(s) {
   // Los enemigos tienen 4 PM de base (uno más que los héroes).
   // Los de distancia, 3 PM (si no, disparan y huyen sin que se les pueda alcanzar).
   s.mp=turnMp(u,bonus.mp||0);
-  if(monsterTraits[u.look]?.voidborn&&s.mp>0&&nearVoid(s,u.pos)){s.mp++;note(s,u.name+' se alimenta del vacío: +1 PM.');}
+  if(monsterTraits[u.look]?.voidborn&&s.mp>0&&nearVoid(s,u.pos)){s.mp++;logged(s,{name:'Hija del vacío'},null,()=>logPart(s,u,{m:1}));}
   if(s.lab?.infinite&&!u.enemy){s.ap=99;s.mp=99;}
   s.turnStarted=Date.now();
   s.deadline=u.enemy?s.turnStarted+350:s.lab?null:s.turnStarted+60000;
@@ -2014,7 +2114,7 @@ function beginTurn(s) {
   const regen=u.enemy&&alive(u)&&u.regen;
   if(regen&&u.hp<u.max){
     const amount=Math.min(u.max-u.hp,Math.max(1,Math.round(u.max*regen)));
-    u.hp+=amount;emit(s,{kind:'heal',unit:u.id,from:u.pos,pos:u.pos,amount});note(s,u.name+' se recompone: +'+amount+' PV.');
+    u.hp+=amount;emit(s,{kind:'heal',unit:u.id,from:u.pos,pos:u.pos,amount});logged(s,{name:'Huesos tercos'},null,()=>logPart(s,u,{h:amount}));
   }
   applyGlyphs(s,u,-1);
 }
@@ -2023,7 +2123,7 @@ export const FROZEN_BONUS=35;
 function freeze(s,caster,target){
   if(!alive(target))return;
   target.effects.frozen={value:1,turns:99,untilTurnOf:caster.id,skips:1+(caster.effects?.domain?.value||0)};
-  note(s,target.name+' queda congelado: el próximo golpe de hielo le hará +'+FROZEN_BONUS+' % y le quitará 1 PM.');
+  logState(s,target,'frozen');
 }
 /** Golpe de hielo sobre un congelado: +35 % de daño, consume el estado y quita 1 PM extra. */
 function frozenHit(target,element){
@@ -2037,7 +2137,7 @@ function frozenAfter(s,target){
   if(!alive(target))return;
   loseMp(s,target,'chill',1);
   emit(s,{kind:'mp',unit:target.id,pos:target.pos,amount:1});
-  note(s,target.name+' se rompe el hielo: −1 PM.');
+  logPart(s,target,{m:-1,w:'hielo roto'});
 }
 /** Tramposa: al pisar su cruz, estalla y daña a los enemigos a ≤N casillas; luego los congela. */
 function snareCheck(s,unit){
@@ -2054,24 +2154,27 @@ function snareCheck(s,unit){
     // Trampita: solo a quien la pisa (aliado o enemigo): daño, veneno y a veces −1 PM.
     if(!o.blast){
       emit(s,{kind:'spell',effect:'poison',actor:owner.id,from:snare.pos,pos:snare.pos,area:[snare.pos],name:snare.skill,element:o.element,trigger:true});
-      note(s,unit.name+' pisa la '+snare.skill+' de '+owner.name+'.');
-      hit(s,owner,unit,scaledDamage(owner,skill,roll(skill[3],skill[4],Math.random)),'damage',false,armorType(owner,skill),false);
-      if(alive(unit)&&o.poison)effect(unit,'poison',poisonValue(owner,o.poison),o.poisonTurns||2);
-      if(alive(unit)&&o.slowChance&&Math.random()*100<o.slowChance)drainMp(s,unit,o.value||1,1);
+      caused(s,owner,snare.skill,()=>{
+        hit(s,owner,unit,scaledDamage(owner,skill,roll(skill[3],skill[4],Math.random)),'damage',false,armorType(owner,skill),false);
+        if(alive(unit)&&o.poison){effect(unit,'poison',poisonValue(owner,o.poison),o.poisonTurns||2);logDot(s,unit,'poison');}
+        if(alive(unit)&&o.slowChance&&Math.random()*100<o.slowChance)drainMp(s,unit,o.value||1,1);
+      });
       return true;
     }
     const radius=o.blast||3;
     const victims=s.units.filter(u=>alive(u)&&!!u.enemy!==!!owner.enemy&&distance(s,u.pos,snare.pos)<=radius);
     emit(s,{kind:'spell',effect:'blast',actor:owner.id,from:snare.pos,pos:snare.pos,area:victims.map(u=>u.pos).concat(snare.pos),name:'Tramposa',element:'ice',trigger:true});
-    note(s,unit.name+' pisa la Tramposa de '+owner.name+'.');
-    for(const v of victims){
-      const fall=Math.max(.6,1-.2*distance(s,v.pos,snare.pos));
-      const mult=frozenHit(v,'ice');
-      hit(s,owner,v,scaledDamage(owner,skill,roll(skill[3],skill[4],Math.random),fall*mult),'damage',false,armorType(owner,skill),false);
-      frozenAfter(s,v);
-    }
-    // Primero el daño y después el Congelamiento (si no, la propia trampa lo consumiría).
-    if(o.freeze)for(const v of victims)freeze(s,owner,v);
+    caused(s,owner,snare.skill,()=>{
+      for(const v of victims){
+        const fall=Math.max(.6,1-.2*distance(s,v.pos,snare.pos));
+        const mult=frozenHit(v,'ice');
+        hit(s,owner,v,scaledDamage(owner,skill,roll(skill[3],skill[4],Math.random),fall*mult),'damage',false,armorType(owner,skill),false);
+        if(v===unit)logPart(s,v,'pisa la trampa');
+        frozenAfter(s,v);
+      }
+      // Primero el daño y después el Congelamiento (si no, la propia trampa lo consumiría).
+      if(o.freeze)for(const v of victims)freeze(s,owner,v);
+    });
     return true;
   }
   return false;
@@ -2082,8 +2185,10 @@ function detonate(s,unit){
   const caster=s.units.find(u=>u.id===d.by)||{name:'Detonadora',pos:unit.pos,level:1};
   const victims=s.units.filter(u=>u!==unit&&alive(u)&&!!u.enemy===!!unit.enemy&&distance(s,u.pos,unit.pos)<=2);
   emit(s,{kind:'spell',effect:'blast',actor:caster.id,from:unit.pos,pos:unit.pos,area:victims.map(u=>u.pos).concat(unit.pos),name:'Detonación',element:'fire',trigger:true});
-  note(s,unit.name+' estalla'+(victims.length?'.':', pero no hay nadie cerca.'));
-  for(const v of victims)hit(s,caster,v,d.value,'damage',false,'fire',false);
+  logged(s,caster,'Detonación',()=>{
+    note(s,unit.name+' estalla'+(victims.length?'':', sin nadie cerca'));
+    for(const v of victims)hit(s,caster,v,d.value,'damage',false,'fire',false);
+  });
 }
 function endEffects(unit) {
   for(const [name,cd] of Object.entries(unit.lateCooldowns||{}))(unit.cooldowns||={})[name]=cd+1;
@@ -2106,7 +2211,7 @@ function finish(s,rng) {
   }
   if(s.units.some(u=>u.enemy&&alive(u)))return false;
   // Laboratorio de pruebas: sin recompensas; el combate termina y se puede reiniciar.
-  if(s.lab){s.phase='won';note(s,'Laboratorio: combate terminado.');return true;}
+  if(s.lab){s.phase='won';note(s,'Laboratorio: combate terminado.',true);return true;}
   const bossFight=s.node?.kind==='boss';
   if(bossFight){
     s.bossKills=(s.bossKills||0)+1;
@@ -2137,7 +2242,7 @@ function finish(s,rng) {
     }
     s.stock=[];
     ambushBonus(s,rng);
-    note(s,elite?'Victoria de élite · Botín mejorado y más tusi.':'Victoria · Elige botín y prepara tu equipo.');
+    note(s,elite?'Victoria de élite · Botín mejorado y más tusi.':'Victoria · Elige botín y prepara tu equipo.',true);
   }else{
     for(const p of s.players)p.xp=100;
     s.result={points:runPoints({floor:s.floor,bossKills:s.bossKills,won:true})};
@@ -2149,7 +2254,6 @@ function advance(s,rng) {
   if(ending?.guardPending&&alive(ending)){
     (s.guardZones||=[]).push({owner:ending.id,...ending.guardPending,hit:[]});
     delete ending.guardPending;
-    note(s,ending.name+' queda en guardia hasta su próximo turno.');
   }
   if(ending?.effects?.detonate&&alive(ending))detonate(s,ending);
   endEffects(ending);
@@ -2191,7 +2295,7 @@ function castGlyph(s,boss,heroes) {
   const existing=s.glyphs.find(g=>g.owner===boss.id);
   if(existing?.warn){
     existing.warn=false;
-    note(s,boss.name+' activa '+glyphInfo[existing.kind].name.toLowerCase()+'.');
+    logLine(s,boss,glyphInfo[existing.kind].name,'se activa');
     for(const hero of heroes.filter(h=>alive(h)&&existing.cells.includes(h.pos))){
       triggerGlyph(s,existing,hero);
     }
@@ -2218,7 +2322,7 @@ function castGlyph(s,boss,heroes) {
   boss.glyphCycle=(boss.glyphCycle||0)+1;
   s.glyphs.push({owner:boss.id,kind,cells:glyphCells(s,center),warn:true});
   emit(s,{kind:'spell',effect:'glyph',actor:boss.id,from:boss.pos,pos:center});
-  note(s,boss.name+' anuncia '+glyphInfo[kind].name.toLowerCase()+'.');
+  logLine(s,boss,glyphInfo[kind].name,'marca el suelo');
 }
 /** Alcance actual de un monstruo (el escupitajo de la babosa llega más lejos cuando está listo). */
 const reachOf=unit=>Math.max(1,unit.range-(unit.effects?.blind?.value||0));
@@ -2955,7 +3059,11 @@ function monsterAttack(s,unit,target,rng){
     ?s.units.find(u=>u.enemy&&!u.boss&&u.hp<=0&&!u.possessed&&freeCell(s,u.pos)):null;
   if(special==='necro'&&!corpse)special=null;
   if(special)useSkill(s,unit);
-  if(corpse){corpse.possessed=true;note(s,unit.name+' alza a los muertos.');summon(s,unit,'skeleton',1,[corpse.pos]);}
+  logged(s,unit,special?monsterSkills[unit.look].name:'Ataque',()=>monsterStrike(s,unit,target,rng,{trait,element,cue,special,corpse}));
+}
+/** El golpe en sí de monsterAttack, con la habilidad ya elegida: todo cuelga de una misma entrada del registro. */
+function monsterStrike(s,unit,target,rng,{trait,element,cue,special,corpse}){
+  if(corpse){corpse.possessed=true;summon(s,unit,'skeleton',1,[corpse.pos]);}
   // Bandada: el cuervo llama a otro antes de picar (como mucho 4 cuervos vivos).
   if(special==='crow'&&s.units.filter(u=>alive(u)&&u.look==='crow').length<4)summon(s,unit,'crow',1);
   // Golpe en área: aplastar del Limo colosal y Estallido de cristal del gólem.
@@ -2982,12 +3090,12 @@ function monsterAttack(s,unit,target,rng){
     if(special==='skeleton'){
       drainMp(s,target,1,1);
       const to=target.pos+(target.pos-unit.pos);
-      if(adjacent(s,target.pos).includes(to)&&freeCell(s,to))move(s,target,[to],false);
+      if(adjacent(s,target.pos).includes(to)&&freeCell(s,to)){logState(s,target,'push',1);move(s,target,[to],false);}
     }
-    if(special==='skull'){effect(target,'weak',1,1);note(s,target.name+' queda maldito: −1 PA en su próximo turno.');}
-    if(special==='bat'){effect(target,'weak',1,1);note(s,unit.name+' chilla: −1 PA en el próximo turno de '+target.name+'.');}
-    if(special==='zombie'){effect(target,'rot',50,2);note(s,target.name+' se pudre: recibe la mitad de curación durante 2 turnos.');}
-    if(special==='voideye'){drainMp(s,target,2,1);note(s,target.name+' queda paralizado: −2 PM en su próximo turno.');}
+    if(special==='skull'){effect(target,'weak',1,1);logPart(s,target,{a:-1});}
+    if(special==='bat'){effect(target,'weak',1,1);logPart(s,target,{a:-1});}
+    if(special==='zombie'){effect(target,'rot',50,2);logState(s,target,'rot',50,2);}
+    if(special==='voideye')drainMp(s,target,2,1);
     if(special==='voidshade')shove(s,unit,target,2,false);
     if(special==='voidmage')banish(s,unit,target);
   }
@@ -2996,38 +3104,35 @@ function monsterAttack(s,unit,target,rng){
   // Festín (necrófago, gul): se cura la mitad del daño hecho a un héroe que ya estaba por debajo de la mitad.
   if(trait.feast&&wounded&&dealt>0&&alive(unit)){
     const amount=Math.min(unit.max-unit.hp,Math.ceil(dealt*trait.feast));
-    if(amount>0){unit.hp+=amount;emit(s,{kind:'heal',unit:unit.id,from:unit.pos,pos:unit.pos,amount});note(s,unit.name+' se da un festín: +'+amount+' PV.');}
+    if(amount>0){unit.hp+=amount;emit(s,{kind:'heal',unit:unit.id,from:unit.pos,pos:unit.pos,amount});logPart(s,unit,{h:amount,w:'festín'});}
   }
   // Ojos fuera (cuervo): −1 de alcance en el próximo turno del héroe.
-  if(trait.peck&&alive(target)){effect(target,'peck',1,1);note(s,unit.name+' le picotea los ojos a '+target.name+': −1 de alcance.');}
+  if(trait.peck&&alive(target)){effect(target,'peck',1,1);logState(s,target,'peck',1);}
   const steal=Math.max(trait.lifesteal||0,unit.lifesteal||0);
   if(steal&&dealt){
     const amount=Math.min(unit.max-unit.hp,Math.ceil(dealt*steal));
     if(amount>0){
       unit.hp+=amount;
       emit(s,{kind:'heal',unit:unit.id,from:unit.pos,pos:unit.pos,amount});
-      note(s,unit.name+' roba '+amount+' PV.');
+      logPart(s,unit,{h:amount,w:'robo de vida'});
     }
   }
   if(trait.slime&&alive(target)){
     drainMp(s,target,1,1);
-    note(s,unit.name+' deja su baba en '+target.name+': −1 PM en su próximo turno.');
   }
   if(trait.poison&&alive(target)){
     effect(target,'poison',1+Math.floor(s.floor/4),2);
-    note(s,unit.name+' envenena a '+target.name+'.');
+    logDot(s,target,'poison');
   }
   if((trait.drain||unit.drain)&&alive(target)&&!target.effects.weak){
     effect(target,'weak',1,1);
-    note(s,unit.name+' drena la voluntad de '+target.name+': −1 PA en su próximo turno.');
+    logPart(s,target,{a:-1});
   }
   if((trait.hamstring||unit.hamstring)&&alive(target)){
     drainMp(s,target,1,1);
-    note(s,unit.name+' entorpece a '+target.name+': −1 PM en su próximo turno.');
   }
   if(trait.charm&&alive(target)){
     drainMp(s,target,1,1);
-    note(s,unit.name+' encanta a '+target.name+': −1 PM en su próximo turno.');
   }
 }
 function freeCell(s,pos){
@@ -3046,7 +3151,7 @@ function splitSlime(s,slime){
     s.units.push(small);
     emit(s,{kind:'spell',effect:'dash',actor:slime.id,from:slime.pos,pos});
   }
-  if(cells.length)note(s,slime.name+' se parte en '+cells.length+' limos pequeños.');
+  if(cells.length)logPart(s,slime,'se parte en '+cells.length+(cells.length===1?' limo pequeño':' limos pequeños'));
 }
 /** Destierro (hechicero del vacío): teletransporta al héroe a la casilla libre más lejana de sus compañeros. */
 function banish(s,caster,target){
@@ -3056,7 +3161,7 @@ function banish(s,caster,target){
   const score=pos=>allies.reduce((sum,a)=>sum+Math.min(6,distance(s,pos,a.pos)),0)+distance(s,pos,target.pos)/4;
   const to=spots.sort((a,b)=>score(b)-score(a))[0];
   emit(s,{kind:'spell',effect:'dash',name:'Destierro',actor:caster.id,from:target.pos,pos:to,element:'lightning',trigger:true});
-  note(s,caster.name+' destierra a '+target.name+'.');
+  logPart(s,target,'desterrado lejos');
   move(s,target,[to],false,true);
 }
 /** Invoca monstruos alrededor del jefe. */
@@ -3076,7 +3181,7 @@ function summon(s,boss,species,count,origins=[boss.pos]){
     emit(s,{kind:'spell',effect:'dash',actor:boss.id,from:boss.pos,pos,summoned:minion.id,trigger:true});
     made.push(minion);
   }
-  if(made.length)note(s,boss.name+' invoca '+made.length+' '+monsterNames[species].toLowerCase()+(made.length>1?'s':'')+'.');
+  if(made.length)logLine(s,boss,'Invocación','invoca '+made.length+' '+monsterNames[species].toLowerCase()+(made.length>1?'s':''));
   return made;
 }
 /** Arrastra a un héroe hasta n casillas hacia quien lo atrae. */
@@ -3088,7 +3193,7 @@ function drag(s,puller,target,n){
     if(next===undefined)break;
     steps.push(next);pos=next;
   }
-  if(steps.length)move(s,target,steps,false);
+  if(steps.length){logState(s,target,'pull',steps.length);move(s,target,steps,false);}
 }
 /**
  * Habilidades de movimiento (salto del limo, excavar del gusano). Devuelve el objetivo junto al que cae, o null.
@@ -3109,7 +3214,10 @@ function monsterLeap(s,unit,heroes,canAttack){
   if(landing===undefined)return null;
   useSkill(s,unit);
   emit(s,{kind:'spell',effect:'dash',actor:unit.id,from:unit.pos,pos:landing});
-  move(s,unit,[landing],false);
+  logged(s,unit,monsterSkills[unit.look].name,()=>{
+    logPart(s,unit,'cae junto a '+target.name);
+    move(s,unit,[landing],false);
+  });
   return target;
 }
 /**
@@ -3127,8 +3235,7 @@ function bossPower(s,boss,heroes,rng){
     if(cycle%5===0&&!minions.length){
       const graves=[...(s.water||[]),...(s.traps||[]).filter(t=>t.kind==='gas').map(t=>t.pos)];
       emit(s,{kind:'spell',effect:'push',actor:boss.id,from:boss.pos,pos:boss.pos,area:[boss.pos]});
-      note(s,'El Sepulturero exhuma a los muertos.');
-      summon(s,boss,'zombie',2,graves.length?graves:[boss.pos]);
+      logged(s,boss,'Exhumar',()=>summon(s,boss,'zombie',2,graves.length?graves:[boss.pos]));
       return false;
     }
     // Enterrar (ciclos 2, 5…, cuando no exhuma): el héroe más cercano a 3 casillas o menos no se mueve en su próximo turno.
@@ -3136,8 +3243,10 @@ function bossPower(s,boss,heroes,rng){
     if(target){
       emit(s,{kind:'spell',effect:'slow',actor:boss.id,from:boss.pos,pos:target.pos});
       effect(target,'buried',1,1);
-      note(s,'El Sepulturero entierra a '+target.name+': no podrá moverse en su próximo turno.');
-      hit(s,boss,target,2+Math.floor(s.floor/2),'damage',false,'physical');
+      logged(s,boss,'Enterrar',()=>{
+        hit(s,boss,target,2+Math.floor(s.floor/2),'damage',false,'physical');
+        logState(s,target,'buried');
+      });
     }
     return false;
   }
@@ -3145,14 +3254,13 @@ function bossPower(s,boss,heroes,rng){
     // Lamento fúnebre (ciclos pares): −1 PM a todo el grupo.
     if(cycle%2===0){
       emit(s,{kind:'spell',effect:'slow',actor:boss.id,from:boss.pos,pos:boss.pos,area:alivePlayers.map(h=>h.pos),element:'ice'});
-      note(s,'La Plañidera entona un lamento fúnebre.');
-      for(const h of alivePlayers)drainMp(s,h,1,1);
+      logged(s,boss,'Lamento fúnebre',()=>{for(const h of alivePlayers)drainMp(s,h,1,1);});
     }
     // Posesión (ciclos 1, 4…): levanta a un zombi, necrófago o esqueleto caído; si no hay, un zombi junto a ella.
     if(cycle%3===1&&s.units.filter(u=>alive(u)&&u.minion===boss.id).length<3){
       const corpse=s.units.find(u=>u.enemy&&!u.boss&&u.hp<=0&&!u.possessed&&['zombie','ghoul','gul','skeleton'].includes(u.look)&&freeCell(s,u.pos));
-      if(corpse){corpse.possessed=true;note(s,'La Plañidera posee el cuerpo de '+corpse.name+'.');}
-      summon(s,boss,corpse&&corpse.look!=='gul'?corpse.look:'zombie',1,corpse?[corpse.pos]:[boss.pos]);
+      if(corpse)corpse.possessed=true;
+      logged(s,boss,'Posesión',()=>summon(s,boss,corpse&&corpse.look!=='gul'?corpse.look:'zombie',1,corpse?[corpse.pos]:[boss.pos]));
     }
     return false;
   }
@@ -3167,7 +3275,7 @@ function bossPower(s,boss,heroes,rng){
         s.units.splice(s.units.indexOf(boss)+1,0,...made);
         s.turn=s.units.indexOf(boss);
         emit(s,{kind:'spell',effect:'slow',name:'Grito de huesos',actor:boss.id,from:boss.pos,pos:boss.pos,area:made.map(u=>u.pos)});
-        note(s,'Grito de huesos: los esqueletos se lanzan al ataque.');
+        logLine(s,boss,'Grito de huesos','los esqueletos atacan ya');
       }
     }
     return false;
@@ -3178,14 +3286,17 @@ function bossPower(s,boss,heroes,rng){
     if(seal){
       s.glyphs=s.glyphs.filter(g=>g!==seal);
       emit(s,{kind:'spell',effect:'arcane',actor:boss.id,from:boss.pos,pos:seal.cells[0],area:seal.cells,element:'magic'});
-      note(s,'El Sello del Umbral estalla.');
-      for(const h of alivePlayers.filter(h=>seal.cells.includes(h.pos)))triggerGlyph(s,seal,h);
+      logged(s,boss,glyphInfo.seal.name,()=>{
+        const caught=alivePlayers.filter(h=>seal.cells.includes(h.pos));
+        if(!caught.length)note(s,'estalla sin alcanzar a nadie');
+        for(const h of caught)triggerGlyph(s,seal,h);
+      });
     }else if(cycle%2===0){
       const cross=pos=>[pos,...adjacent(s,pos)].filter(c=>!s.walls.includes(c)&&!s.water?.includes(c));
       const target=[...alivePlayers].sort((a,b)=>alivePlayers.filter(h=>cross(b.pos).includes(h.pos)).length-alivePlayers.filter(h=>cross(a.pos).includes(h.pos)).length||distance(s,boss.pos,a.pos)-distance(s,boss.pos,b.pos))[0];
       s.glyphs.push({owner:boss.id,kind:'seal',cells:cross(target.pos),warn:true});
       emit(s,{kind:'spell',effect:'glyph',actor:boss.id,from:boss.pos,pos:target.pos});
-      note(s,'El Rey del Umbral marca el suelo con su sello.');
+      logLine(s,boss,glyphInfo.seal.name,'marca el suelo: estalla en su próximo turno');
     }
   }
   if(boss.look==='oracle'){
@@ -3196,7 +3307,7 @@ function bossPower(s,boss,heroes,rng){
     if(cycle%3===1&&far&&distance(s,boss.pos,far.pos)>=3){
       const [a,b]=[boss.pos,far.pos];
       emit(s,{kind:'spell',effect:'dash',name:'Portal',actor:boss.id,from:a,pos:b,element:'magic'});
-      note(s,'El Oráculo abre un portal y cambia de sitio con '+far.name+'.');
+      logged(s,boss,'Portal',()=>logState(s,far,'swap'));
       boss.pos=b;far.pos=a;
       emit(s,{kind:'move',unit:boss.id,look:boss.look,from:a,path:[b],blink:true});
       emit(s,{kind:'move',unit:far.id,look:far.classId,from:b,path:[a],blink:true});
@@ -3213,8 +3324,7 @@ function bossPower(s,boss,heroes,rng){
       const ray=rays.sort((a,b)=>victims(b).length-victims(a).length)[0];
       if(ray&&victims(ray).length){
         emit(s,{kind:'spell',effect:'arcane',name:'Mirada',actor:boss.id,from:boss.pos,pos:ray[ray.length-1],area:ray,element:'magic'});
-        note(s,'La Mirada del Oráculo atraviesa la sala.');
-        for(const h of victims(ray))hit(s,boss,h,3+Math.floor(s.floor/2),'damage',false,'magic');
+        logged(s,boss,'Mirada',()=>{for(const h of victims(ray))hit(s,boss,h,3+Math.floor(s.floor/2),'damage',false,'magic');});
       }
     }
     return false;
@@ -3224,21 +3334,20 @@ function bossPower(s,boss,heroes,rng){
     const stars=s.glyphs.filter(g=>g.owner===boss.id&&g.kind==='meteor');
     if(stars.length){
       s.glyphs=s.glyphs.filter(g=>!stars.includes(g));
-      for(const g of stars){
+      logged(s,boss,glyphInfo.meteor.name,()=>{for(const g of stars){
         emit(s,{kind:'spell',effect:'blast',name:'Lluvia de estrellas',actor:boss.id,from:boss.pos,pos:g.cells[0],area:g.cells,element:'fire',trigger:true});
         for(const h of alivePlayers.filter(h=>alive(h)&&g.cells.includes(h.pos)))triggerGlyph(s,g,h);
-      }
-      note(s,'Caen las estrellas.');
+      }});
     }
     const enraged=boss.hp<=boss.max/2;
-    if(enraged&&!boss.collapse){boss.collapse=true;note(s,'El Archimago Caído pierde el control: el santuario empieza a derrumbarse.');}
+    if(enraged&&!boss.collapse){boss.collapse=true;logLine(s,boss,'Pierde el control','el santuario empieza a derrumbarse');}
     if(!enraged){
       // Primera fase: un gólem de cristal cada 4 turnos (como mucho 2) y Lluvia de estrellas en los turnos impares.
       if(cycle%4===0&&s.units.filter(u=>alive(u)&&u.minion===boss.id).length<2)summon(s,boss,'crystalgolem',1);
       if(cycle%2===1){
         for(const h of alivePlayers)s.glyphs.push({owner:boss.id,kind:'meteor',cells:[h.pos],warn:true});
         emit(s,{kind:'spell',effect:'glyph',actor:boss.id,from:boss.pos,pos:boss.pos,area:alivePlayers.map(h=>h.pos)});
-        note(s,'El Archimago marca el suelo: van a caer estrellas.');
+        logLine(s,boss,glyphInfo.meteor.name,'marca el suelo: caen en su próximo turno');
       }
       return false;
     }
@@ -3255,7 +3364,7 @@ function bossPower(s,boss,heroes,rng){
         falling.push(pos);
       }
       emit(s,{kind:'spell',effect:'blast',name:'Colapso',actor:boss.id,from:boss.pos,pos:boss.pos,area:falling,element:'magic'});
-      note(s,'Colapso: '+(falling.length?falling.length+' casillas caen al vacío':'el suelo tiembla')+'.');
+      logLine(s,boss,'Colapso',falling.length?falling.length+' casillas caen al vacío':'el suelo tiembla');
     }
     return false;
   }
@@ -3263,9 +3372,10 @@ function bossPower(s,boss,heroes,rng){
     const target=near.find(h=>distance(s,boss.pos,h.pos)<=5&&lineOfSight(s,boss.pos,h.pos,boss.id));
     if(!target)return false;
     emit(s,{kind:'spell',effect:'slow',actor:boss.id,from:boss.pos,pos:target.pos});
-    note(s,'El Rey del Umbral encadena a '+target.name+' y lo arrastra.');
-    drag(s,boss,target,2);
-    if(alive(target))hit(s,boss,target,3+Math.floor(s.floor/2),'damage',false,'magic');
+    logged(s,boss,'Cadena',()=>{
+      drag(s,boss,target,2);
+      if(alive(target))hit(s,boss,target,3+Math.floor(s.floor/2),'damage',false,'magic');
+    });
     return false;
   }
   return false;
@@ -3446,13 +3556,15 @@ function shove(s,actor,target,cells,toward,origin=actor.pos,crash=true){
     if(next<0||!free(s,next)||(toward&&next===actor.pos))break;
     path.push(next);pos=next;
   }
-  if(path.length)move(s,target,path,false);
+  if(path.length){
+    logState(s,target,target===actor?'recoil':toward?'pull':'push',path.length);
+    move(s,target,path,false);
+  }
   const missing=cells-path.length;
   if(!toward&&crash&&missing>0&&alive(target)){
     // Choque: daño sin elemento ni escalado = 2 × casillas que faltaban + mitad del nivel del que empuja.
     const amount=2*missing+Math.floor((actor.level||s.floor||0)/2);
-    hit(s,actor,target,amount,'damage',false,'neutral');
-    note(s,target.name+' choca: +'+amount+' de daño por empuje.');
+    caused(s,actor,'choque',()=>hit(s,actor,target,amount,'damage',false,'neutral'));
   }
 }
 /**
@@ -3466,7 +3578,8 @@ function guard(s,unit,skill){
   unit.effects.barrier={value:amount,turns:99,untilOwnTurn:true};
   unit.guardPending={skill:skill[0],size:o.size||3,push:o.guardPush||2};
   emit(s,{kind:'buff',tone:'shield',unit:unit.id,pos:unit.pos,text:'⛨ '+amount});
-  note(s,unit.name+' se pone en guardia: escudo de '+amount+'. Al terminar su turno, quien se acerque será rechazado.');
+  logState(s,unit,'barrier',amount);
+  logPart(s,unit,'rechaza a quien se acerque');
 }
 /** Zona de En guardia!: se activa cuando un enemigo entra en ella (una vez por enemigo). */
 function guardZoneCheck(s,unit,previous){
@@ -3478,9 +3591,10 @@ function guardZoneCheck(s,unit,previous){
     zone.hit.push(unit.id);
     const index=classes[owner.classId]?.skills.findIndex(k=>k[0]===zone.skill);
     const skill=index>=0?skillFor(owner,index,true):null;
-    note(s,unit.name+' entra en la guardia de '+owner.name+'.');
-    if(skill&&skill[4]>0)hit(s,owner,unit,scaledDamage(owner,skill,roll(skill[3],skill[4],Math.random)),'damage',false,armorType(owner,skill),false);
-    if(alive(unit))shove(s,owner,unit,zone.push,false);
+    caused(s,owner,zone.skill,()=>{
+      if(skill&&skill[4]>0)hit(s,owner,unit,scaledDamage(owner,skill,roll(skill[3],skill[4],Math.random)),'damage',false,armorType(owner,skill),false);
+      if(alive(unit))shove(s,owner,unit,zone.push,false);
+    });
     return true;
   }
   return false;
@@ -3498,7 +3612,7 @@ export function areaFalloff(s,center,pos,skill){
 }
 /** Carga mágica: la gasta la primera habilidad que hace daño (área incluida) tras lanzarla. */
 function spendCharges(s,unit,skill){
-  if(unit.effects?.arcane&&skill[4]>0&&skill[5]!=='arcane'){delete unit.effects.arcane;note(s,unit.name+' descarga su magia acumulada.');}
+  if(unit.effects?.arcane&&skill[4]>0&&skill[5]!=='arcane'){delete unit.effects.arcane;logState(s,unit,'uncharge');}
 }
 /** Multiplicador de daño de una habilidad sin el daño plano: % de daño (mágico + su elemento, nivel incluido), pasivas y Furia. */
 export const percentScale=(unit,skill)=>{
@@ -3520,14 +3634,13 @@ function storm(s,unit,skill,rng){
     hit(s,unit,foe,amount,'damage',false,o.element,false);
     if(o.repeat&&alive(foe))foe.effects.winter={value:amount,turns:99,element:o.element};
   }
-  note(s,unit.name+' desata '+skill[0]+'.');
 }
 /** Ejecución (Golpe de gracia): el objetivo muere en el acto. */
 function execute(s,unit,target){
   const amount=target.hp;
   target.hp=0;
   emit(s,{kind:'damage',unit:target.id,pos:target.pos,from:unit.pos,amount,critical:true,element:'physical'});
-  note(s,unit.name+' ejecuta a '+target.name+'.');
+  logDamage(s,unit,target,{d:amount,e:'physical',k:1,w:'ejecución'});
   releaseMinions(s,target);
 }
 /** Kunai voltaico: el rayo salta a los enemigos cercanos al objetivo, cada uno una vez. */
@@ -3542,10 +3655,9 @@ function bounce(s,unit,target,skill,rng){
       if(!next)break;
       factor*=pct/100;hitSet.add(next);
       emit(s,{kind:'spell',effect:'chain',actor:unit.id,from:from.pos,pos:next.pos,name:skill[0],element:skillOptions(skill).element,trigger:true});
-      hit(s,unit,next,scaledDamage(unit,skill,roll(skill[3],skill[4],rng),factor),'damage',false,armorType(unit,skill),false);
+      caused(s,unit,'rebote',()=>hit(s,unit,next,scaledDamage(unit,skill,roll(skill[3],skill[4],rng),factor),'damage',false,armorType(unit,skill),false));
       from=next;
     }
-    if(hitSet.size>1)note(s,'El rayo salta a '+(hitSet.size-1)+(hitSet.size===2?' enemigo más.':' enemigos más.'));
     return;
   }
   const near=s.units.filter(u=>alive(u)&&u!==target&&!!u.enemy===!!target.enemy&&distance(s,u.pos,target.pos)<=radius)
@@ -3553,40 +3665,40 @@ function bounce(s,unit,target,skill,rng){
   let from=target.pos;
   for(const other of near){
     emit(s,{kind:'spell',effect:'chain',actor:unit.id,from,pos:other.pos,name:skill[0],element:'lightning',trigger:true});
-    hit(s,unit,other,scaledDamage(unit,skill,roll(skill[3],skill[4],rng),pct/100),'damage',false,armorType(unit,skill),false);
+    caused(s,unit,'rebote',()=>hit(s,unit,other,scaledDamage(unit,skill,roll(skill[3],skill[4],rng),pct/100),'damage',false,armorType(unit,skill),false));
     from=other.pos;
   }
-  if(near.length)note(s,'El kunai rebota en '+near.length+(near.length===1?' enemigo.':' enemigos.'));
 }
 function applySkill(s,unit,target,skill,rng,scale=1,origin){
   const [name,,,min,max,kind]=skill;
   const opts=skillOptions(skill);
   const value=opts.value;
   if(supportKinds.includes(kind)){
-    if(kind==='shield'){effect(target,'shield',value||8,2);note(s,name+' → '+target.name+': escudo de '+(value||8)+' durante 2 turnos.');emit(s,{kind:'buff',tone:'shield',unit:target.id,pos:target.pos,text:'⛨ '+(value||8)});return;}
+    if(kind==='shield'){effect(target,'shield',value||8,2);logState(s,target,'shield',value||8,2);emit(s,{kind:'buff',tone:'shield',unit:target.id,pos:target.pos,text:'⛨ '+(value||8)});return;}
     if(kind==='domain'){
       effect(target,'domain',value||1,opts.turns||2);
       const extra=value||1;
-      note(s,name+': durante '+(opts.turns||2)+' turnos, tus Congelamientos y Contagios duran '+extra+(extra>1?' turnos':' turno')+' más.');
+      logState(s,target,'domain',extra,opts.turns||2);
       emit(s,{kind:'buff',tone:'blind',unit:target.id,pos:target.pos,text:'Dominio +'+extra});
       return;
     }
     if(kind==='reach'){
       effect(target,'reach',value||3,opts.turns||2);
-      note(s,name+': +'+(value||3)+' de alcance en los hechizos de alcance modificable durante '+(opts.turns||2)+' turnos.');
+      logState(s,target,'reach',value||3,opts.turns||2);
       emit(s,{kind:'buff',tone:'mp',unit:target.id,pos:target.pos,text:'+'+(value||3)+' alcance'});
       return;
     }
     if(kind==='eclipse'){
       const foes=s.units.filter(u=>alive(u)&&!!u.enemy!==!!unit.enemy);
       for(const foe of foes){effect(foe,'blind',value||6,1);emit(s,{kind:'buff',tone:'blind',unit:foe.id,pos:foe.pos,text:'−'+(value||6)+' alcance'});}
-      note(s,name+': todos los enemigos pierden '+(value||6)+' de alcance en su próximo turno.');
+      note(s,'todos los enemigos: −'+(value||6)+' de alcance');
       return;
     }
     if(kind==='cloak'){
       // Capa de invisibilidad: invisible y +PM ahora mismo.
       makeInvisible(s,target,opts.turns||3);
       s.mp+=value||2;emit(s,{kind:'mp',gain:true,unit:target.id,pos:target.pos,amount:value||2});
+      logPart(s,target,{m:value||2});
       return;
     }
     if(kind==='focus'){addCombo(s,target,opts.gainCombo||2);return;}
@@ -3595,17 +3707,18 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
       const charges=Math.min(opts.max||3,(target.effects.arcane?.value||0)+1);
       target.effects.arcane={value:charges,turns:1,pct:value||10};
       emit(s,{kind:'buff',tone:'fury',unit:target.id,pos:target.pos,text:'Carga '+charges});
-      note(s,target.name+' acumula '+charges+(charges===1?' carga mágica.':' cargas mágicas.'));
+      logState(s,target,'arcane',charges);
       return;
     }
-    if(kind==='sprint'){s.mp+=value||2;note(s,name+': +'+(value||2)+' PM este turno.');emit(s,{kind:'mp',gain:true,unit:target.id,pos:target.pos,amount:value||2});return;}
-    if(kind==='fury'){effect(target,'fury',value||10,opts.turns||2);note(s,name+': +'+(value||10)+' % de daño final (más con daño de fuego) durante 2 turnos.');emit(s,{kind:'buff',tone:'fury',unit:target.id,pos:target.pos,text:'+'+Math.round((furyBonus(target)-1)*100)+' % daño'});return;}
-    if(kind==='haste'){effect(target,'haste',value||2,target===unit?2:1);note(s,name+' → '+target.name+': +'+(value||2)+' PM en su próximo turno.');emit(s,{kind:'buff',tone:'mp',unit:target.id,pos:target.pos,text:'+'+(value||2)+' PM'});return;}
+    if(kind==='sprint'){s.mp+=value||2;logPart(s,target,{m:value||2});emit(s,{kind:'mp',gain:true,unit:target.id,pos:target.pos,amount:value||2});return;}
+    if(kind==='fury'){effect(target,'fury',value||10,opts.turns||2);logState(s,target,'fury',value||10,opts.turns||2);emit(s,{kind:'buff',tone:'fury',unit:target.id,pos:target.pos,text:'+'+Math.round((furyBonus(target)-1)*100)+' % daño'});return;}
+    if(kind==='haste'){effect(target,'haste',value||2,target===unit?2:1);logPart(s,target,{m:value||2,w:'próximo turno'});emit(s,{kind:'buff',tone:'mp',unit:target.id,pos:target.pos,text:'+'+(value||2)+' PM'});return;}
     const amount=Math.min(target.max-target.hp,rotHeal(target,Math.round((roll(min,max,rng)+Math.floor(unit.level/2))*(1+(passiveEffects(unit).healPct||0)/100))));
     target.hp+=amount;
     if(kind==='cleanse')for(const key of ['poison','burn','slow','expose','weak'])delete target.effects[key];
     emit(s,{kind:'heal',unit:target.id,from:unit.pos,pos:target.pos,amount});
-    note(s,name+' → '+target.name+' · +'+amount+' PV'+(kind==='cleanse'?' · purificado':''));
+    logPart(s,target,{h:amount});
+    if(kind==='cleanse')logState(s,target,'cleanse');
     return;
   }
   if(kind==='swap'){
@@ -3613,7 +3726,7 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
     unit.pos=b;target.pos=a;
     emit(s,{kind:'move',unit:unit.id,look:unit.look||unit.classId,from:a,path:[b]});
     emit(s,{kind:'move',unit:target.id,look:target.look||target.classId,from:b,path:[a]});
-    note(s,unit.name+' intercambia su posición con '+target.name+'.');
+    logState(s,target,'swap');
     return;
   }
   // Cargas (Balestra, Carga heroica): primero corre en línea recta hasta quedar pegado al objetivo.
@@ -3641,38 +3754,38 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
     // Carga mágica del lanzador (se gasta al acabar el lanzamiento, ver act) y Chispa: +20 % al siguiente golpe del Mago.
     const charged=unit.effects?.arcane?1+unit.effects.arcane.value*(unit.effects.arcane.pct||10)/100:1;
     const shocked=target.effects?.shock&&target.effects.shock.source===unit.id?1+target.effects.shock.value/100:1;
-    if(shocked>1){delete target.effects.shock;note(s,'La chispa potencia el golpe a '+target.name+'.');}
+    if(shocked>1){delete target.effects.shock;logState(s,target,'unshock');}
     hit(s,unit,target,scaledDamage(unit,skill,roll(min,max,rng),scale*melee*cold*finisher*charged*shocked),'damage',critical,armorType(unit,skill),burns);
     frozenAfter(s,target);
     if(burns)ignite(s,target,before-target.hp,element);
     // Robo de vida de la habilidad (Punzón): un % del daño hecho de verdad.
     if(opts.lifesteal&&alive(unit)){
       const heal=Math.min(unit.max-unit.hp,rotHeal(unit,Math.round((before-target.hp)*opts.lifesteal/100)));
-      if(heal>0){unit.hp+=heal;emit(s,{kind:'heal',unit:unit.id,from:target.pos,pos:unit.pos,amount:heal});note(s,unit.name+' se cura '+heal+' PV.');}
+      if(heal>0){unit.hp+=heal;emit(s,{kind:'heal',unit:unit.id,from:target.pos,pos:unit.pos,amount:heal});logPart(s,unit,{h:heal,w:'robo de vida'});}
     }
   }
   // Viscerar y Raikiri gastan todos los puntos de combo (el daño extra ya iba en la tirada).
-  if(opts.combo?.spend&&unit.effects?.combo){delete unit.effects.combo;note(s,unit.name+' gasta sus puntos de combo.');}
+  if(opts.combo?.spend&&unit.effects?.combo){delete unit.effects.combo;logState(s,unit,'uncombo');}
   if(max>0&&!!target.enemy!==!!unit.enemy){
     // Golpe de gracia: si le deja al 15 % de su vida o menos (jefes: 10 %), lo ejecuta.
     if(opts.execute&&alive(target)&&target.hp<=target.max*(target.boss?opts.executeBoss??opts.execute:opts.execute)/100)execute(s,unit,target);
     // Kunai voltaico: rebota a los enemigos a ≤N casillas del objetivo (hasta M), con un % del daño.
     if(opts.bounce&&scale===1)bounce(s,unit,target,skill,rng);
     // Chispa: electrifica; el siguiente golpe de este lanzador a este enemigo hace +N % (hasta el final de su próximo turno).
-    if(alive(target)&&opts.shock){target.effects.shock={value:opts.shock,turns:99,source:unit.id,untilTurnOf:unit.id,skips:1};note(s,target.name+' queda electrificado.');}
-    if(alive(target)&&opts.bleed){effect(target,'bleed',bleedValue(unit,opts.bleedBase||2),2);note(s,target.name+' sangra.');}
-    if(alive(target)&&opts.poison&&kind==='damage'){effect(target,'poison',poisonValue(unit,opts.poison),2);note(s,target.name+' queda envenenado.');}
+    if(alive(target)&&opts.shock){target.effects.shock={value:opts.shock,turns:99,source:unit.id,untilTurnOf:unit.id,skips:1};logState(s,target,'shock',opts.shock);}
+    if(alive(target)&&opts.bleed){effect(target,'bleed',bleedValue(unit,opts.bleedBase||2),2);logDot(s,target,'bleed');}
+    if(alive(target)&&opts.poison&&kind==='damage'){effect(target,'poison',poisonValue(unit,opts.poison),2);logDot(s,target,'poison');}
     // Huida magistral: si lo mata, invisible y +PM.
     if(opts.onKill&&!alive(target)&&alive(unit)){
       makeInvisible(s,unit,(opts.onKill.invisible||1)+1);
-      if(opts.onKill.mp){s.mp+=opts.onKill.mp;emit(s,{kind:'mp',gain:true,unit:unit.id,pos:unit.pos,amount:opts.onKill.mp});}
+      if(opts.onKill.mp){s.mp+=opts.onKill.mp;emit(s,{kind:'mp',gain:true,unit:unit.id,pos:unit.pos,amount:opts.onKill.mp});logPart(s,unit,{m:opts.onKill.mp});}
     }
   }
   if(kind==='disarm'&&alive(target)&&!!target.enemy!==!!unit.enemy){
     // Desarme: −N % de daño hasta el próximo turno del lanzador.
     target.effects.feeble={value:value||40,turns:99,untilTurnOf:unit.id};
     emit(s,{kind:'buff',tone:'blind',unit:target.id,pos:target.pos,text:'−'+(value||40)+' % daño'});
-    note(s,target.name+' queda desarmado: −'+(value||40)+' % de daño hasta el próximo turno de '+unit.name+'.');
+    logState(s,target,'feeble',value||40);
   }
   // Balestra: se teletransporta detrás del objetivo (si esa casilla está ocupada, se queda pegado).
   if(kind==='lunge'&&alive(unit)){
@@ -3682,18 +3795,17 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
   if(!alive(target))return;
   // Carga heroica: empuja tantas casillas como recorrió + 1 (a un aliado sin daño por choque).
   if(kind==='charge')shove(s,unit,target,traveled+1,false,unit.pos,!!target.enemy!==!!unit.enemy);
-  if(kind==='expose'){effect(target,'expose',value||3,2);note(s,target.name+' queda vulnerable: todos los atacantes infligen +'+(value||3)+'.');}
+  if(kind==='expose'){effect(target,'expose',value||3,2);logState(s,target,'expose',value||3,2);}
   if(kind==='slow'&&(opts.slowChance===undefined||rng()*100<opts.slowChance)){
     // Flecha helada: siempre −1 PM y a veces −2.
     const amount=opts.slowBonus&&rng()*100<opts.slowBonus.chance?opts.slowBonus.value:value||2;
     drainMp(s,target,amount,1);
-    if(opts.slowChance!==undefined)note(s,target.name+' queda ralentizado: −'+(value||2)+' PM.');
   }
-  if(kind==='venom'){effect(target,'poison',poisonValue(unit,value||2),2);note(s,target.name+' queda envenenado.');}
+  if(kind==='venom'){effect(target,'poison',poisonValue(unit,value||2),2);logDot(s,target,'poison');}
   if(kind==='detonate'&&!!target.enemy!==!!unit.enemy){
     const [lo,hi]=opts.detonate||[3,5];
     target.effects.detonate={value:scaledDamage(unit,skill,roll(lo,hi,rng)),turns:1,by:unit.id};
-    note(s,target.name+' queda detonado: estallará al acabar su turno.');
+    logState(s,target,'detonate');
   }
   if(opts.freeze&&kind!=='snare'&&!!target.enemy!==!!unit.enemy)freeze(s,unit,target);
   if(kind==='contagion'&&!!target.enemy!==!!unit.enemy){
@@ -3702,17 +3814,17 @@ function applySkill(s,unit,target,skill,rng,scale=1,origin){
     const sick=s.units.filter(u=>alive(u)&&!!u.enemy===!!target.enemy&&distance(s,u.pos,target.pos)<=(opts.spread||2));
     for(const u of sick){
       effect(u,'weak',value||2,turns);effect(u,'feeble',opts.feeble||25,turns);
-      if(opts.poison)effect(u,'poison',poisonValue(unit,opts.poison),opts.poisonTurns||2);
+      logPart(s,u,{a:-(value||2)});logState(s,u,'feeble',opts.feeble||25,turns);
+      if(opts.poison){effect(u,'poison',poisonValue(unit,opts.poison),opts.poisonTurns||2);logDot(s,u,'poison');}
     }
-    note(s,'El contagio se extiende a '+sick.length+(sick.length===1?' enemigo.':' enemigos.'));
   }
-  if(kind==='track'&&alive(target)){target.effects.tracked={value:1,turns:opts.turns||2,by:unit.id};note(s,target.name+' queda rastreado: '+unit.name+' no necesita verlo para disparar.');}
-  if(kind==='curse'){effect(target,'weak',value||1,1);note(s,target.name+' pierde '+(value||1)+' PA en su próximo turno.');}
+  if(kind==='track'&&alive(target)){target.effects.tracked={value:1,turns:opts.turns||2,by:unit.id};logState(s,target,'tracked',0,opts.turns||2);}
+  if(kind==='curse'){effect(target,'weak',value||1,1);logPart(s,target,{a:-(value||1)});}
   if(kind==='corrode'){
     // Dura hasta el próximo turno del lanzador.
     effect(target,'corrode',value||25,99);target.effects.corrode.untilTurnOf=unit.id;
-    if(opts.poison)effect(target,'poison',poisonValue(unit,opts.poison),1);
-    note(s,target.name+': −'+(value||25)+' % a todas sus resistencias y envenenado.');
+    logState(s,target,'corrode',value||25);
+    if(opts.poison){effect(target,'poison',poisonValue(unit,opts.poison),1);logDot(s,target,'poison');}
   }
   if(kind==='push')shove(s,unit,target,opts.push||1,false,origin??unit.pos);
   if(kind==='pull')shove(s,unit,target,opts.pull==='melee'?Math.max(0,distance(s,unit.pos,target.pos)-1):opts.pull||1,true);
@@ -3937,11 +4049,13 @@ export function act(s,id,a,rng=Math.random) {
     const landing=o.kinkou&&!free(s,a.pos)?kinkouLanding(s,unit,a.pos):a.pos;
     const crossed=o.thunder?lineCells(s,unit.pos,a.pos):[];
     const route=teleport?[landing]:paths(s,unit,skill[2]).get(a.pos);
+    logged(s,unit,skill[0],()=>{
     move(s,unit,route,false,teleport,o.thunder?'bolt':null);
     // Impacto Trueno: daño de rayo a los enemigos que había en medio.
     if(o.thunder&&alive(unit))for(const victim of s.units.filter(u=>alive(u)&&u.enemy!==unit.enemy&&crossed.includes(u.pos)))
       applySkill(s,unit,victim,skill,rng);
     if(o.gainCombo&&alive(unit))addCombo(s,unit,o.gainCombo);
+    });
     finish(s,rng);
     if(s.phase==='combat'&&!alive(unit))advance(s,rng);
     return;
@@ -3951,6 +4065,7 @@ export function act(s,id,a,rng=Math.random) {
     s.ap-=cost;countCast(s,unit,skill);
     const area=spellArea(s,a.pos,skill,unit);
     spellCue(s,unit,a.pos,kind,area,skill);
+    logged(s,unit,skill[0],()=>{
     // Salto valiente: se teletransporta a la casilla y golpea alrededor.
     if(kind==='leap')move(s,unit,[a.pos],false,false,'leap');
     const support=supportKinds.includes(kind);
@@ -3968,7 +4083,7 @@ export function act(s,id,a,rng=Math.random) {
       const drop=new Set(mine.slice(0,Math.max(0,mine.length-limit+1)));
       s.snares=(s.snares||[]).filter(t=>!drop.has(t)&&t.pos!==a.pos);
       s.snares.push({owner:unit.id,pos:a.pos,skill:skill[0],trigger:o.trigger??1,visible:!!o.visible});
-      note(s,unit.name+(o.visible?' coloca una trampa.':' coloca una trampa oculta.'));
+      note(s,o.visible?'coloca una trampa':'coloca una trampa oculta');
     }
     else if(kind==='guard')guard(s,unit,skill);
     else if(kind==='storm')storm(s,unit,skill,rng);
@@ -3976,24 +4091,25 @@ export function act(s,id,a,rng=Math.random) {
       // Bomba de humo: los héroes dentro son invisibles hasta el próximo turno del lanzador.
       s.smokes=(s.smokes||[]).filter(z=>z.owner!==unit.id);
       s.smokes.push({owner:unit.id,cells:area});
-      note(s,unit.name+' lanza una bomba de humo.');
+      note(s,'el humo oculta a quien esté dentro');
     }
     else if(alive(unit)){
       for(const other of hits)applySkill(s,unit,other,skill,rng,areaFalloff(s,a.pos,other.pos,skill),origin);
       // Danza de las hojas: si mata a alguien, devuelve PA (una vez por lanzamiento).
       const refund=skillOptions(skill).refundOnKill;
-      if(refund&&hits.some(u=>!alive(u))&&alive(unit)){s.ap+=refund;emit(s,{kind:'buff',tone:'mp',unit:unit.id,pos:unit.pos,text:'+'+refund+' PA'});note(s,unit.name+' recupera '+refund+' PA.');}
+      if(refund&&hits.some(u=>!alive(u))&&alive(unit)){s.ap+=refund;emit(s,{kind:'buff',tone:'mp',unit:unit.id,pos:unit.pos,text:'+'+refund+' PA'});logPart(s,unit,{a:refund});}
       // Tierra quemada: el suelo arde N turnos del lanzador; quien entre o empiece su turno ahí, se quema.
       const scorch=skillOptions(skill).scorch;
       if(scorch){
         s.scorches=(s.scorches||[]).filter(z=>z.owner!==unit.id);
         s.scorches.push({owner:unit.id,cells:area,turns:scorch,value:Math.max(1,Math.round(scaledDamage(unit,skill,(skill[3]+skill[4])/2)/4))});
-        note(s,'El suelo arde.');
+        note(s,'el suelo arde '+scorch+(scorch===1?' turno':' turnos'));
       }
     }
     spendCharges(s,unit,skill);
     // Retroceso del lanzador (Flecha Flamígera): se aleja de la casilla elegida; si choca, se hace daño.
     if(skillOptions(skill).recoil&&alive(unit))shove(s,unit,unit,skillOptions(skill).recoil,false,a.pos);
+    });
     finish(s,rng);
     // Habilidades que pasan el turno al lanzarse (En guardia!).
     if(s.phase==='combat'&&(!alive(unit)||skillOptions(skill).endsTurn))advance(s,rng);
@@ -4002,8 +4118,10 @@ export function act(s,id,a,rng=Math.random) {
   if(!targetable(s,unit,target,skill))fail('Objetivo inválido, fuera de alcance o sin línea de visión.');
   s.ap-=cost;countCast(s,unit,skill,target);
   spellCue(s,unit,target.pos,kind,undefined,skill);
-  applySkill(s,unit,target,skill,rng);
-  spendCharges(s,unit,skill);
+  logged(s,unit,skill[0],()=>{
+    applySkill(s,unit,target,skill,rng);
+    spendCharges(s,unit,skill);
+  });
   finish(s,rng);
   if(s.phase==='combat'&&!alive(unit))advance(s,rng);
 }

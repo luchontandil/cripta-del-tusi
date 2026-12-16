@@ -72,6 +72,12 @@ En cambios visuales (modelos, iconos, interfaz, estética) enseña capturas ante
 | `docs/talentos.md` | Los 12 talentos (pasivas para cualquier héroe): efecto, precio y decisiones. |
 | `docs/skills-<clase>.md` | Hoja de habilidades de cada clase con **todas** las decisiones tomadas. Léela antes de tocar esa clase. |
 
+### Registro del combate
+- `s.log` guarda entradas con estructura (formato junto a `pushLog` en engine.js): `logged(s,quién,habilidad,fn)` abre una acción y lo que
+  pase dentro cuelga de ella; `caused` añade la causa (trampa, choque, rebote); `logState`/`logPart` apuntan estados, PA/PM y curas.
+  No escribas textos con `note` para lo que le pasa a una unidad. Viajan solo las últimas (`LOG_ROWS`); el cliente las junta (`paintLog`).
+- Un estado nuevo necesita su texto corto en `logStates` (client.js); icono y color, los de siempre. Letra del panel: sin píxeles.
+
 ### Habilidades
 Tupla: `[nombre, PA, alcance, mín, máx, tipo, símbolo, alcanceMín, {opciones}]`.
 - Las 3 primeras de cada clase son las **iniciales**; el resto se compra (precio `250+(i-3)*75`).

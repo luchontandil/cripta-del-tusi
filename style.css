@@ -157,7 +157,7 @@ summary{cursor:var(--cursor-hot)}
 .top-actions{display:flex;justify-content:flex-end;gap:6px}
 .topbar button{font-size:.82rem;padding:.4em .75em}
 
-.layout{display:grid;grid-template-columns:minmax(170px,220px) minmax(0,1fr) minmax(200px,250px);grid-template-areas:"left arena inventory";gap:12px;align-items:start}
+.layout{display:grid;grid-template-columns:minmax(200px,250px) minmax(0,1fr) minmax(200px,250px);grid-template-areas:"left arena inventory";gap:12px;align-items:start}
 .side-left{grid-area:left;display:grid;gap:10px}
 .arena{grid-area:arena;min-width:0;display:grid;gap:10px}
 #inventory{grid-area:inventory;display:grid;gap:10px}
@@ -187,9 +187,79 @@ summary{cursor:var(--cursor-hot)}
 .turn-pv{font-weight:800;font-variant-numeric:tabular-nums;font-size:.8rem;color:var(--muted)}
 
 /* Registro */
-.combat-log ol{list-style:none;margin:0;padding:0;max-height:min(52vh,420px);overflow:auto;font-size:.8rem}
-.combat-log li{padding:6px 2px 6px 10px;border-left:2px solid var(--line);margin-bottom:3px;color:var(--muted);line-height:1.35}
-.combat-log li:last-child{color:var(--paper);border-left-color:var(--gold-2)}
+/* Letra del sistema, sin píxeles: son muchas líneas cortas y hay que leerlas de un vistazo. Héroes y enemigos se
+   distinguen por el dibujo (escudo o calavera), el lado de la banda y el color. */
+.combat-log{position:relative}
+/* Con muchos en el combate, el orden de turno se aprieta para dejarle sitio. */
+.initiative:has(li:nth-child(8)){gap:2px}
+.initiative:has(li:nth-child(8)) li{padding-block:1px}
+.initiative:has(li:nth-child(8)) .turn-art{width:24px;height:24px}
+.side-left .combat-log{padding-inline:8px;background:#000}
+.combat-log ol,.combat-log ul{list-style:none;margin:0;padding:0}
+.combat-log ol{
+  --hero:#8fd0ff;--foe:#ff9d8a;--cause:#e6c878;
+  max-height:420px;overflow:auto;padding-right:6px;color:#f1ebe2;
+  font:400 14px/1.4 'Segoe UI',system-ui,-apple-system,Roboto,'Helvetica Neue',Arial,sans-serif;letter-spacing:0;text-shadow:none;overflow-wrap:anywhere
+}
+.combat-log p{margin:0}
+.combat-log b{font-weight:600}
+.log-note{padding:5px 4px;color:#c9beb0;font-size:13px}
+.log-floor{margin:8px 0 4px;padding:6px 8px;background:#f0c45a1c;color:#f6d98d;font-size:13px;font-weight:600}
+.combat-log ol>li:first-child{margin-top:0}
+.log-round{display:flex;align-items:center;gap:8px;margin:0 -8px;padding:8px 8px 5px;background:#000;color:#c9beb0;font-size:12px;font-weight:600}
+.log-round::before,.log-round::after{content:"";flex:1;height:1px;background:#5c4a40}
+.log-act{margin-bottom:4px;padding:5px 6px 5px 8px;background:#0c0b0d}
+.log-act.by-hero{box-shadow:inset 3px 0 0 var(--hero)}
+.log-act.by-foe{box-shadow:inset -3px 0 0 var(--foe)}
+.log-act.by-cause{box-shadow:inset 0 0 0 1px #e6c87840}
+.log-act:has(>.log-round){padding-top:0}
+.log-head,.log-line{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+.log-head{align-items:center}
+.log-who{display:inline-flex;align-items:baseline;gap:4px;min-width:0}
+.log-who .icon{flex:none;align-self:center;width:14px;height:14px;color:inherit}
+.log-who .icon svg{display:block;width:100%;height:100%;stroke-width:2.2}
+.log-who.is-hero{color:var(--hero)}.log-who.is-hero .icon{color:var(--who,var(--hero))}
+.log-who.is-foe{color:var(--foe)}.log-who.is-cause{color:var(--cause)}
+.log-who.cause-burn{color:#ffb070}.log-who.cause-poison,.log-who.cause-gas{color:#cdee8f}.log-who.cause-bleed{color:#ff8f86}.log-who.cause-ice{color:#a9e8ff}.log-who.cause-heal{color:#9be37f}
+.log-who[data-unit]{cursor:default}.log-who[data-unit]:hover{text-decoration:underline;text-underline-offset:3px}
+.log-skill{font-weight:600;color:#fff}
+.log-skill:not(.has-art)::before{content:"· ";color:#a8998a}
+.log-skill.has-art{display:inline-flex;align-items:center;gap:5px}
+.log-skill.has-card{cursor:var(--cursor-hot)}.log-skill.has-card:hover span:last-child{text-decoration:underline;text-underline-offset:3px}
+.log-skill .spell-icon{flex:none;width:20px;height:20px;min-width:0;margin:0;border-radius:3px!important}
+.log-amount{display:inline-flex;align-items:baseline;gap:6px;margin-left:auto;white-space:nowrap}
+.log-num{display:inline-flex;align-items:baseline;gap:3px;white-space:nowrap;font-variant-numeric:tabular-nums;color:#fff}
+.log-num .icon,.log-state .icon,.log-details>span>.icon{flex:none;align-self:center;width:14px;height:14px;vertical-align:-2px}
+.log-num .icon svg,.log-state .icon svg{stroke-width:2}
+.log-num.el-physical{color:#f1e2c4}.log-num.el-magic{color:#c9adff}.log-num.el-fire{color:#ff9a5c}
+.log-num.el-ice{color:#93e2ff}.log-num.el-lightning{color:#ffe45c}.log-num.el-chaos{color:#b6e36a}
+.log-num:not(.is-heal) .icon:not(.icon-critical){color:inherit}
+.log-num.is-heal,.log-num.is-heal .icon{color:#9be37f}
+.log-tag{font-size:12px;color:#c9beb0}.log-tag.is-crit{color:#ffe35e;font-weight:600}.log-tag.is-death{color:#ff7a66;font-weight:600}
+/* Estados: mismos colores que sus iconos sobre el tablero. */
+.log-state{color:#ffb39e;cursor:default}.log-state .icon{margin-right:3px;color:inherit}.log-state small{font-size:12px;opacity:.85}
+.state-burn,.state-detonate{color:#ffb070}.state-unburn,.state-uncombo,.state-uncharge,.state-unshock,.state-reveal{color:#b5a999}
+.state-poison,.state-feeble,.state-corrode,.state-rot{color:#cdee8f}.state-bleed{color:#ff8f86}
+.state-frozen,.state-buried{color:#a9e8ff}.state-shock{color:#ffe98a}.state-expose{color:#e4b3ff}
+.state-push,.state-pull,.state-recoil,.state-swap,.state-dodge{color:#d3c8ba}
+.state-barrier,.state-shield,.state-half{color:#c6d6ea}
+.state-combo,.state-invisible,.state-reach,.state-domain,.state-fury,.state-cleanse{color:#c8f5a8}.state-arcane{color:#d3bcff}
+.log-details{flex:1 1 100%;color:#d3c8ba;font-size:13px}
+.log-line>.log-details>span,.log-line>.log-details>b{display:inline-block}
+.log-line>.log-details>:not(:last-child)::after{content:"·";margin:0 5px;color:#8d7f70;font-weight:400}
+.log-details .log-num{margin-left:0}
+.log-details .is-death{color:#ff7a66}
+.log-line.is-dead .log-who span{text-decoration:line-through;text-decoration-thickness:1px}
+/* Un solo objetivo, en la misma línea si cabe: → Zombi −12 PV */
+.log-only{flex:1 1 auto}
+.log-only::before{content:"→";color:#c9beb0}
+.log-self{flex:1 1 100%}.log-self .log-num{margin-left:0}
+/* Varios: un renglón por objetivo, colgando de la cabecera con líneas de árbol (├ └). */
+.log-tree{margin-top:2px!important}
+.log-tree>li{position:relative;padding:2px 0 2px 18px}
+.log-tree>li::before{content:"";position:absolute;left:5px;top:0;width:9px;height:13px;border:solid #8d7f70;border-width:0 0 1.5px 1.5px}
+.log-tree>li:not(:last-child)::after{content:"";position:absolute;left:5px;top:0;bottom:0;border-left:1.5px solid #8d7f70}
+#log-latest{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);white-space:nowrap;font:600 13px/1.2 'Segoe UI',system-ui,sans-serif;letter-spacing:0;padding:6px 10px;background:#2a2014;color:#f6d98d}
 
 /* Tablero */
 #battlefield{position:relative;isolation:isolate}
@@ -894,8 +964,6 @@ input,select{font-family:var(--font-ui);background:#0a0809;border:2px solid #000
 .initiative li.current::before{box-shadow:none}
 .turn-hp{height:5px;background:#000}
 .turn-hp i{background:#5fbf4a}.foe .turn-hp i{background:#c9402f}
-.combat-log li{border-left:2px solid #3a302c;font-size:.86rem}
-.combat-log li:last-child{border-left-color:var(--gold)}
 
 /* Tablero. */
 #iso-world,#board{border:2px solid #000;box-shadow:var(--bevel),var(--drop);background:#050405}

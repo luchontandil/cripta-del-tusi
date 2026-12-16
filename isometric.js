@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=329';
-import {teamTint} from './engine.js?v=329';
-import {glbProp,glbPropCut,propsReady,fadeMaterial} from './glbmodels.js?v=329';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=330';
+import {teamTint} from './engine.js?v=330';
+import {glbProp,glbPropCut,propsReady,fadeMaterial} from './glbmodels.js?v=330';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -1851,7 +1851,7 @@ export function createIso(mount,onCell){
       const glyph=['damage','poison','slow','seal','meteor'].find(kind=>c.contains('glyph-'+kind));
       // Los glifos siempre se ven: por encima de la ruta, del movimiento y del alcance (solo el área del hechizo los tapa).
       const type=c.contains('area-preview')?'area':glyph||(c.contains('route')?'route':c.contains('no-sight')?'blocked':null)||(
-        c.contains('aim')?'aim':c.contains('hero-trap-poison')?'snareToxic':c.contains('hero-trap')?'snare':c.contains('cast-range')?'cast':c.contains('walk')?'walk':c.contains('foe-reach')?'foe':c.contains('guard-zone')?'guard':null);
+        c.contains('aim')||c.contains('log-mark')?'aim':c.contains('hero-trap-poison')?'snareToxic':c.contains('hero-trap')?'snare':c.contains('cast-range')?'cast':c.contains('walk')?'walk':c.contains('foe-reach')?'foe':c.contains('guard-zone')?'guard':null);
       // Las casillas a las que puedes moverte: casi transparentes, solo el borde, para ver el suelo y los glifos.
       // La ruta ya la dibuja la flecha: sus casillas se ven como las de movimiento.
       if(c.contains('guard-zone'))guard.push(i);

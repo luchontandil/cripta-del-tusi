@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {server} from './server.js';
-import {turnOrder,turnMp,comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterSkills,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint,setBaseMapChance,baseMaps,mapWarnings as baseWarnings} from './engine.js';
+import {logEntries,turnOrder,turnMp,comboOf,bleedValue,hiddenUnit,skillCost,sellValue,classWeapons,materials,gearBase,poisonValue,actBiomes,maxBonusText,runPoints,playerColors,cards,defaultLoadout,cleanLoadout,enemyScaling,rollItem,makeRoute,create,join,act,tick,encounter,paths,lineOfSight,hasRange,inRange,spellArea,classes,planEnemy,onBoard,slots,damagePreview,skillFor,trainingChoices,trainingOffer,glyphCells,glyphPower,distance,damageBonus,damagePercent,skillSchool,monsterTraits,monsterSkills,monsterVariants,monsterExtraSkills,forgeCost,forgeModes,socketsOf,runesOf,BASE_AP,BASE_MP,READY_TIME,shopRerollCost,setAway,castsLeft,scaledDamage,hit,_test,setCustomMaps,cleanMap,mapWarnings,testCustomMap,actStart,midBossFloor,labCombat,labEnemyOptions,teamTint,setBaseMapChance,baseMaps,mapWarnings as baseWarnings} from './engine.js';
 // Los tests de salas generadas no quieren los mapas hechos a mano (maps.js); el suyo los vuelve a encender.
 setBaseMapChance(0);
 
@@ -1448,7 +1448,7 @@ test('desconectados: su héroe pasa el turno al momento y el voto se cierra sin 
   assert.equal(s.players[1].away,true);
   assert.equal(tick(s,rng),true,'desconectado: pasa el turno');
   assert.notEqual(s.units[s.turn],hero);
-  assert.ok(s.log.some(l=>l.includes('no está conectado')));
+  assert.ok(s.log.some(e=>e.x?.includes('no está conectado')));
   // Si se desconectan todos, no se adelanta nada.
   setAway(s,'p0',true);
   s.turn=s.units.indexOf(hero);s.deadline=Date.now()+60000;s.enemyPlan=null;
@@ -2885,4 +2885,83 @@ test('scroll suave: distingue rueda y trackpad, y frena sin pasarse',async()=>{
   for(let i=0;i<60;i++){const next=glide(at,100,16);steps.push(next-at);at=next;}
   assert.ok(at>99&&at<=100);
   assert.ok(steps.every((d,i)=>!i||d<=steps[i-1]),'cada paso, más corto');
+});
+// ───────────── Registro del combate ─────────────
+const logOf=(s,name)=>s.log.filter(e=>e.k===name||e.a?.[0]===name).at(-1);
+/** Deja tres enemigos en fila y al héroe a tiro de una habilidad que está en su índice 0. */
+function logScene(classId,skillName){
+  const s=battle(classId),hero=s.units.find(u=>!u.enemy),foes=s.units.filter(u=>u.enemy);
+  s.walls=[];s.voids=[];s.turn=s.units.indexOf(hero);s.ap=99;s.mp=9;s.log=[];
+  const index=classes[classId].skills.findIndex(k=>k[0]===skillName);
+  assert.ok(index>=0,skillName);
+  // La habilidad pasa a ser la primera del héroe, sea cual sea su mazo.
+  hero.skillRanks=classes[classId].skills.map((_,i)=>i===index?1:hero.skillRanks[i]);
+  return {s,hero,foes,index};
+}
+test('registro: una habilidad de área es una sola entrada con un renglón por objetivo',()=>{
+  const {s,hero,foes,index}=logScene('mago','Meteorito');
+  while(foes.length<3){const extra={...structuredClone(foes[0]),id:'extra'+foes.length};foes.push(extra);s.units.push(extra);}
+  for(const u of s.units)if(u.enemy&&!foes.slice(0,3).includes(u))u.hp=0;
+  const at=5+4*s.width;hero.pos=at+3;
+  foes.slice(0,3).forEach((u,i)=>{u.pos=at+[0,-1,s.width][i];u.hp=u.max=i===2?1:500;});
+  const before=foes.map(u=>u.hp);
+  act(s,hero.id,{type:'skill',skill:index,pos:at},rng);
+  const entry=logOf(s,'Meteorito');
+  assert.deepEqual(entry.a,[hero.name,0,hero.id]);
+  assert.deepEqual(entry.l.filter(r=>r.u?.[1]===1).map(r=>r.u[2]).sort(),foes.slice(0,3).map(u=>u.id).sort());
+  for(const [i,u] of foes.slice(0,3).entries()){
+    const row=entry.l.find(r=>r.u[2]===u.id);
+    assert.equal(row.p.find(p=>p.d!==undefined).d,before[i]-u.hp);
+    // Lo que provoca el golpe (arder, morir) cuelga de su renglón.
+    if(u.hp>0)assert.ok(row.p.some(p=>p.s==='burn'&&p.n>0&&p.t===2));
+    else assert.equal(row.p.find(p=>p.d!==undefined).k,1);
+  }
+  assert.equal(s.log.filter(e=>e.a).length,1);
+});
+test('registro: la trampa y el daño por turno dicen su causa; empujado a una trampa, cuelga del empujón',()=>{
+  const s=battle('guardia'),hero=s.units.find(u=>!u.enemy);
+  s.walls=[];s.voids=[];s.log=[];s.turn=s.units.indexOf(hero);s.mp=3;hero.hp=hero.max=200;
+  for(const u of s.units)if(u.enemy)u.pos=0;
+  hero.pos=5+4*s.width;s.traps=[{pos:hero.pos+1,kind:'gas'}];
+  _test.move(s,hero,[hero.pos+1]);
+  assert.deepEqual(s.log.map(e=>[e.a,e.l.map(r=>r.u[2])]),[[['Trampa de gas',2],[hero.id]]]);
+  assert.equal(s.log[0].l[0].p[0].d,2);
+  assert.equal(s.log[0].e,'chaos');
+  assert.equal(s.log[0].l[0].p[1].s,'poison');
+  _test.beginTurn(s);
+  assert.equal(s.log.at(-1).a[0],'Veneno');
+  assert.equal(s.log.at(-1).l[0].u[2],hero.id);
+  // Escudo de huesos: empuja y quita 1 PM; el héroe cae en unos pinchos.
+  const foe=s.units.find(u=>u.enemy);
+  Object.assign(foe,{look:'skeleton',name:'Esqueleto',boss:false,cd:0,range:1,pos:hero.pos-1,hp:50,effects:{}});
+  for(const u of s.units)if(u.enemy&&u!==foe)u.hp=0;
+  s.traps=[{pos:hero.pos+1,kind:'spikes'}];s.log=[];
+  s.turn=s.units.indexOf(foe);s.mp=0;timeout(s);
+  const entry=s.log.find(e=>e.k==='Golpe de escudo');
+  assert.equal(entry.a[1],1);
+  assert.equal(entry.l.length,1);
+  const parts=entry.l[0].p;
+  assert.ok(parts.some(p=>p.m===-1));
+  assert.ok(parts.some(p=>p.s==='push'&&p.n===1));
+  assert.ok(parts.some(p=>p.d>0&&p.w==='Trampa de pinchos'));
+});
+test('registro: choque, crítico y escudo cuelgan del golpe y quien actúa va al final',()=>{
+  const s=battle('guardia'),hero=s.units.find(u=>!u.enemy),foe=s.units.find(u=>u.enemy);
+  s.log=[];foe.hp=foe.max=100;foe.effects.shield={value:4,turns:2};hero.stats.leech=50;hero.hp=1;
+  hit(s,hero,foe,20,'damage',true);
+  const [entry]=s.log;
+  const own=s.log.flatMap(e=>e.l).find(r=>r.p.some(p=>p.w==='vampirismo'));
+  assert.equal(entry.l[0].p[0].c,1);assert.equal(entry.l[0].p[0].b,4);
+  assert.equal(own.u[2],hero.id);
+});
+test('registro: pesa poco, numera en orden y admite el formato antiguo de textos',()=>{
+  const s=battle('guardia'),hero=s.units.find(u=>!u.enemy),foe=s.units.find(u=>u.enemy);
+  s.log=['lo último','lo primero'];
+  assert.deepEqual(logEntries(s.log).map(e=>e.x),['lo primero','lo último']);
+  foe.hp=foe.max=9999;
+  hit(s,hero,foe,3);
+  assert.deepEqual(s.log.slice(0,2).map(e=>e.x),['lo primero','lo último']);
+  for(let i=0;i<60;i++)hit(s,hero,foe,3);
+  assert.ok(s.log.length<=10);
+  assert.ok(s.log.every((e,i)=>!i||e.i===s.log[i-1].i+1));
 });

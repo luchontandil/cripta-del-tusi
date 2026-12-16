@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=328';
-import {teamTint} from './engine.js?v=328';
-import {glbProp,glbPropCut,propsReady,fadeMaterial} from './glbmodels.js?v=328';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=329';
+import {teamTint} from './engine.js?v=329';
+import {glbProp,glbPropCut,propsReady,fadeMaterial} from './glbmodels.js?v=329';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);

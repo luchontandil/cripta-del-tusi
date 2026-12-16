@@ -744,12 +744,18 @@ test('cuentas: registro, cartas, mazos, amigos, invitaciones y Esquirlas al term
   assert.equal((await call('/api/account/invite',{nick:'Bob',code:room.code},ana.token)).status,200);
   const bobMe=await call('/api/account/me',null,bob.token);
   assert.equal(bobMe.user.invites[0].code,room.code);
+  // Bob compra un talento y lo equipa: debe llegar a su héroe dentro del combate.
+  await call('/api/account/award',{floor:30,bossKills:6,won:true},bob.token);
+  await call('/api/account/buy-card',{card:'talento.escalofrio'},bob.token);
+  await call('/api/account/loadout',{classId:'mago',loadout:{...defaultLoadout('mago'),passives:['talento.escalofrio']}},bob.token);
   const joined=await call('/api/'+room.code+'/join',{classId:'mago'},bob.token);
   assert.deepEqual(joined.state.players.map(p=>p.color),['red','blue']);
   const before=(await call('/api/account/me',null,bob.token)).user.shards;
   const {rooms}=await import('./server.js');
   await call('/api/'+room.code+'/action',{type:'start'},null,room.key);
   const live=rooms.get(room.code);
+  _test.openFloor(live.state,rng);
+  assert.deepEqual(live.state.units.find(u=>u.classId==='mago').passives,['talento.escalofrio'],'el talento llega al combate en sala');
   live.state.floor=5;live.state.bossKills=1;live.state.phase='lost';
   await call('/api/'+room.code,null,null,room.key);
   await call('/api/'+room.code,null,null,joined.key);
@@ -2739,6 +2745,106 @@ test('talentos: Escalofrío, Pirómano y Cortocircuito saltan con su elemento',(
   assert.ok(strike('piromano','physical:fire',.05).burn?.value>0,'también los golpes de arma con fuego');
   assert.equal(strike('piromano','fire',.5).burn,undefined);
   assert.equal(strike('cortocircuito','lightning',.05).weak?.value,1);
+});
+/** Lanza una habilidad con el mazo de talentos dado contra muñecos del Laboratorio; devuelve lo que hace falta para mirar. */
+const castWith=(classId,name,passives,roll=.05)=>{
+  const s=create();join(s,'a','Uno',classId);
+  labCombat(s,{act:1,room:'normal',heroes:[{classId,level:5,ranks:classes[classId].skills.map(()=>1),passives}],
+    enemies:Array.from({length:3},()=>({kind:'dummy',hp:9999}))},rng);
+  Object.assign(s,{walls:[],water:[],traps:[],voids:[],width:20,height:20,ap:30});
+  const hero=s.units.find(u=>!u.enemy),foes=s.units.filter(u=>u.enemy);
+  s.turn=s.units.indexOf(hero);hero.pos=10*20+8;
+  const index=classes[classId].skills.findIndex(k=>k[0]===name),[,,range,,,kind,,,o]=classes[classId].skills[index];
+  // El primero, delante; el segundo, al lado (dentro de las áreas); el tercero, lejos.
+  const front=o.pushFrom==='center'||name==='Flecha helada'?2:1;
+  foes[0].pos=hero.pos+front;foes[1].pos=foes[0].pos+(o.area==='wave'?20:1);foes[2].pos=19*20;
+  act(s,'a',{type:'skill',skill:index,pos:kind==='dash'?hero.pos+3:range?foes[0].pos:hero.pos},()=>roll);
+  return {s,hero,foes,drained:foes.map(f=>f.effects.slow?.value||0),hurt:foes.map(f=>f.hp<f.max)};
+};
+test('Escalofrío: salta con todas las habilidades de hielo de todas las clases, una vez por enemigo',()=>{
+  let checked=0;
+  for(const [classId,cls] of Object.entries(classes))for(const [name,,,,,kind,,,o] of cls.skills){
+    if(o?.element!=='ice'||kind==='snare')continue;   // la Tramposa se prueba aparte: no pega al lanzarla
+    const bare=castWith(classId,name,[]),cold=castWith(classId,name,['talento.escalofrio']);
+    assert.ok(cold.hurt[0],name+' golpea');
+    cold.hurt.forEach((hurt,i)=>assert.equal(cold.drained[i]-bare.drained[i],hurt?1:0,name+', enemigo '+(i+1)));
+    const miss=castWith(classId,name,['talento.escalofrio'],.5),plain=castWith(classId,name,[],.5);
+    assert.deepEqual(miss.drained,plain.drained,name+': con mala tirada no salta');
+    checked++;
+  }
+  assert.ok(checked>=9);
+});
+test('Cortocircuito: salta con todas las habilidades de rayo, una vez por enemigo, y lo anuncia',()=>{
+  let checked=0;
+  for(const [classId,cls] of Object.entries(classes))for(const [name,,,,,,,,o] of cls.skills){
+    if(o?.element!=='lightning')continue;
+    const {s,foes,hurt}=castWith(classId,name,['talento.cortocircuito']);
+    assert.ok(hurt[0],name+' golpea');
+    foes.forEach((f,i)=>assert.equal(f.effects.weak?.value||0,hurt[i]?1:0,name+', enemigo '+(i+1)));
+    assert.equal(s.events.filter(e=>e.tone==='ap'&&e.text==='−1 PA').length,hurt.filter(Boolean).length,name+': aviso');
+    assert.ok(castWith(classId,name,['talento.cortocircuito'],.5).foes.every(f=>!f.effects.weak),name+': con mala tirada no salta');
+    checked++;
+  }
+  assert.ok(checked>=11);
+});
+test('Cortocircuito: un solo «−1 PA» por enemigo, y el debuff dura hasta que pasa su turno',()=>{
+  const {s,hero,foes:[foe]}=castWith('mago','Chispa',['talento.cortocircuito']);
+  const notices=()=>s.events.filter(e=>e.tone==='ap').length;
+  assert.equal(notices(),1);
+  act(s,'a',{type:'skill',skill:classes.mago.skills.findIndex(k=>k[0]==='Chispa'),pos:foe.pos},()=>.05);
+  assert.equal(notices(),1,'ya le falta 1 PA: no se repite el aviso');
+  assert.equal(foe.effects.weak.value,1);
+  act(s,'a',{type:'end'},rng);
+  for(let i=0;i<9&&s.units[s.turn]!==foe;i++)timeout(s);
+  assert.equal(s.ap,3,'empieza su turno con 1 PA menos');
+  assert.ok(foe.effects.weak,'y con el debuff a la vista');
+  for(let i=0;i<9&&s.units[s.turn]!==hero;i++)timeout(s);
+  assert.equal(foe.effects.weak,undefined);
+});
+test('Tramposa: los PM que quita (Escalofrío y hielo roto) cuentan aunque la pisen en su propio turno',()=>{
+  const nextMp=(passives,frozen)=>{
+    const s=battle('tirador');
+    Object.assign(s,{walls:[],water:[],traps:[],voids:[]});
+    const hero=s.units.find(u=>!u.enemy),foes=s.units.filter(u=>u.enemy),foe=foes[0];
+    hero.skillRanks=classes.tirador.skills.map(()=>1);hero.passives=passives;
+    for(const f of foes){f.pos=-99;f.hp=f.max=900;}
+    s.turn=s.units.indexOf(hero);s.ap=30;s.casts={};s.castTargets={};
+    hero.pos=5*s.width+8;foe.pos=hero.pos-6;
+    act(s,hero.id,{type:'skill',skill:classes.tirador.skills.findIndex(k=>k[0]==='Tramposa'),pos:hero.pos-4},()=>.05);
+    if(frozen)foe.effects.frozen={value:1,turns:99,untilTurnOf:hero.id,skips:5};
+    s.turn=s.units.indexOf(foe);_test.beginTurn(s);
+    const full=s.mp;
+    _test.move(s,foe,[hero.pos-5],true);
+    assert.equal(s.snares.length,0,'se activa');
+    // Acaba su turno y vuelve a tocarle (el héroe pasa; los demás enemigos no llegan a actuar).
+    for(const f of foes)if(f!==foe)f.hp=0;
+    s.turn=s.units.indexOf(foe);s.ap=0;s.mp=0;s.enemyPlan=null;
+    for(let i=0;i<9&&s.units[s.turn]===foe;i++)timeout(s);
+    assert.equal(s.units[s.turn],hero);
+    act(s,hero.id,{type:'end'},rng);
+    assert.equal(s.units[s.turn],foe);
+    const lost=full-s.mp;
+    // Y no se arrastra: lo ya pagado no vuelve a contar en el turno siguiente.
+    s.ap=0;s.mp=0;s.enemyPlan=null;
+    for(let i=0;i<9&&s.units[s.turn]===foe;i++)timeout(s);
+    assert.equal(foe.effects.slow,undefined);assert.equal(foe.effects.chill,undefined);
+    return lost;
+  };
+  const chance=Math.random;Math.random=()=>.05;
+  try{
+    assert.equal(nextMp([],false),0);
+    assert.equal(nextMp(['talento.escalofrio'],false),1);
+    assert.equal(nextMp([],true),1,'hielo roto');
+    assert.equal(nextMp(['talento.escalofrio'],true),2,'los dos a la vez');
+  }finally{Math.random=chance;}
+});
+test('perder PM en tu propio turno no vuelve a cobrar lo que ya arrastrabas',()=>{
+  const s=battle('mago'),foe=s.units.find(u=>u.enemy);
+  s.turn=s.units.indexOf(foe);foe.effects={slow:{value:2,turns:1}};
+  _test.drainMp(s,foe,1,1);_test.drainMp(s,foe,1,1);
+  assert.deepEqual(foe.effects.slow,{value:2,turns:2});
+  s.turn=s.units.findIndex(u=>!u.enemy);_test.drainMp(s,foe,1,1);
+  assert.equal(foe.effects.slow.value,3,'en turno ajeno se acumula como siempre');
 });
 test('un enemigo con 1 PA menos golpea un 25 % menos',()=>{
   const s=withTalents('mago',[]);

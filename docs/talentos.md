@@ -24,8 +24,11 @@ Esquirlas y valen para todos los héroes. Ocupan los mismos huecos que la pasiva
 
 - **Escalofrío, Pirómano y Cortocircuito** se tiran en cada golpe directo a un enemigo (en área, uno por enemigo). Valen
   también los golpes de arma con elemento. No saltan con quemaduras, venenos ni otros daños por turno.
+- **Escalofrío y la Tramposa**: si el enemigo la pisa en su propio turno, el −1 PM cuenta para el siguiente (`loseMp`).
+  El segundo golpe de Invierno gélido (al empezar el turno del enemigo) es daño por turno: no tira Escalofrío.
 - **Cortocircuito**: los enemigos no gastan PA, así que cada PA perdido les quita un 25 % de daño en su próximo turno
   (tienen 4). También afecta a la Maldición del Paladín. No se suma a Contagio ni a Desarme.
+  Tampoco se acumula: máximo 1 PA por enemigo; si ya le faltan PA, no salta ni se anuncia otra vez.
 - **Acaparador**: las 3 piezas son de huecos distintos, van a la mochila y las armas salen de la clase del héroe.
 - **Mano de oro** cuenta el tusi de los combates y de las emboscadas, no el de ventas ni el de los demás eventos.
 - **Ungüento** cura al salir de cualquier sala, también de tienda, forja o evento. Mínimo 1 PV. A quien cayó no le cura.

@@ -1,11 +1,11 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=328';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=328';
-import {setupSfx} from './music.js?v=328';
-import {icon} from './icons.js?v=328';
-import {openMapEditor} from './mapeditor.js?v=328';
-import {setupSmoothScroll} from './scroll.js?v=328';
+  turnMp,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=329';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=329';
+import {setupSfx} from './music.js?v=329';
+import {icon} from './icons.js?v=329';
+import {openMapEditor} from './mapeditor.js?v=329';
+import {setupSmoothScroll} from './scroll.js?v=329';
 
 setupSmoothScroll();
 
@@ -160,7 +160,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=328').then(({createIso})=>{
+import('./isometric.js?v=329').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -794,7 +794,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=328',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=329',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -2308,7 +2308,7 @@ const mapIconKinds=['combat','elite','event','boss','shop','forge'];
 function mapIcon(kind){
   if(!mapIconKinds.includes(kind))return icon(nodeIcons[kind]);
   const img=document.createElement('img');img.className='icon map-icon';img.alt='';img.draggable=false;
-  img.src='tiles/mapicons/'+kind+'.png?v=328';return img;
+  img.src='tiles/mapicons/'+kind+'.png?v=329';return img;
 }
 /** Retratos pequeños de quienes votaron una opción. */
 function voters(option){
@@ -2764,16 +2764,25 @@ function impact(event){
   // Mejoras sin número de vida (furia, escudo, guardia, prisa): texto corto sobre la unidad.
   if(event.kind==='buff'){
     const tag=h('span','impact buff buff-'+(event.tone||'shield'),event.text);
-    Object.assign(tag.style,boardPoint(event.pos,1.1));
-    tag.style.setProperty('--float-offset','-30px');
+    // «−1 PA» (Cortocircuito) acompaña a un golpe: va debajo del daño, como los PM, para que el número no lo tape.
+    const below=event.tone==='ap';
+    Object.assign(tag.style,boardPoint(event.pos,below?1.48:1.1));
+    tag.style.setProperty('--float-offset',below?'34px':'-30px');
     el('animations').append(tag);
     setTimeout(()=>tag.remove(),hitDuration);
     return;
   }
-  // PM quitados: «−N PM» justo debajo del número de daño.
+  // PM quitados: «−N PM» justo debajo del número de daño. Si un mismo golpe los quita dos veces (la habilidad y
+  // Escalofrío o el hielo roto), se suman en un solo número: dos iguales encima se leían como «−1 PM».
   if(event.kind==='mp'){
-    const tag=h('span','impact mp-loss',(event.gain?'+':'−')+event.amount+' PM');
-    tag.title=event.gain?'Gana '+event.amount+' PM este turno':'Pierde '+event.amount+' PM en su próximo turno';
+    const key=event.unit+(event.gain?'+':'−'),now=performance.now();
+    const twin=[...el('animations').querySelectorAll('.mp-loss')].find(t=>t.dataset.mp===key&&now-t.dataset.at<250);
+    const amount=event.amount+(Number(twin?.dataset.amount)||0);
+    const tag=twin||h('span','impact mp-loss');
+    Object.assign(tag.dataset,{mp:key,amount,at:twin?.dataset.at??now});
+    tag.textContent=(event.gain?'+':'−')+amount+' PM';
+    tag.title=event.gain?'Gana '+amount+' PM este turno':'Pierde '+amount+' PM en su próximo turno';
+    if(twin)return;
     Object.assign(tag.style,boardPoint(event.pos,event.gain?1.1:1.48));
     tag.style.setProperty('--float-offset',event.gain?'-30px':'34px');
     el('animations').append(tag);

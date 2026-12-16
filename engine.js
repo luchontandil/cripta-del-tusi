@@ -1,4 +1,4 @@
-import {builtinMaps} from './maps.js?v=328';
+import {builtinMaps} from './maps.js?v=329';
 /*
  * Habilidades: [nombre, PA, alcance, mín, máx, tipo, símbolo, alcance mínimo, opciones].
  * Opciones: element (elemento), area ('cross'|'circle'|'cone'|'line') y size, push/pull (casillas),
@@ -1749,9 +1749,10 @@ function elementTalents(s,actor,target,damage,element){
   const lucky=pct=>pct>0&&luck()*100<pct;
   if(element==='ice'&&lucky(pe.iceSlow)){drainMp(s,target,1,1);note(s,target.name+' siente el escalofrío: −1 PM en su próximo turno.');}
   if(element==='fire'&&lucky(pe.fireBurn))ignite(s,target,damage,'fire');
-  if(element==='lightning'&&lucky(pe.shockDrain)){
+  // Los PA no se acumulan: si ya le faltan, no se anuncia otro «−1 PA» que no quitaría nada.
+  if(element==='lightning'&&lucky(pe.shockDrain)&&!target.effects.weak){
     effect(target,'weak',1,1);
-    emit(s,{kind:'buff',tone:'blind',unit:target.id,pos:target.pos,text:'−1 PA'});
+    emit(s,{kind:'buff',tone:'ap',unit:target.id,pos:target.pos,text:'−1 PA'});
     note(s,target.name+' sufre un cortocircuito: −1 PA en su próximo turno.');
   }
 }
@@ -1864,10 +1865,21 @@ function effect(unit,key,value,turns) {
   const previous=unit.effects[key];
   unit.effects[key]={value:Math.max(previous?.value||0,value),turns:Math.max(previous?.turns||0,turns)};
 }
-/** Quita PM para el próximo turno y lo anuncia (el número «−N PM» sale bajo el daño). Se acumula: −2 y −1 = −3. */
+/**
+ * Apunta una pérdida de PM («slow» o «chill») para el próximo turno de la unidad. Se acumula: −2 y −1 = −3.
+ * Si la sufre en su propio turno (p. ej. al pisar una trampa), dura un turno más: los PM de este ya están repartidos y
+ * el estado caducaría al acabarlo sin quitar nada. Lo que arrastraba de antes ya lo ha pagado este turno: no se suma.
+ */
+function loseMp(s,unit,key,value,turns=1){
+  const acting=s.units[s.turn]===unit;
+  if(acting)turns++;
+  let previous=unit.effects[key];
+  if(acting&&previous?.turns<=1)previous=null;
+  unit.effects[key]={value:(previous?.value||0)+value,turns:Math.max(previous?.turns||0,turns)};
+}
+/** Quita PM para el próximo turno y lo anuncia (el número «−N PM» sale bajo el daño). */
 function drainMp(s,unit,value,turns){
-  const previous=unit.effects.slow;
-  unit.effects.slow={value:(previous?.value||0)+value,turns:Math.max(previous?.turns||0,turns)};
+  loseMp(s,unit,'slow',value,turns);
   emit(s,{kind:'mp',unit:unit.id,pos:unit.pos,amount:value});
 }
 /** Fuerza de cada glifo según el piso: crece con la partida para que siga pesando. */
@@ -2023,7 +2035,7 @@ function frozenAfter(s,target){
   if(!target.frozenPending)return;
   delete target.frozenPending;
   if(!alive(target))return;
-  effect(target,'chill',(target.effects.chill?.value||0)+1,1);
+  loseMp(s,target,'chill',1);
   emit(s,{kind:'mp',unit:target.id,pos:target.pos,amount:1});
   note(s,target.name+' se rompe el hielo: −1 PM.');
 }

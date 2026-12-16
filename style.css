@@ -194,7 +194,7 @@ summary{cursor:var(--cursor-hot)}
 .initiative:has(li:nth-child(8)){gap:2px}
 .initiative:has(li:nth-child(8)) li{padding-block:1px}
 .initiative:has(li:nth-child(8)) .turn-art{width:24px;height:24px}
-.side-left .combat-log{padding:8px;background:#000}
+.side-left .combat-log{padding:8px;background:#000!important}
 .combat-log:has(ol:empty){display:none}
 .combat-log ol,.combat-log ul{list-style:none;margin:0;padding:0}
 .combat-log ol{
@@ -423,11 +423,10 @@ summary{cursor:var(--cursor-hot)}
 .ability kbd{position:absolute;top:-6px;left:-6px;min-width:17px;height:17px;display:grid;place-items:center;padding:0;border-radius:5px;font-size:.62rem;opacity:1;background:#0d0b14;border-color:var(--line-strong);color:var(--muted)}
 .ability-rank{position:absolute;top:-6px;right:-6px;padding:0 4px;border-radius:5px;font-size:.58rem;font-weight:800;color:#d5b8ff;background:#0d0b14;border:1px solid #d5b8ff66}
 .ability:hover:not(:disabled) .spell-icon{filter:brightness(1.15)}
-.ability-element{position:absolute;right:-7px;top:50%;transform:translateY(-60%);display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#0d0b14;border:1px solid var(--line-strong)}
-.ability-element .icon{width:13px;height:13px}
 .ability[aria-pressed=true]{background:linear-gradient(180deg,#4a3a63,#2c2340);border-color:var(--gold);box-shadow:0 0 0 1px var(--gold-glow),0 0 18px #f2cd8a44}
 .ability[aria-pressed=true] .spell-icon{box-shadow:0 0 0 1px #fff3,0 0 12px #f2cd8a88}
-.ability:disabled .ability-cost{color:var(--danger)}
+.ability-cost .stat-mp{font-weight:inherit}
+.ability:disabled .ability-cost,.ability:disabled .ability-cost .stat-mp{color:var(--danger)}
 .spell-icon{
   display:grid;place-items:center;width:34px;height:34px;border-radius:7px;border:1px solid #ffffff2a;
   background:radial-gradient(circle at 30% 25%,#c27247,#3a2731 75%);color:#fff1c0;
@@ -1151,7 +1150,6 @@ input,select{font-family:var(--font-ui);background:#0a0809;border:2px solid #000
 /* Tipos de daño: Físico, Mágico, Fuego, Hielo, Rayo, Caótico */
 .icon-magic{color:var(--magic)}.icon-lightning{color:var(--lightning)}.icon-chaos{color:var(--chaos)}
 .tip-row.element-magic .tip-value{color:var(--magic)}.tip-row.element-lightning .tip-value{color:var(--lightning)}.tip-row.element-chaos .tip-value{color:var(--chaos)}
-.ability-element.element-magic{color:var(--magic)}.ability-element.element-lightning{color:var(--lightning)}.ability-element.element-chaos{color:var(--chaos)}
 .tip-row.school-physical .tip-value{color:var(--physical)}.tip-row.school-magic .tip-value{color:var(--magic)}
 .tip-resists{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .resist-chip{display:inline-flex;align-items:center;gap:3px;font-size:.72rem;padding:1px 6px;border-radius:4px;border:1px solid #ffffff22}
@@ -1166,8 +1164,6 @@ input,select{font-family:var(--font-ui);background:#0a0809;border:2px solid #000
 [data-drop].drop-valid .shop-sell-hint{color:#f2cd8a;border-color:#f2cd8a}
 [data-drop].drop-target{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:0 0 14px var(--gold-glow)}
 /* Marca de alcance modificable en la barra de habilidades */
-.ability-reach{position:absolute;left:3px;bottom:20px;width:14px;height:14px;display:grid;place-items:center;border-radius:3px;background:#17131ccc;color:#f3b5d0}
-.ability-reach .icon{width:11px;height:11px}
 .tip-reach-note{font-size:.72rem;color:#f3b5d0;margin:4px 0 0}
 /* Croquis del área de una habilidad (estilo Dofus) */
 .area-sketch{width:52px;height:auto;vertical-align:middle;margin-left:6px;display:inline-block}
@@ -1431,7 +1427,7 @@ input[type=range]::-moz-range-thumb{width:12px;height:12px;border-radius:50%;bac
 .impact.damage-number .impact-type svg{width:100%;height:100%}
 /* Habilidad sin lanzamientos este turno: carta en gris */
 .ability.spent{filter:grayscale(1) brightness(.55);opacity:.8}
-.ability.spent .ability-cost{color:var(--muted)!important}
+.ability.spent .ability-cost,.ability.spent .ability-cost .stat-mp{color:var(--muted)!important}
 .ability-spent{position:absolute;inset:auto 0 50% 0;transform:translateY(50%);text-align:center;font-size:.6rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:#000a;padding:1px 0;pointer-events:none}
 /* ───────── Cartas: mazo y tienda de Esquirlas ───────── */
 .deck-dialog{width:min(96vw,900px)}

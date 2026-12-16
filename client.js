@@ -1,11 +1,11 @@
 import {canWield,sellValue,adoptWeapon,distance,setCustomMaps,testCustomMap,labCombat,cooldownLeft,critChance,classes,create,join,act,tick,paths,targetable,hasRange,inRange,castableCell,spellArea,slots,equipSlots,slotKind,polishable,statNames,onBoard,
   BASE_AP,BASE_MP,heroStats,gems,gemQualities,areaFalloff,shopRerollCost,glyphInfo,glyphText,forgeModes,forgeCost,forgeBlock,runesOf,socketsOf,monsterSkills,monsterExtraSkills,monsterPassives,monsterVariants,skillFor,damagePreview,trainingChoices,trainingOffer,modifiableRange,reachBonus,elements,skillElement,skillSchool,damageBonus,damagePercent,castsLeft,scaledDamage,flatDamage,percentStats,skillOptions,maxBonusText,nodeKinds,modText,trapInfo,
-  turnMp,logEntries,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=331';
-import {portrait,spellIcon,equipmentIcon} from './art.js?v=331';
-import {setupSfx} from './music.js?v=331';
-import {icon,hasIcon} from './icons.js?v=331';
-import {openMapEditor} from './mapeditor.js?v=331';
-import {setupSmoothScroll} from './scroll.js?v=331';
+  turnMp,logEntries,skillCost,hiddenUnit,comboOf,lineOfSight,armorPoints,armorReduction,RESIST_CAP,playerColors,teamTint,bosses,actNames,ACTS,TOTAL_FLOORS,runPoints,actOf,monsterTraits,cards,defaultLoadout,ACTIVE_SLOTS,MAX_ACTIVE_SLOTS,EXTRA_SLOT_PRICE,PASSIVE_SLOTS,MAX_PASSIVE_SLOTS,PASSIVE_SLOT_PRICE,passiveEffects} from './engine.js?v=332';
+import {portrait,spellIcon,equipmentIcon} from './art.js?v=332';
+import {setupSfx} from './music.js?v=332';
+import {icon,hasIcon} from './icons.js?v=332';
+import {openMapEditor} from './mapeditor.js?v=332';
+import {setupSmoothScroll} from './scroll.js?v=332';
 
 setupSmoothScroll();
 
@@ -160,7 +160,7 @@ worldMount.addEventListener('graphicslost',()=>{
   iso=null;
   syncViewport();
 });
-import('./isometric.js?v=331').then(({createIso})=>{
+import('./isometric.js?v=332').then(({createIso})=>{
   iso=createIso(worldMount,(event,pos)=>{
     const cell=el('board').children[pos];
     if(event==='click')cell?.click();
@@ -798,7 +798,7 @@ function heroSheetNodes(kind){
 }
 /** Ilustración de una clase (tiles/card_<clase>.jpg); si no carga, el retrato pequeño dibujado. */
 function classIllustration(kind){
-  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=331',alt:'',loading:'eager',decoding:'async'});
+  const art=Object.assign(document.createElement('img'),{src:'tiles/card_'+kind+'.jpg?v=332',alt:'',loading:'eager',decoding:'async'});
   art.onerror=()=>art.replaceWith(portrait(kind));
   return art;
 }
@@ -1538,7 +1538,7 @@ function mergeLog(){
   if(logFollow)logHistory=logHistory.slice(-LOG_MEMORY);
 }
 /** Dibujo de las causas sin dueño (trampas, venenos, nubes…). */
-const causeIcons={'Trampa de pinchos':'spikes','Trampa de gas':'gas','Veneno':'poison','Quemadura':'burn','Sangrado':'bleed',
+const causeIcons={'choque':'crash','Trampa de pinchos':'spikes','Trampa de gas':'gas','Veneno':'poison','Quemadura':'burn','Sangrado':'bleed',
   'Nube de podredumbre':'gas','Suelo en llamas':'burn','Invierno gélido':'ice','Huesos tercos':'heal'};
 /** Nombre con su marca: escudo los héroes, calavera los enemigos y su dibujo las trampas y venenos. */
 function logName([name,side,id]){
@@ -1556,7 +1556,7 @@ const logStates={burn:n=>'arde '+n,poison:n=>'veneno '+n,bleed:n=>'sangra '+n,fr
   expose:n=>'vulnerable +'+n,detonate:()=>'estallará',tracked:()=>'rastreado',corrode:n=>'−'+n+' % resist.',
   push:n=>'empujado '+n,pull:n=>'atraído '+n,recoil:n=>'retrocede '+n,swap:()=>'cambia de sitio',cleanse:()=>'purificado',dodge:()=>'esquiva',
   half:()=>'frena la mitad',reveal:()=>'se deja ver',unburn:()=>'se apaga',uncombo:()=>'gasta combo',uncharge:()=>'gasta carga',unshock:()=>'chispa gastada'};
-const logStateIcons={push:'move',pull:'move',recoil:'move',swap:'move',dodge:'movement',half:'ward',reveal:'invisible',unburn:'burn',uncombo:'combo',uncharge:'magic',unshock:'lightning'};
+const logStateIcons={push:'knock',pull:'drag',dodge:'movement',half:'ward',reveal:'invisible',unburn:'burn',uncombo:'combo',uncharge:'magic',unshock:'lightning'};
 const logStateValues={feeble:n=>'−'+n+'%',fury:n=>'+'+n+'%',corrode:n=>'−'+n+'%',expose:n=>'+'+n,reach:n=>'+'+n,peck:n=>'−'+n,domain:n=>'+'+n,
   frozen:()=>'',shock:()=>'',invisible:()=>'',rot:()=>'',buried:()=>'',detonate:()=>'',tracked:()=>''};
 /** Estado con su icono, su color y su valor; al pasar el ratón sale la misma explicación que en el tablero. */
@@ -1589,7 +1589,7 @@ function logOutcome(parts,element){
       tags.push(node);continue;
     }
     // Segundos golpes de la misma acción: choque, trampa a la que lo empujan…
-    if(p!==main&&(p.d!==undefined||p.h!==undefined))tags.push(h('span','log-extra',p.w==='choque'?icon('move'):causeIcons[p.w]?icon(causeIcons[p.w]):p.w?p.w+' ':null,amount(p)));
+    if(p!==main&&(p.d!==undefined||p.h!==undefined))tags.push(h('span','log-extra',causeIcons[p.w]?icon(causeIcons[p.w]):p.w?p.w+' ':null,amount(p)));
     else if(p===main&&p.w==='rebote')tag('rebote');
     if(p.b)tags.push(Object.assign(h('span','log-state state-shield',icon('ward'),String(p.b)),{title:'El escudo bloquea '+p.b}));
     if(p.v)tags.push(Object.assign(h('span','log-state state-expose',icon('expose'),'+'+p.v),{title:'+'+p.v+' por estar vulnerable'}));
@@ -2522,7 +2522,7 @@ const mapIconKinds=['combat','elite','event','boss','shop','forge'];
 function mapIcon(kind){
   if(!mapIconKinds.includes(kind))return icon(nodeIcons[kind]);
   const img=document.createElement('img');img.className='icon map-icon';img.alt='';img.draggable=false;
-  img.src='tiles/mapicons/'+kind+'.png?v=331';return img;
+  img.src='tiles/mapicons/'+kind+'.png?v=332';return img;
 }
 /** Retratos pequeños de quienes votaron una opción. */
 function voters(option){
@@ -3366,13 +3366,9 @@ function render(){
       const rank=turn.skillRanks[i];
       const key=h('kbd',null,String(hotkey));
       key.setAttribute('aria-hidden','true');
-      b.append(spellIcon(kind,symbol,name),h('span','ability-name',name),h('span','ability-cost stat-pa',cost+' PA'+(skillOptions(current).mpCost?' +'+skillOptions(current).mpCost+' PM':'')),key);
+      b.append(spellIcon(kind,symbol,name),h('span','ability-name',name),h('span','ability-cost stat-pa',cost+' PA',skillOptions(current).mpCost?h('b','stat-mp',' +'+skillOptions(current).mpCost+' PM'):null),key);
       if(rank>1)b.append(h('span','ability-rank',rank+'/3'));
-      if(!['heal','cleanse','dash'].includes(kind)){
-        const element=skillElement(turn,current);
-        b.append(h('span','ability-element element-'+element,icon(element)));
-      }
-      if(modifiableRange(current))b.append(h('span','ability-reach',icon('reach')));
+      // Nada de elemento ni de alcance ampliable encima del dibujo: están en la tarjeta.
       b.setAttribute('aria-keyshortcuts',String(hotkey));
       const maxRange=range+(modifiableRange(current)?reachBonus(turn):0);
       const healing=['heal','cleanse'].includes(kind);

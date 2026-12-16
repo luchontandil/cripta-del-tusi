@@ -59,6 +59,12 @@ const paths={
   copy:'<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5v-3a1.5 1.5 0 0 0-1.5-1.5H6a1.5 1.5 0 0 0-1.5 1.5V14A1.5 1.5 0 0 0 6 15.5h2.5"/>',
   log:'<path d="M6 3.5h12v17H6Z" fill="currentColor" fill-opacity=".15"/><path d="M9 8h6M9 12h6M9 16h4"/>',
   move:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+  // Movimientos a la fuerza (registro): pocos trazos, porque se ven a 14 píxeles.
+  knock:'<path d="M4 4v16" stroke-width="2.6"/><path d="M9 12h11M14.5 6.5 20 12l-5.5 5.5"/>',
+  drag:'<path d="M4 4v16" stroke-width="2.6"/><path d="M21 12H9M14.5 6.5 9 12l5.5 5.5"/>',
+  recoil:'<path d="M8.5 3.5 3.5 8.5l5 5"/><path d="M4 8.5h10.5a5.5 5.5 0 0 1 0 11H8"/>',
+  swap:'<path d="M3.5 8h16M15 3.5 19.5 8 15 12.5M20.5 16.5h-16M9 12l-4.5 4.5L9 21"/>',
+  crash:'<path d="M20 3v18" stroke-width="2.6"/><path d="M2.5 12H11M7.5 8l4 4-4 4M16 7.5l-2.5-3M16 16.5l-2.5 3"/>',
   sword:'<path d="M5.5 18.5 17 7l1.5-3.5L15 5 3.5 16.5M3 14.5l6.5 6.5M4.5 19.5l-1.5 1.5"/>',
   users:'<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.4 2.8-5.2 5.5-5.2s4.9 1.8 5.5 5.2"/><circle cx="16.5" cy="9" r="2.6"/><path d="M15.5 14.2c2.4 0 4.3 1.6 5 4.8"/>',
   play:'<path d="M7 4.5v15l12-7.5Z" fill="currentColor" fill-opacity=".3"/>',

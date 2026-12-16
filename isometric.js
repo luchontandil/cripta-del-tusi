@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
-import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=331';
-import {teamTint} from './engine.js?v=331';
-import {glbProp,glbPropCut,propsReady,fadeMaterial} from './glbmodels.js?v=331';
+import {miniature,ps1Obstacle,piece,solid,useObstacleTexture} from './models3d.js?v=332';
+import {teamTint} from './engine.js?v=332';
+import {glbProp,glbPropCut,propsReady,fadeMaterial} from './glbmodels.js?v=332';
 
 const clamp=T.MathUtils.clamp;
 const ease=t=>t*t*(3-2*t);
@@ -788,6 +788,26 @@ export function createIso(mount,onCell){
     model.root.remove(model.figure);layer.add(model.figure);model.root.add(layer);
     model.layer=layer;
   }
+  /**
+   * Aro fino en el suelo bajo enemigos e invocaciones: marca su casilla, para apuntarles sin dudar. Rojo apagado los enemigos,
+   * violeta apagado lo invocado por ellos y azul lo invocado por los héroes.
+   */
+  const footGeometry=new T.RingGeometry(.37,.41,40).rotateX(-Math.PI/2),footMaterials={};
+  // Borde oscuro algo más ancho: sin él, el aro se pierde en el suelo iluminado por velas y antorchas.
+  const footEdge=new T.RingGeometry(.345,.435,40).rotateX(-Math.PI/2),footEdgeMaterial=new T.MeshBasicMaterial({color:'#000000',transparent:true,opacity:.45,depthWrite:false});
+  function footRing(unit,holder){
+    const color=!unit.enemy?'#6f9fc4':unit.minion?'#9276b8':'#b8574c';
+    const material=footMaterials[color]??=new T.MeshBasicMaterial({color,transparent:true,opacity:.75,depthWrite:false,toneMapped:false});
+    const foot=new T.Mesh(footGeometry,material);
+    // El soporte está aplastado: se deshace su escala para que el aro salga redondo, justo por encima de las casillas pintadas.
+    foot.scale.set(1/holder.scale.x,1/holder.scale.y,1/holder.scale.z);
+    foot.position.y=.05/holder.scale.y;
+    foot.renderOrder=4;
+    const edge=new T.Mesh(footEdge,footEdgeMaterial);
+    edge.renderOrder=3;foot.add(edge);
+    holder.add(foot);
+    return foot;
+  }
   function removeModel(id){
     const model=models.get(id);
     if(!model)return;
@@ -959,7 +979,7 @@ export function createIso(mount,onCell){
     }else if(hurt)model.hurt=null;
     // Muerte: cae hacia atrás, se hunde y se desvanece; después se retira.
     let fade=1;
-    if(model.deathAt&&!model.dying&&now>=model.deathAt){model.dying=now;model.label.style.opacity='0';model.fx.style.display='none';model.ring.visible=false;}
+    if(model.deathAt&&!model.dying&&now>=model.deathAt){model.dying=now;model.label.style.opacity='0';model.fx.style.display='none';model.ring.visible=false;if(model.foot)model.foot.visible=false;}
     if(model.dying){
       const dt=(now-model.dying)/950;
       if(dt>=1){removeModel(model.unit.id);return;}
@@ -1788,6 +1808,7 @@ export function createIso(mount,onCell){
         const ring=piece(shadow,'ring','#ffd895',0,1,0,1.22,1.39,1.36,true);
         ring.geometry=ring.geometry.clone().rotateX(-Math.PI/2);
         model.ring=ring;
+        if(u.enemy||u.minion)model.foot=footRing(u,shadow);
         model.shadow=shadow;
         Object.assign(model,makeLabel(u),{unit:u,phase:random(next.mapSeed,u.pos)*Math.PI*2});
         // Invocadas: no se ven hasta que se reproduce su evento (cuando el invocador acaba de invocar).
@@ -1817,6 +1838,8 @@ export function createIso(mount,onCell){
       }
       model.label.classList.toggle('active',next.phase==='combat'&&next.units[next.turn]?.id===u.id);
       model.ring.visible=next.phase==='combat'&&next.units[next.turn]?.id===u.id;
+      // En su turno manda el aro dorado.
+      if(model.foot)model.foot.visible=u.hp>0&&!model.ring.visible;
       paintHp(model,u);
       const sig=JSON.stringify(u.effects||{});
       if(sig!==model.fxSig){
